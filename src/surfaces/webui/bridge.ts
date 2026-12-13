@@ -10,7 +10,7 @@ import type { Server } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { WebSocketServer, type WebSocket, type RawData } from 'ws'
 import pty from '@lydell/node-pty'
-import { targetExists, tmuxAvailable, spawnTmux, tmuxCommand, viewerSessionName } from '../../core/tmux.js'
+import { execTmux, killSession, targetExists, tmuxAvailable, tmuxCommand, viewerSessionName } from '../../core/tmux.js'
 import { findAgent, readRun } from '../../core/runs.js'
 import { isAllowedHostHeader, isAllowedOrigin } from './guards.js'
 
@@ -70,11 +70,7 @@ function send(ws: WebSocket, frame: Record<string, unknown>): void {
 
 function disposeBridge(bridge: Bridge): void {
   try { bridge.term.kill() } catch { /* already exited */ }
-  try {
-    spawnTmux(['kill-session', '-t', `=${bridge.viewer}`], { stdio: 'ignore' })
-  } catch {
-    // viewer session already gone; the shared provider window is untouched
-  }
+  killSession(bridge.viewer)
   try { if (bridge.ws.readyState === bridge.ws.OPEN) bridge.ws.close() } catch { /* already closing */ }
 }
 
@@ -107,23 +103,30 @@ function openBridge(ws: WebSocket, id: string, bridges: Set<Bridge>): void {
   // windows but keeps an independent current window, so each card views its own
   // terminal without disturbing the human's attached client.
   const viewer = viewerSessionName()
+  let created = false
+  let term: Pty
   try {
-    spawnTmux(['new-session', '-d', '-s', viewer, '-t', `=${target.session}`], { stdio: 'ignore' })
-    spawnTmux(['select-window', '-t', `${viewer}:${target.windowId}`], { stdio: 'ignore' })
+    // node-pty strips TMUX to avoid nested clients. Ask the server creating
+    // the viewer for its socket so attach cannot fall back to another server.
+    const printSocket = process.platform === 'win32' ? [] : ['-P', '-F', '#{socket_path}']
+    const socket = execTmux(['new-session', '-d', '-s', viewer, '-t', `=${target.session}`, ...printSocket]).trimEnd()
+    created = true
+    execTmux(['select-window', '-t', `${viewer}:${target.windowId}`])
+
+    const cmd = tmuxCommand()
+    const socketArgs = socket ? ['-S', socket] : []
+    term = pty.spawn(cmd.file, [...cmd.prefix, ...socketArgs, 'attach-session', '-t', viewer], {
+      name: 'xterm-256color',
+      cols: 80,
+      rows: 24,
+      env: process.env,
+    })
   } catch {
-    try { spawnTmux(['kill-session', '-t', `=${viewer}`], { stdio: 'ignore' }) } catch { /* nothing to clean */ }
+    if (created) killSession(viewer)
     send(ws, { t: 'e', m: 'could not open a tmux view for this agent' })
     ws.close()
     return
   }
-
-  const cmd = tmuxCommand()
-  const term = pty.spawn(cmd.file, [...cmd.prefix, 'attach-session', '-t', viewer], {
-    name: 'xterm-256color',
-    cols: 80,
-    rows: 24,
-    env: process.env,
-  })
 
   const bridge: Bridge = { ws, term, viewer }
   bridges.add(bridge)

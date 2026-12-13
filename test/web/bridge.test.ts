@@ -1,9 +1,14 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { writeRun, writeAgent } from '../../src/core/runs.js'
-import { resolveTerminalTarget, parseClientFrame } from '../../src/surfaces/webui/bridge.js'
+import { WebSocket } from 'ws'
+import pty from '@lydell/node-pty'
+import * as tmux from '../../src/core/tmux.js'
+import { attachTerminalBridge, resolveTerminalTarget, parseClientFrame } from '../../src/surfaces/webui/bridge.js'
 import type { AgentRecord, RunRecord } from '../../src/core/types.js'
 
 let tmpDir: string
@@ -98,6 +103,65 @@ describe('resolveTerminalTarget', () => {
     expect(() => resolveTerminalTarget('nowin')).toThrow('agent has no tmux window')
   })
 
+})
+
+vi.mock('@lydell/node-pty', () => ({
+  default: { spawn: vi.fn(() => ({ onData: vi.fn(), onExit: vi.fn(), kill: vi.fn() })) },
+}))
+
+describe('terminal viewer', () => {
+  beforeEach(() => {
+    writeRun(makeRun('r1'))
+    writeAgent(makeAgent('worker', 'r1'))
+    vi.spyOn(tmux, 'tmuxAvailable').mockReturnValue(true)
+    vi.spyOn(tmux, 'targetExists').mockReturnValue(true)
+    vi.spyOn(tmux, 'viewerSessionName').mockReturnValue('viewer')
+    vi.spyOn(tmux, 'killSession').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.clearAllMocks()
+  })
+
+  async function connect(): Promise<void> {
+    const server = createServer()
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('expected a TCP port')
+    const bridge = attachTerminalBridge(server, () => address.port)
+    const host = `127.0.0.1:${address.port}`
+    const client = new WebSocket(`ws://${host}/term?id=worker`, { origin: `http://${host}` })
+    try {
+      await once(client, 'open')
+    } finally {
+      client.terminate()
+      await bridge.close()
+      server.close()
+    }
+  }
+
+  it.skipIf(process.platform === 'win32')('pins the PTY to the socket returned by viewer creation', async () => {
+    const exec = vi.spyOn(tmux, 'execTmux').mockReturnValueOnce('/tmp/named socket\n').mockReturnValue('')
+    await connect()
+    expect(exec).toHaveBeenCalledWith(['new-session', '-d', '-s', 'viewer', '-t', '=reeves_r1', '-P', '-F', '#{socket_path}'])
+    expect(vi.mocked(pty.spawn).mock.calls[0][1]).toEqual(['-S', '/tmp/named socket', 'attach-session', '-t', 'viewer'])
+  })
+
+  it('cleans up the grouped viewer if window selection fails before attach', async () => {
+    vi.spyOn(tmux, 'execTmux').mockReturnValueOnce('/tmp/aux\n').mockImplementation(() => { throw new Error('window gone') })
+    await connect()
+    expect(vi.mocked(pty.spawn).mock.calls).toHaveLength(0)
+    expect(tmux.killSession).toHaveBeenCalledWith('viewer')
+  })
+
+  it('leaves an existing session alone when creation fails', async () => {
+    vi.spyOn(tmux, 'execTmux').mockImplementation(() => { throw new Error('duplicate session') })
+    await connect()
+    expect(vi.mocked(pty.spawn).mock.calls).toHaveLength(0)
+    expect(tmux.killSession).not.toHaveBeenCalled()
+  })
 })
 
 describe('parseClientFrame', () => {
