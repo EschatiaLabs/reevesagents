@@ -45,6 +45,7 @@ export interface RunRecord {
   name: string
   status: RunStatus
   tmux_session: string
+  tmux_socket?: string  // owning server, absent for winmux and older runs
   reeves_session?: string
   reeves_window_id: string
   reeves_pane_id: string
