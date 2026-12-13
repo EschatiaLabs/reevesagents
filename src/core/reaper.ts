@@ -11,7 +11,7 @@
 
 import { loadConfig } from './config.js'
 import { logDiagnostic } from './diagnostics.js'
-import { listAgents, listRuns, nowMs } from './runs.js'
+import { canCleanUpRun, listAgents, listRuns, nowMs, readRun } from './runs.js'
 import type { RunRecord } from './types.js'
 import {
   tryAllWindowIds as tmuxTryAllWindowIds,
@@ -113,6 +113,7 @@ export function sweepAgents(options: SweepOptions = {}): { reaped: ReapedAgent[]
     }
     if (!reason) continue
     try {
+      if (!canCleanUpRun(readRun(agent.run_id), [agent])) continue
       killAgent(agent.id, options.driver ? { driver: options.driver } : {})
       reaped.push({
         agent_id: agent.id,

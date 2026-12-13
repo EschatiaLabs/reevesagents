@@ -32,7 +32,7 @@ import type {
 } from './types.js'
 import { redactSecrets } from './redact.js'
 import { isProvider, normalizeAuthMode, normalizeEffort } from './providers.js'
-import { reapPaneProcess } from './process.js'
+import { processAlive, reapPaneProcess } from './process.js'
 import { logDiagnostic } from './diagnostics.js'
 import * as tmux from './tmux.js'
 import { stateRoot } from './state-path.js'
@@ -186,6 +186,8 @@ function normalizeRun(raw: Record<string, unknown>): RunRecord {
   }
   const reevesSession = asString(raw.reeves_session)
   if (reevesSession) run.reeves_session = reevesSession
+  const socket = asString(raw.tmux_socket)
+  if (socket) run.tmux_socket = socket
   return run
 }
 
@@ -592,14 +594,28 @@ export interface AutoCleanupOptions {
   cleanStale?: boolean
 }
 
+// A miss on another server cannot establish that the agent exited. Check
+// ownership only before acting on a miss, keeping healthy batch probes cheap.
+export function canCleanUpRun(run: RunRecord, agents: AgentRecord[], sessionExists = tmux.trySessionExists): boolean {
+  if (run.tmux_socket) return run.tmux_socket === tmux.trySocketPath()
+  // Older records lack a socket. A live PID can veto cleanup of a missing
+  // session, but PID reuse means it must never authorize a kill.
+  if (agents.some(agent => agent.pane_pid && processAlive(agent.pane_pid))) {
+    return sessionExists(run.tmux_session) === true
+  }
+  return true
+}
+
 export function runHasLiveTmuxTarget(run: RunRecord, options: AutoCleanupOptions = {}): boolean {
   const targetExists = options.targetExists ?? tmux.tryTargetExists
   const sessionExists = options.sessionExists ?? tmux.trySessionExists
   const agents = listAgents(run.id).filter(agent => !agent.ended_at)
   const windowedAgents = agents.filter(agent => !agent.headless && agent.tmux_window_id)
   // `!== false` on purpose: only a confident "it is not there" counts as dead.
-  if (windowedAgents.length > 0) return windowedAgents.some(agent => targetExists(agent.tmux_window_id, agent.tmux_session) !== false)
-  return sessionExists(run.tmux_session) !== false
+  const live = windowedAgents.length > 0
+    ? windowedAgents.some(agent => targetExists(agent.tmux_window_id, agent.tmux_session) !== false)
+    : sessionExists(run.tmux_session) !== false
+  return live || !canCleanUpRun(run, windowedAgents, sessionExists)
 }
 
 // Removes state directories for runs whose status is 'ended' or whose tmux

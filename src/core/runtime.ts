@@ -294,14 +294,16 @@ function createRunSessionWithReevesTab(
   tmuxSession: string,
   reevesAnchor: { sessionName: string; windowId: string },
   workingDir: string,
-): void {
-  driver.tmux(['new-session', '-d', '-s', tmuxSession, '-n', 'reeves', '-c', workingDir])
+): string | undefined {
+  const printSocket = process.platform === 'win32' ? [] : ['-P', '-F', '#{socket_path}']
+  const socket = driver.tmux(['new-session', '-d', '-s', tmuxSession, '-n', 'reeves', '-c', workingDir, ...printSocket])
   const source = reevesAnchor.windowId || `${reevesAnchor.sessionName}:reeves`
   try {
     driver.tmux(['link-window', '-k', '-s', source, '-t', `${tmuxSession}:0`])
   } catch {
     // Keep the placeholder window if the TUI window cannot be linked.
   }
+  return socket || undefined
 }
 
 function terminalShellCommand(config: AgentLaunchConfig, permissions: Permissions): string {
@@ -528,7 +530,7 @@ export function startRun(request: StartRunRequest, options: RuntimeOptions = {})
   let createdRunSession = false
 
   try {
-    createRunSessionWithReevesTab(driver, tmuxSession, reevesAnchor, workingDir)
+    const socket = createRunSessionWithReevesTab(driver, tmuxSession, reevesAnchor, workingDir)
     createdRunSession = true
 
     const root = createAgentWindow(runId, tmuxSession, 'root', request.root, workingDir, readyDelayMs, driver)
@@ -537,6 +539,7 @@ export function startRun(request: StartRunRequest, options: RuntimeOptions = {})
       name: request.name,
       status: 'running',
       tmux_session: tmuxSession,
+      tmux_socket: socket,
       reeves_session: reevesAnchor.sessionName,
       reeves_window_id: reevesAnchor.windowId,
       reeves_pane_id: reevesAnchor.paneId,
@@ -652,7 +655,7 @@ export function startRunWithHead(
   let createdRunSession = false
 
   try {
-    createRunSessionWithReevesTab(driver, tmuxSession, reevesAnchor, workingDir)
+    const socket = createRunSessionWithReevesTab(driver, tmuxSession, reevesAnchor, workingDir)
     createdRunSession = true
 
     const head = createHeadlessHeadAgent(runId, tmuxSession, headProvider, workingDir)
@@ -661,6 +664,7 @@ export function startRunWithHead(
       name: providerDisplayName(headProvider),
       status: 'running',
       tmux_session: tmuxSession,
+      tmux_socket: socket,
       reeves_session: reevesAnchor.sessionName,
       reeves_window_id: reevesAnchor.windowId,
       reeves_pane_id: reevesAnchor.paneId,

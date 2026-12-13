@@ -43,6 +43,7 @@ class FakeDriver implements RuntimeDriver {
 
   tmux(args: string[], input?: string): string {
     this.calls.push(input === undefined ? { args } : { args, input })
+    if (args[0] === 'new-session' && args.includes('#{socket_path}')) return '/tmp/aux'
     if (args[0] === 'display-message') return '@0 %0'
     if (args[0] === 'new-window') {
       const id = this.nextWindow++
@@ -93,8 +94,9 @@ describe('agent-run runtime', () => {
     }, { driver, available })
 
     expect(driver.calls[0]?.args).toEqual(['new-session', '-d', '-s', 'reeves', '-n', 'reeves'])
+    const printSocket = process.platform === 'win32' ? [] : ['-P', '-F', '#{socket_path}']
     expect(driver.calls).toEqual(expect.arrayContaining([
-      { args: ['new-session', '-d', '-s', result.run.tmux_session, '-n', 'reeves', '-c', '/tmp'] },
+      { args: ['new-session', '-d', '-s', result.run.tmux_session, '-n', 'reeves', '-c', '/tmp', ...printSocket] },
       { args: ['link-window', '-k', '-s', '@0', '-t', `${result.run.tmux_session}:0`] },
     ]))
     expect(driver.calls.filter(call => call.args[0] === 'new-window')).toHaveLength(2)
@@ -109,6 +111,7 @@ describe('agent-run runtime', () => {
       .map(call => call.input)
 
     expect(readRun(result.run.id).reeves_session).toBe('reeves')
+    expect(readRun(result.run.id).tmux_socket).toBe(process.platform === 'win32' ? undefined : '/tmp/aux')
     expect(readRun(result.run.id).reeves_window_id).toBe('@0')
     expect(readRun(result.run.id).reeves_pane_id).toBe('%0')
     expect(listAgents(result.run.id).map(agent => [agent.role, agent.nickname])).toEqual([
@@ -125,6 +128,13 @@ describe('agent-run runtime', () => {
     expect(pasted.join('\n')).not.toContain('ReevesAgents context')
     expect(pasted.join('\n')).not.toContain('You are the root agent')
     expect(pasted.join('\n')).not.toContain('You are a worker agent')
+  })
+
+  it.skipIf(process.platform === 'win32')('records the owning socket for runs started by a headless host', async () => {
+    const { startRunWithHead } = await import('../src/core/runtime.js')
+    const { readRun } = await import('../src/core/runs.js')
+    const { run } = startRunWithHead('codex', { provider: 'cc', model: '', task: '' }, { driver: new FakeDriver(), available })
+    expect(readRun(run.id).tmux_socket).toBe('/tmp/aux')
   })
 
   it('spawns an agent into an existing agent-run session', async () => {

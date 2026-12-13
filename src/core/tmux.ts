@@ -124,6 +124,16 @@ export function sessionExists(session: string): boolean {
   return trySessionExists(session) === true
 }
 
+// Ask the server itself so named sockets, TMUX_TMPDIR and default clients
+// all use the same identity as new-session's #{socket_path}.
+export function trySocketPath(): string | null {
+  try {
+    return execTmux(['display-message', '-p', '#{socket_path}']).trim() || null
+  } catch {
+    return null
+  }
+}
+
 // `null` means the probe failed (no tmux, no socket, a fork error); `false` means tmux
 // answered and the session is not there. Sweeps that archive on a miss must treat
 // `null` as "unknown".
