@@ -661,6 +661,7 @@ describe('config and presets web actions', () => {
 
     const state = await get(handle.port, '/api/state')
     expect((JSON.parse(state.body) as { web_theme: string }).web_theme).toBe('light')
+    expect((JSON.parse(state.body) as { default_permissions: string }).default_permissions).toBe('skip')
 
     const badTheme = await post(handle.port, '/api/config', { web_theme: 'sepia' })
     expect(badTheme.status).toBe(400)

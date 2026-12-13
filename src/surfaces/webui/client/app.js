@@ -419,6 +419,7 @@
   let session = null // { id, ws, term, fit, observer }
   let createContext = { kind: 'run', runId: '' }
   let createSubmitting = false
+  let defaultPermissions = 'ask'
   let mcpHosts = []
   let mcpBusy = false
   let mcpLoading = false
@@ -488,6 +489,7 @@
     if (typeof data.version === 'string' && data.version) appVersion = data.version
     if (data.language) applyLanguage(data.language)
     if (data.web_theme) applyTheme(data.web_theme)
+    if (data.default_permissions !== undefined) rememberPermissionDefault(data.default_permissions)
     if (Array.isArray(data.providers)) {
       renderProviders()
       if (el.dialog.open) refreshModels()
@@ -2356,6 +2358,12 @@
 
   // --- create dialog --------------------------------------------------------
 
+  // Only apply the default when opening a form. A live update must never
+  // change the permission selection under someone about to submit.
+  function rememberPermissionDefault(value) {
+    defaultPermissions = value === 'skip' ? 'skip' : 'ask'
+  }
+
   function resetCreateForm() {
     dialogModels.clear()
     el.newError.hidden = true
@@ -2364,7 +2372,7 @@
     el.fModel.value = ''
     el.fAuthMode.value = ''
     el.fEffort.value = ''
-    el.fPermissions.value = 'ask'
+    el.fPermissions.value = defaultPermissions
     el.fPrompt.value = ''
     el.fCwd.value = ''
     el.fExtraArgs.value = ''
@@ -2848,6 +2856,7 @@
   function renderConfigFields(payload) {
     el.configList.innerHTML = ''
     const config = (payload && payload.config) || {}
+    rememberPermissionDefault(config.default_permissions)
     const fields = (payload && payload.fields) || []
     for (const field of fields) {
       const row = document.createElement('label')

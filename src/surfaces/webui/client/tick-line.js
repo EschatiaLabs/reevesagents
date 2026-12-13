@@ -58,6 +58,7 @@
   // event and must not rebuild the sidebar.
   const STATE_FIELDS = [
     'runs', 'history', 'approvals', 'notifications', 'providers', 'version', 'language', 'web_theme', 'agent_pulse_ms',
+    'default_permissions',
   ]
 
   function frameKey(data) {

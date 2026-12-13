@@ -281,8 +281,10 @@ function createSseHub(): SseHub {
     // that lags the screen it belongs to.
     // `agent_pulse_ms` travels into the state build, not only into the journal summary: the plan badge pulses on the same
     // clock, and a call without it made every card fall back to fifteen minutes (block 27, MINOR).
+    const config = loadConfig().global
     const state = {
-      ...buildWebState({ agent_pulse_ms: loadConfig().global.agent_pulse_ms }),
+      ...buildWebState({ agent_pulse_ms: config.agent_pulse_ms, language: config.language }),
+      default_permissions: config.default_permissions,
       tick: flowTickPayload(),
       notifications: withPulse(notificationSummary()),
     }
@@ -589,15 +591,17 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
     sweepAgentsThrottled()
     sweepOrphanSessionsThrottled()
     autoCleanupRuns()
+    const config = loadConfig().global
     sendJson(res, 200, {
-      ...buildWebState({ agent_pulse_ms: loadConfig().global.agent_pulse_ms }),
+      ...buildWebState({ agent_pulse_ms: config.agent_pulse_ms, language: config.language }),
+      default_permissions: config.default_permissions,
       tick: flowTickPayload(),
       // The server's clock, once: the panel needs it to turn the marks in `tick` into seconds, and a clock inside the
       // stream would make every frame differ — which is the defect this block removes (block 71).
       now: Date.now(),
       providers: listWebProviders(),
       language: webLanguagePayload(),
-      web_theme: loadConfig().global.web_theme,
+      web_theme: config.web_theme,
       // One compact summary, so the Logs button can show a badge without loading the journal. The pulse length
       // travels with it: the client cannot read the config, and a summary without it made every card compute 0 ms.
       notifications: withPulse(notificationSummary()),
