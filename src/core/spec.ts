@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 // Block spec: what a pipeline dispatches to the dev.
 //
 // A block is a record, not a file path. It is validated once, when it is queued, so a broken
@@ -160,6 +162,20 @@ export function parseSpecJson(text: string, options: ValidateSpecOptions = {}): 
   return validateSpec(parsed, options)
 }
 
+function deriveMarkdownId(title: string): string {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, SPEC_LIMITS.id)
+  if (slug) return slug
+  if (!title) return 'block'
+  // Headings with no ASCII alphanumerics (e.g. non-Latin scripts or punctuation) still need
+  // distinct, stable ASCII ids matching SPEC_ID_PATTERN instead of collapsing onto `block`.
+  const hash = createHash('sha256').update(title, 'utf8').digest('hex').slice(0, 8)
+  return `block-${hash}`
+}
+
 // Markdown ingestion is the shortcut, never the contract: the whole file becomes `body`, the
 // title comes from the first heading, and the block is marked unstructured. Two files with the
 // same heading collapse to the same id, so pass `existingIds` and the collision is refused
@@ -171,11 +187,7 @@ export function specFromMarkdown(text: string, sourcePath = '', options: Validat
   const title = (heading ? heading.replace(/^#\s+/, '') : firstLine ?? '')
     .trim()
     .slice(0, SPEC_LIMITS.title)
-  const idSeed = title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, SPEC_LIMITS.id) || 'block'
+  const idSeed = deriveMarkdownId(title)
   return validateSpec(
     { id: idSeed, title: title || idSeed, body: normalized, source_path: sourcePath },
     { ...options, allowUnstructured: true },

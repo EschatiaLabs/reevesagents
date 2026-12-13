@@ -216,4 +216,16 @@ describe('queueSpecFile', () => {
     }
     expect(error).toBeInstanceOf(FlowSpecError)
   })
+
+  it('queues two markdown specs with different non-ASCII headings without colliding', () => {
+    const firstPath = writeFile('one.md', '# 第一步\n\n内容一\n')
+    const secondPath = writeFile('two.md', '# 第二步\n\n内容二\n')
+
+    const afterFirst = queueSpecFile(makeState(), firstPath, '2026-01-01T00:00:00.000Z')
+    const afterSecond = queueSpecFile(afterFirst.state, secondPath, '2026-01-01T00:01:00.000Z')
+
+    expect(afterSecond.state.specs).toHaveLength(2)
+    expect(afterSecond.state.specs[0]!.id).not.toBe(afterSecond.state.specs[1]!.id)
+    expect(afterSecond.state.specs.map(spec => spec.title)).toEqual(['第一步', '第二步'])
+  })
 })

@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
+  SPEC_ID_PATTERN,
   SPEC_LIMITS,
   formatSpecIssues,
   parseSpecJson,
@@ -167,6 +168,53 @@ describe('specFromMarkdown', () => {
     const result = specFromMarkdown('just text\nmore')
     expect(result.spec?.title).toBe('just text')
     expect(result.spec?.id).toBe('just-text')
+  })
+
+  it('gives distinct deterministic ids to different non-ASCII headings', () => {
+    const pairs: Array<[string, string]> = [
+      ['# 第一步\n\n内容一', '# 第二步\n\n内容二'],
+      ['# ğüşöç\n\nbirinci', '# şöüğçı\n\nikinci'],
+      ['# مرحبا\n\nالأول', '# وداعا\n\nالثاني'],
+      ['# Заголовок\n\nпервый', '# Раздел\n\nвторой'],
+      ['# ???\n\nfirst', '# !!!\n\nsecond'],
+    ]
+
+    for (const [firstMd, secondMd] of pairs) {
+      const first = specFromMarkdown(firstMd)
+      expect(first.issues).toEqual([])
+      expect(first.spec?.id).toMatch(SPEC_ID_PATTERN)
+      expect(first.spec?.id).toMatch(/^block-[0-9a-f]{8}$/)
+
+      const second = specFromMarkdown(secondMd, '', { existingIds: [first.spec!.id] })
+      expect(second.issues).toEqual([])
+      expect(second.spec?.id).toMatch(SPEC_ID_PATTERN)
+      expect(second.spec?.id).toMatch(/^block-[0-9a-f]{8}$/)
+      expect(second.spec?.id).not.toBe(first.spec?.id)
+    }
+  })
+
+  it('derives the same deterministic id when the same non-ASCII heading appears twice', () => {
+    const first = specFromMarkdown('# 第一步\n\n第一版')
+    const second = specFromMarkdown('# 第一步\n\n第二版')
+    expect(first.issues).toEqual([])
+    expect(second.issues).toEqual([])
+    expect(second.spec?.id).toBe(first.spec?.id)
+
+    const duplicate = specFromMarkdown('# 第一步\n\n第三版', '', { existingIds: [first.spec!.id] })
+    expect(duplicate.spec).toBeNull()
+    expect(issueFields(duplicate)).toContain('id')
+  })
+
+  it('keeps ASCII heading ids unchanged and falls back to block on empty input', () => {
+    expect(specFromMarkdown('# Feature Auth — v2\n\nbody').spec?.id).toBe('feature-auth-v2')
+
+    const empty = specFromMarkdown('')
+    expect(empty.issues).toEqual([])
+    expect(empty.spec).toMatchObject({ id: 'block', title: 'block', unstructured: true })
+
+    const whitespace = specFromMarkdown('   \n\t  ')
+    expect(whitespace.issues).toEqual([])
+    expect(whitespace.spec).toMatchObject({ id: 'block', title: 'block', unstructured: true })
   })
 })
 
