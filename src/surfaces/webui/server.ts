@@ -371,7 +371,7 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
   }
   if (chunks.length === 0) return {}
   const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-  if (!parsed || typeof parsed !== 'object') throw new Error('expected a JSON object')
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('expected a JSON object')
   return parsed as Record<string, unknown>
 }
 

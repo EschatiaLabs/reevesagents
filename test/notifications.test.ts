@@ -565,6 +565,22 @@ describe('the ingest route', () => {
     }
   })
 
+  it('rejects an array read body without marking notifications read', async () => {
+    for (const title of ['one', 'two', 'three']) appendNotification(valid({ title }))
+    markNotificationsRead(1)
+    const before = readFileSync(notificationPaths(root).read, 'utf-8')
+
+    const response = await request('POST', `${base}/api/notifications/read`, {
+      headers: { origin: base },
+      body: '[]',
+    })
+
+    expect.soft(response.status).toBe(400)
+    expect.soft(readFileSync(notificationPaths(root).read, 'utf-8')).toBe(before)
+    expect.soft(notificationSummary()).toMatchObject({ read_seq: 1, unread: 2 })
+    expect(await json(response)).toEqual({ error: 'expected a JSON object' })
+  })
+
   it.each(['5', 1.5, -1, null, true, [], {}].map(seq => ({ seq })))('rejects an invalid read seq $seq without changing the watermark', async ({ seq }) => {
     for (const title of ['one', 'two', 'three']) appendNotification(valid({ title }))
     markNotificationsRead(1)
