@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeAgent, writeRun } from '../src/core/runs.js'
 import type { AgentRecord, RunRecord } from '../src/core/types.js'
-import { parseIntegerOption, requireDestructiveConfirmation, resolveAgent, resolveRun } from '../src/surfaces/cli/helpers.js'
+import { AmbiguousRunIdError, parseIntegerOption, requireDestructiveConfirmation, resolveAgent, resolveRun } from '../src/surfaces/cli/helpers.js'
 
 let registry: string
 beforeEach(() => {
@@ -48,6 +48,17 @@ describe.each(['run', 'agent'] as const)('resolve %s', kind => {
     if (kind === 'run') writeRun(run('alpha', 'short'))
     else writeAgent(agent('alpha', 'short'))
     expect(resolve('alpha').id).toBe('alpha')
+  })
+  it('prefers an exact id over another record’s exact name', () => {
+    if (kind === 'run') writeRun({ ...run('lead', 'other'), started_at: '2025-12-31T00:00:00Z' })
+    else writeAgent({ ...agent('lead', 'other'), started_at: '2026-01-02T00:00:00Z' })
+    expect(resolve('lead').id).toBe('lead')
+  })
+  it('lists every duplicate exact name match and excludes prefix matches', () => {
+    if (kind === 'run') writeRun({ ...run('beta-1', 'lead'), started_at: '2025-12-31T00:00:00Z' })
+    else writeAgent({ ...agent('beta-1', 'lead'), started_at: '2026-01-02T00:00:00Z' })
+    expect(() => resolve('lead')).toThrow(new RegExp(`^ambiguous ${kind} id: alpha-1, beta-1$`))
+    if (kind === 'run') expect(() => resolve('lead')).toThrow(AmbiguousRunIdError)
   })
   it('resolves a unique id prefix', () => expect(resolve('alpha-2').id).toBe('alpha-22'))
   it('resolves a unique name prefix', () => expect(resolve('lead-e').id).toBe('alpha-22'))

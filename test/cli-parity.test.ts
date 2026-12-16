@@ -894,6 +894,27 @@ describe('cli parity', () => {
       await expect(runCli(['open', 'nonexistent'])).rejects.toThrow(/agent not found: nonexistent/)
     })
 
+    it('reports duplicate run names even when an agent shares the name', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      wireTmux()
+      writeRun(makeRun('aa11', { name: 'feature', started_at: '2026-01-02T00:00:00.000Z' }))
+      writeRun(makeRun('aa22', { name: 'feature' }))
+      writeAgent(makeAgent('ag1', 'aa11', { nickname: 'feature' }))
+
+      await expect(runCli(['open', 'feature'])).rejects.toThrow(/ambiguous run id: aa11, aa22/)
+    })
+
+    it('reports duplicate agent nicknames when the same prefix matches multiple runs', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      wireTmux()
+      writeRun(makeRun('aa11', { name: 'feature x' }))
+      writeRun(makeRun('aa22', { name: 'feature y' }))
+      writeAgent(makeAgent('ag1', 'aa11', { nickname: 'feature' }))
+      writeAgent(makeAgent('ag2', 'aa22', { nickname: 'feature' }))
+
+      await expect(runCli(['open', 'feature'])).rejects.toThrow(/ambiguous agent id: ag1, ag2/)
+    })
+
     it('still opens unique run, agent, and exact agent nickname over ambiguous run prefix', async () => {
       const { writeRun, writeAgent } = await import('../src/core/runs.js')
       wireTmux()
