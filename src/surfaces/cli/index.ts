@@ -95,16 +95,8 @@ async function renderTui(): Promise<void> {
   process.exit(0)
 }
 
-// The first argument decides between "launch the TUI" and "parse a
-// subcommand". Commander 15 creates its built-in `help` command lazily at
-// parse time (`_getHelpCommand`), so it is missing from program.commands here;
-// accept it explicitly, otherwise `reevesagents help` falls into the TUI
-// branch and never prints the usage text.
-export function isSubcommandInvocation(program: Command, firstArg: string | undefined): boolean {
-  if (!firstArg) return false
-  const knownSubcommands = new Set(program.commands.map(command => command.name()))
-  knownSubcommands.add('help')
-  return knownSubcommands.has(firstArg) || firstArg.startsWith('-')
+export function isSubcommandInvocation(firstArg: string | undefined): boolean {
+  return firstArg !== undefined
 }
 
 function runCli(): void {
@@ -115,7 +107,7 @@ function runCli(): void {
 
   const firstArg = process.argv[2]
 
-  if (!isSubcommandInvocation(program, firstArg)) {
+  if (!isSubcommandInvocation(firstArg)) {
     // tmux is required: window-based terminal navigation only works inside a tmux session.
     // If launched outside tmux on an interactive terminal, auto-wrap into a session
     // named "reeves" and re-exec ourselves there. Subsequent launches attach to the

@@ -1010,46 +1010,47 @@ describe('peek --compact', () => {
   })
 })
 
-// `reevesagents help` must print the usage text, not launch the TUI. The TUI
-// branch is taken for any first arg that is not a known subcommand; commander
-// 15 creates its built-in `help` command lazily at parse time, so the routing
-// helper has to accept it explicitly.
-describe('entry routing accepts `help`', () => {
-  it('routes `help` to the parser instead of the TUI branch', async () => {
-    await loadCli()
-    const { program, isSubcommandInvocation } = await import('../src/surfaces/cli/index.js')
-    expect(isSubcommandInvocation(program, 'help')).toBe(true)
-    expect(isSubcommandInvocation(program, 'doctor')).toBe(true)
-    expect(isSubcommandInvocation(program, '--version')).toBe(true)
-    expect(isSubcommandInvocation(program, '-h')).toBe(true)
-    expect(isSubcommandInvocation(program, '-V')).toBe(true)
-    expect(isSubcommandInvocation(program, 'definitely-not-a-command')).toBe(false)
-    expect(isSubcommandInvocation(program, undefined)).toBe(false)
+describe('CLI entry routing', () => {
+  it.each(['help', 'doctor', '--version', '-h', '-V', 'definitely-not-a-command', ''])('routes %j to Commander', async firstArg => {
+    const { isSubcommandInvocation } = await import('../src/surfaces/cli/index.js')
+    expect(isSubcommandInvocation(firstArg)).toBe(true)
   })
 
-  it('prints the usage text for `help` via the commander help command', async () => {
+  it('launches the TUI when no argument is supplied', async () => {
+    const { isSubcommandInvocation } = await import('../src/surfaces/cli/index.js')
+    expect(isSubcommandInvocation(undefined)).toBe(false)
+  })
+
+  it.each([
+    ['help', 'commander.help'],
+    ['-h', 'commander.helpDisplayed'],
+  ])('prints usage text for %s', async (arg, code) => {
     const program = await loadCli()
     const lines: string[] = []
-    program.configureOutput({ writeOut: (text: string) => lines.push(text), writeErr: () => {} })
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
-      throw new Error(`process.exit(${code ?? 0})`)
-    }) as never)
-    let error: { code?: string } | null = null
-    try {
-      await program.parseAsync(['help'], { from: 'user' })
-    } catch (caught) {
-      error = caught as { code?: string }
-    } finally {
-      logSpy.mockRestore()
-      errSpy.mockRestore()
-      exitSpy.mockRestore()
-    }
-    expect(error?.code).toBe('commander.help')
+    program.configureOutput({ writeOut: (text: string) => lines.push(text) })
+    await expect(program.parseAsync([arg], { from: 'user' })).rejects.toMatchObject({ code })
     const out = lines.join('')
     expect(out).toContain('Usage: reevesagents')
     expect(out).toContain('help [command]')
     expect(out).toContain('doctor')
+  })
+
+  it('prints the version for -V', async () => {
+    const program = await loadCli()
+    const lines: string[] = []
+    program.configureOutput({ writeOut: (text: string) => lines.push(text) })
+    await expect(program.parseAsync(['-V'], { from: 'user' })).rejects.toMatchObject({ code: 'commander.version', exitCode: 0 })
+    expect(lines.join('')).toBe(`${program.version()}\n`)
+  })
+
+  it('reports an unknown command and exits with code 1', async () => {
+    const program = await loadCli()
+    const errors: string[] = []
+    program.configureOutput({ writeErr: (text: string) => errors.push(text) })
+    await expect(program.parseAsync(['definitely-not-a-command'], { from: 'user' })).rejects.toMatchObject({
+      code: 'commander.unknownCommand',
+      exitCode: 1,
+    })
+    expect(errors.join('')).toContain("error: unknown command 'definitely-not-a-command'")
   })
 })
