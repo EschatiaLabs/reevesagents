@@ -9,7 +9,7 @@
 
 <p align="center">
   Open-source workspace that runs AI coding CLIs side by side on your machine.<br>
-  <b>26 CLIs, each in its own tmux window. One of them can drive the rest over MCP.</b>
+  <b>27 CLIs, each in its own tmux window. One of them can drive the rest over MCP.</b>
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3b82f6?style=flat-square"></a>
   <a href="https://github.com/EschatiaLabs/reevesagents/actions/workflows/test.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/EschatiaLabs/reevesagents/test.yml?branch=master&style=flat-square&label=CI"></a>
   <img alt="Node.js 22.12 or newer and tmux" src="https://img.shields.io/badge/Node.js%2022.12%2B%20and%20tmux-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white">
-  <img alt="26 supported coding CLIs" src="https://img.shields.io/badge/CLIs-26%20supported-1A202C?style=flat-square">
+  <img alt="27 supported coding CLIs" src="https://img.shields.io/badge/CLIs-27%20supported-1A202C?style=flat-square">
   <a href="https://github.com/EschatiaLabs/reevesagents"><img alt="GitHub stars" src="https://img.shields.io/github/stars/EschatiaLabs/reevesagents?style=flat-square&logo=github&color=8A6D3B"></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img alt="ReevesAgents downloads on npm" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmertkayacs%2Fmertkayacs%2Fdata%2Ftotals.json&query=%24.projects.reevesagents.byPlatform.npm&label=downloads&style=flat-square&color=8A6D3B&logo=npm&logoColor=white"></a>
   <a href="https://glama.ai/mcp/servers/mertkayacs/reevesagents"><img alt="Listed on Glama" src="https://img.shields.io/badge/Glama-listed-1A202C?style=flat-square"></a>
@@ -39,7 +39,7 @@
   </picture>
 </p>
 
-ReevesAgents is a free, open-source workspace for AI coding agents. It runs Claude Code, Codex, Kimi, OpenCode, Gemini CLI, Antigravity CLI and 20 other coding CLIs side by side, each in its own tmux window, and gives you a terminal UI, a browser UI and a scriptable CLI over the same runs. Attach its MCP server to one CLI and that agent can spawn, read, steer and stop the others. Every CLI keeps its own login, and ReevesAgents keeps its state in a few JSON files under `~/.reeves`.
+ReevesAgents is a free, open-source workspace for AI coding agents. It runs Claude Code, Codex, Kimi, OpenCode, Gemini CLI, Antigravity CLI and 21 other coding CLIs side by side, each in its own tmux window, and gives you a terminal UI, a browser UI and a scriptable CLI over the same runs. Attach its MCP server to one CLI and that agent can spawn, read, steer and stop the others. Every CLI keeps its own login, and ReevesAgents keeps its state in a few JSON files under `~/.reeves`.
 
 <p align="center">
   <a href="https://github.com/EschatiaLabs/reevesagents/graphs/contributors"><img src="https://contrib.rocks/image?repo=EschatiaLabs/reevesagents" alt="Avatars of the people who contributed to ReevesAgents"></a>
@@ -82,7 +82,7 @@ You already use these CLIs, and you are already signed in to them. ReevesAgents 
         <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/new-run-light.webp" alt="The New run dialog with a run name field and a grid of coding CLIs with their install state">
       </picture>
       <h3>Start a run from the browser</h3>
-      Choose one of the 26 CLIs, a model and a permission mode. CLIs that are not installed are marked.
+      Choose one of the 27 CLIs, a model and a permission mode. CLIs that are not installed are marked.
     </td>
   </tr>
   <tr>
@@ -105,7 +105,7 @@ You already use these CLIs, and you are already signed in to them. ReevesAgents 
   </tr>
 </table>
 
-<p align="center"><sub>The Web UI screenshots show a demo run of four Kilo Code agents on a sample repository. Any of the 26 CLIs works the same way.</sub></p>
+<p align="center"><sub>The Web UI screenshots show a demo run of four Kilo Code agents on a sample repository. Any of the 27 CLIs works the same way.</sub></p>
 
 ## Features
 
