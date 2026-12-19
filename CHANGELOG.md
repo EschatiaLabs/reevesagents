@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.10.0](https://github.com/EschatiaLabs/reevesagents/compare/v2.9.1...v2.10.0) (2026-12-19)
+
+
+### Features
+
+* **activity:** detect Kimi Code fullscreen busy and idle panes ([#511](https://github.com/EschatiaLabs/reevesagents/issues/511)) ([5f4c8a4](https://github.com/EschatiaLabs/reevesagents/commit/5f4c8a49f6680e0365b286f5090acda2b3e428ec))
+
+
+### Bug Fixes
+
+* **cli:** describe flow incidents subcommands ([#522](https://github.com/EschatiaLabs/reevesagents/issues/522)) ([a18e7d3](https://github.com/EschatiaLabs/reevesagents/commit/a18e7d31406ae77ffd554db07e41ba072a24a40b))
+* **webui:** reject empty number fields in config dialog ([#521](https://github.com/EschatiaLabs/reevesagents/issues/521)) ([02ec1e8](https://github.com/EschatiaLabs/reevesagents/commit/02ec1e818f078484fb678fbed603728ccc231082))
+
 ## [2.9.1](https://github.com/EschatiaLabs/reevesagents/compare/v2.9.0...v2.9.1) (2026-12-19)
 
 
