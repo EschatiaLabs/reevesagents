@@ -65,6 +65,8 @@ const BUSY_SHAPE: Partial<Record<Provider, RegExp>> = {
   hermes: /^\s*(?:☤|❯|─{2,})/,
 }
 
+const KIMI_CONTEXT = /^context: (?:100|[1-9]?\d)% \(\d+(?:\.\d+)?k?\/\d+(?:\.\d+)?k\)$/
+
 interface ProviderSignals {
   // Verified on a live pane: the hint a provider prints while a turn runs.
   busy: readonly RegExp[]
@@ -79,6 +81,11 @@ interface ProviderSignals {
 // inferred from documentation. A provider missing from this map has no verified signal, and its
 // panes are 'unknown'.
 const SIGNALS: Partial<Record<Provider, ProviderSignals>> = {
+  kimi: {
+    busy: [/^[🌑🌒🌓🌔🌕🌖🌗🌘] · Tip: /u],
+    idle: [/^Worked for \d+s · done \d{1,2}:\d{2} [AP]M$/],
+    marker: /^│ > /,
+  },
   // Captured from Claude Code 2.1.340: the interrupt hint is on the footer
   // below its ruled composer, which stays visible while the turn is working.
   cc: {
@@ -148,6 +155,36 @@ interface RenderedFrame {
   rowIndexes: number[]
 }
 
+// Kimi Code 2.10.1 fullscreen. The box remains visible during a turn, so
+// require a positive status immediately above it and the live footer below.
+// Wrapped drafts and completion menus are not verified single-row prompts.
+function kimiComposer(frame: RenderedFrame): { busy: boolean, text: string } | null {
+  const { lines, raw, rowIndexes } = frame
+  const top = lines.length - 5
+  if (top < 1 || rowIndexes[top + 4] - rowIndexes[top] !== 4) return null
+  const signals = SIGNALS.kimi!
+  const rule = lines[top]
+  const row = lines[top + 1]
+  if (!/^╭─{5,}╮$/.test(rule) || lines[top + 2] !== '╰' + rule.slice(1, -1) + '╯') return null
+  if (!signals.marker.test(row) || !row.endsWith(' │') || row.length !== rule.length) return null
+  for (let i = top; i <= top + 2; i++) {
+    if (raw[i].trimEnd() !== ' ' + lines[i]) return null
+  }
+  if (!/^ \S+ {2}[…~]\/\S/.test(raw[top + 3]) || !KIMI_CONTEXT.test(lines[top + 4])) return null
+
+  const status = lines[top - 1]
+  const busy = signals.busy.some(pattern => pattern.test(status))
+  const initial = status === 'No session yet — one will be created on your first message.'
+  const adjacent = rowIndexes[top] === rowIndexes[top - 1] + 1
+  if (initial) {
+    if (adjacent || raw[top - 1].trimEnd() !== '   ' + status) return null
+  } else {
+    if (!adjacent || raw[top - 1].trimEnd() !== '  ' + status) return null
+    if (!busy && !signals.idle.some(pattern => pattern.test(status))) return null
+  }
+  return { busy, text: row.slice(0, -1).replace(signals.marker, '').trimEnd() }
+}
+
 function renderFrame(paneText: string): RenderedFrame {
   const frame: RenderedFrame = { lines: [], raw: [], rowIndexes: [] }
   for (const [index, line] of stripAnsi(paneText).split('\n').entries()) {
@@ -167,6 +204,7 @@ function renderFrame(paneText: string): RenderedFrame {
 // capture rule. A provider without a hint keeps the older, weaker behaviour: its idle classification is
 // the only signal available, and the gate stays fail-closed through `detectPaneBusy` alone.
 const READY_HINTS: Partial<Record<Provider, readonly RegExp[]>> = {
+  kimi: [KIMI_CONTEXT],
   cc: [CLAUDE_IDLE_FOOTER],
   // Hermes draws `❯` plus a status line; both the `ctx --` variant and the `☤ provider · …` variant
   // have been seen, so either counts. Codex draws the ask line and normally `← for agents`; its message-selection mode
@@ -332,6 +370,7 @@ export function composerText(paneText: string, provider: Provider): string | nul
   if (!providerHasBusyDetector(provider)) return null
   const frame = renderFrame(paneText)
   const lines = frame.lines
+  if (provider === 'kimi') return kimiComposer(frame)?.text ?? null
   const marker = SIGNALS[provider]!.marker
   if (provider === 'cc') {
     const block = claudeComposer(frame)
@@ -510,6 +549,15 @@ export function inspectPane(
     return { state: 'unknown', reason: 'agent_question', question: prompt || 'agent requested a choice', sample }
   }
 
+  if (provider === 'kimi') {
+    if (paneInCopyMode(whole)) return { state: 'unknown', reason: 'copy_mode', sample }
+    const box = kimiComposer(frame)
+    if (!box) return { state: 'unknown', reason: 'composer_not_found', sample }
+    return box.busy
+      ? { state: 'busy', reason: 'busy_hint', sample }
+      : { state: 'idle', reason: 'composer_glyph', sample }
+  }
+
   // 1. Busy first, but only where the provider prints it — its status rows around the composer. The body of a pane is prose:
   //    an agent may quote `◦ Working (… • esc to interrupt)` or `enter прервать` in a report, a diff or a log, and that must
   //    not hold the flow. On 2026-11-03 the live `flow-finish` flow read `dev_pane: busy` on a free pane for six minutes
@@ -612,6 +660,11 @@ export function detectPaneReady(
   if (busy !== 'idle') return 'unknown'
   const hints = READY_HINTS[provider]
   if (!hints || hints.length === 0) return 'ready'
+  if (provider === 'kimi') {
+    if (options.state && detectPaneBusy(paneText, provider) !== 'idle') return 'unknown'
+    const footer = paneTail(paneText, 1)[0] ?? ''
+    return hints.some(pattern => pattern.test(footer)) ? 'ready' : 'not_ready'
+  }
   const text = paneTail(paneText, BUSY_SCAN_LINES).join('\n')
   return hints.some(marker => marker.test(text)) ? 'ready' : 'not_ready'
 }
