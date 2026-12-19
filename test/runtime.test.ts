@@ -196,6 +196,38 @@ describe('agent-run runtime', () => {
     expect(worker.auth_mode).toBe('default')
   })
 
+  it('records effort and auth_mode only for providers that apply them', async () => {
+    const driver = new FakeDriver()
+    const { startRun, spawnWorker } = await import('../src/core/runtime.js')
+
+    const result = startRun({
+      name: 'knob filtering',
+      working_dir: '/tmp',
+      root: { provider: 'cc', model: '', task: 'root', auth_mode: 'api-key', effort: 'high' },
+      workers: [
+        { provider: 'kimi', model: '', task: 'unsupported both', auth_mode: 'api-key', effort: 'high' },
+      ],
+    }, { driver, available })
+
+    const root = result.agents.find(agent => agent.role === 'root')!
+    const kimi = result.agents.find(agent => agent.provider === 'kimi')!
+    expect(root.auth_mode).toBe('api-key')
+    expect(root.effort).toBe('high')
+    expect(kimi.auth_mode).toBe('default')
+    expect(kimi.effort).toBe('default')
+
+    const codex = spawnWorker({
+      run_id: result.run.id,
+      provider: 'codex',
+      model: '',
+      task: 'effort only',
+      auth_mode: 'api-key',
+      effort: 'medium',
+    }, { driver, available })
+    expect(codex.auth_mode).toBe('default')
+    expect(codex.effort).toBe('medium')
+  })
+
   it('opens, peeks, sends input, interrupts, closes agents, and stops runs by stable ids', async () => {
     const driver = new FakeDriver()
     const {

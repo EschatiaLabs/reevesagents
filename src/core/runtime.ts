@@ -35,7 +35,15 @@ import { emitNotification } from './notifications.js'
 import { logDiagnostic } from './diagnostics.js'
 import { loadConfig } from './config.js'
 import { loadPreset } from './store.js'
-import { buildCommand, detectAvailable, isProvider, normalizeAuthMode, normalizeEffort } from './providers.js'
+import {
+  buildCommand,
+  detectAvailable,
+  isProvider,
+  normalizeAuthMode,
+  normalizeEffort,
+  providerSupportsAuthMode,
+  providerSupportsEffort,
+} from './providers.js'
 import { PROVIDER_REGISTRY, type ProviderDef } from './provider-registry.js'
 import { resolveWorkingDir, shellQuote } from './provider-launch.js'
 import { paneInSession, realDriver, sessionInGroup, STALE_WINDOW_ERROR, VIEWER_SESSION_PATTERN, windowInSession, type RuntimeDriver } from './tmux.js'
@@ -311,8 +319,8 @@ function terminalShellCommand(config: AgentLaunchConfig, permissions: Permission
     provider: config.provider,
     permissions,
     model: config.model,
-    auth_mode: normalizeAuthMode(config.auth_mode),
-    effort: normalizeEffort(config.effort),
+    auth_mode: providerSupportsAuthMode(config.provider) ? normalizeAuthMode(config.auth_mode) : 'default',
+    effort: providerSupportsEffort(config.provider) ? normalizeEffort(config.effort) : 'default',
     rc_enabled: false,
     extra_args: config.extra_args,
   })
@@ -448,8 +456,8 @@ function newAgentRecord(
     pane_pid: ids.panePid ?? null,
     rc_enabled: false,
     permissions,
-    auth_mode: normalizeAuthMode(config.auth_mode),
-    effort: normalizeEffort(config.effort),
+    auth_mode: providerSupportsAuthMode(config.provider) ? normalizeAuthMode(config.auth_mode) : 'default',
+    effort: providerSupportsEffort(config.provider) ? normalizeEffort(config.effort) : 'default',
     inbox: [],
     last_seen: nowMs(),
     started_at: nowIso(),
