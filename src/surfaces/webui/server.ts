@@ -23,6 +23,7 @@ import {
   NotificationError, appendNotification, markNotificationsRead, notificationSummary, readNotifications,
 } from '../../core/notifications.js'
 import { placeholderPage } from './client-shell.js'
+import { archivedTarget } from '../../core/history-terminal.js'
 import { attachTerminalBridge } from './bridge.js'
 import { startRun, startRunFromPreset, spawnWorker, killAgent, stopRun } from '../../core/runtime.js'
 import { normalizeProvider, coerceExtraArgs } from '../../core/providers.js'
@@ -1001,6 +1002,21 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
     } catch (err) {
       sendJson(res, 400, { error: errMessage(err) })
     }
+    return
+  }
+  const checkHistory = path.match(/^\/api\/history\/([^/]+)\/terminals$/)
+  if (method === 'GET' && checkHistory) {
+    const runId = decodeURIComponent(checkHistory[1]!)
+    const record = listRunHistory().find(r => r.id === runId)
+    const terminals = (record?.terminals ?? []).map(agent => {
+      try {
+        archivedTarget(agent)
+        return { nickname: agent.nickname, id: 'history:' + runId + ':' + agent.id }
+      } catch (err) {
+        return { nickname: agent.nickname, error: errMessage(err) }
+      }
+    })
+    sendJson(res, 200, { terminals })
     return
   }
   const deleteHistoryMatch = path.match(/^\/api\/history\/([^/]+)\/delete$/)

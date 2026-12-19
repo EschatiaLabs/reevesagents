@@ -11,7 +11,8 @@ import type { Duplex } from 'node:stream'
 import { WebSocketServer, type WebSocket, type RawData } from 'ws'
 import pty from '@lydell/node-pty'
 import { execTmux, killSession, targetExists, tmuxAvailable, tmuxCommand, viewerSessionName } from '../../core/tmux.js'
-import { findAgent, readRun } from '../../core/runs.js'
+import { archivedTarget } from '../../core/history-terminal.js'
+import { findAgent, readRun, listRunHistory } from '../../core/runs.js'
 import { isAllowedHostHeader, isAllowedOrigin } from './guards.js'
 
 type Pty = ReturnType<typeof pty.spawn>
@@ -34,6 +35,12 @@ export type ClientFrame = { t: 'i'; d: string } | { t: 'r'; c: number; r: number
 // Throws a user-facing message when the agent cannot be bridged.
 export function resolveTerminalTarget(id: string): TerminalTarget {
   if (!id) throw new Error('missing agent id')
+  if (id.startsWith('history:')) {
+    const [, runId, agentId, extra] = id.split(':')
+    const saved = listRunHistory().find(r => r.id === runId)?.terminals?.find(a => a.id === agentId)
+    if (!saved || extra !== undefined) throw new Error('Archived terminal not found')
+    return archivedTarget(saved)
+  }
   const agent = findAgent(id)
   readRun(agent.run_id)
   if (agent.ended_at) throw new Error('agent has ended')
@@ -113,6 +120,7 @@ function openBridge(ws: WebSocket, id: string, bridges: Set<Bridge>): void {
     created = true
     execTmux(['select-window', '-t', `${viewer}:${target.windowId}`])
 
+    if (id.startsWith('history:')) resolveTerminalTarget(id)
     const cmd = tmuxCommand()
     const socketArgs = socket ? ['-S', socket] : []
     term = pty.spawn(cmd.file, [...cmd.prefix, ...socketArgs, 'attach-session', '-t', viewer], {

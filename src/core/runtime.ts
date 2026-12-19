@@ -38,6 +38,7 @@ import { loadPreset } from './store.js'
 import { buildCommand, detectAvailable, isProvider, normalizeAuthMode, normalizeEffort } from './providers.js'
 import { PROVIDER_REGISTRY, type ProviderDef } from './provider-registry.js'
 import { resolveWorkingDir, shellQuote } from './provider-launch.js'
+import { terminalIdentity } from './history-terminal.js'
 import { paneInSession, realDriver, sessionInGroup, STALE_WINDOW_ERROR, VIEWER_SESSION_PATTERN, windowInSession, type RuntimeDriver } from './tmux.js'
 import { reapPaneProcess } from './process.js'
 import {
@@ -487,6 +488,7 @@ function createAgentWindow(
     shellCommand,
   ])
   const agent = newAgentRecord(id, runId, tmuxSession, role, config, workingDir, parseTmuxIds(output), permissions)
+  if (driver === realDriver && process.platform !== 'win32') agent.terminal_identity = terminalIdentity(agent)
   writeAgent(agent)
   sendDelayedStartupInput(driver, agent, config, readyDelayMs)
   return agent

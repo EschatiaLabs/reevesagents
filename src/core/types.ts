@@ -58,6 +58,7 @@ export interface RunRecord {
 
 // ~/.reeves/history/runs/<run-id>.json
 export interface RunHistoryRecord {
+  terminals?: import('./history-terminal.js').HistoryTerminal[]
   id: string
   name: string
   status: RunHistoryStatus
@@ -84,6 +85,7 @@ export interface AgentRecord {
   tmux_session: string
   tmux_window_id: string
   tmux_pane_id: string
+  terminal_identity?: string
   pane_pid?: number | null  // pane's foreground pid at spawn, for SIGTERM/SIGKILL escalation
   rc_enabled: boolean
   permissions: Permissions
