@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { AgentRecord, RunRecord } from '../src/core/types.js'
@@ -316,6 +316,19 @@ describe('cli parity', () => {
       writeRun(makeRun('rr'))
       writeAgent(makeAgent('rr-root', 'rr', { role: 'root', id: 'rr-root' }))
       await expect(runCli(['add'])).rejects.toThrow()
+    })
+
+    it('adds no agent when the batch would go over max_agents', async () => {
+      wireTmux()
+      writeFileSync(join(tmpDir, 'config.json'), JSON.stringify({ version: 2, global: { max_agents: 2 } }), 'utf-8')
+      const { writeRun, writeAgent, listAgents } = await import('../src/core/runs.js')
+      writeRun(makeRun('rr'))
+      writeAgent(makeAgent('rr-root', 'rr', { role: 'root', id: 'rr-root' }))
+
+      const error = await runCli(['add', 'codex:a', 'codex:b', '--run', 'rr']).catch((err: unknown) => err)
+      expect(error).toBeInstanceOf(Error)
+      expect((error as { cliErr: string }).cliErr).toContain('would exceed the agent cap (2, 1 running)')
+      expect(listAgents('rr').map(agent => agent.id)).toEqual(['rr-root'])
     })
   })
 

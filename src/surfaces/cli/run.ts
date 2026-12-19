@@ -5,7 +5,7 @@
 import type { Command } from 'commander'
 import { sessionExists, windowIds, execTmux, spawnTmux, tmuxCommand } from '../../core/tmux.js'
 import { shellQuote } from '../../core/provider-launch.js'
-import { startRun, spawnWorker, stopRun } from '../../core/runtime.js'
+import { assertRunHasRoom, startRun, spawnWorker, stopRun } from '../../core/runtime.js'
 import { normalizeProvider, PROVIDERS, detectAvailable, coerceExtraArgs } from '../../core/providers.js'
 import {
   autoCleanupRuns,
@@ -182,6 +182,8 @@ function spawnIntoRun(
   const auth_mode = parseAuthModeOpt(opts.authMode)
   const effort = parseEffortOpt(opts.effort)
   const extra_args = coerceExtraArgs(opts.extraArgs)
+  // Check the whole batch first, so an oversized add starts no agent at all.
+  assertRunHasRoom(run.id, parsed.length)
   const agents = parsed.map(spec => spawnWorker({
     run_id: run.id,
     provider: spec.provider,

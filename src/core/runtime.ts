@@ -514,11 +514,27 @@ function emitRunCreated(run: RunRecord): void {
   })
 }
 
+// max_agents caps the live agents with a window in one run (a headless head does
+// not count). Every launch surface (CLI, TUI, Web UI, presets, MCP) goes through
+// startRun or spawnWorker, so the cap is checked here, before any window exists.
+export function assertRunHasRoom(runId: string, adding = 1): void {
+  const cap = loadConfig().global.max_agents
+  const live = listAgents(runId).filter(agent => !agent.ended_at && !agent.headless).length
+  if (live >= cap) throw new Error(`run ${runId} is at the agent cap (${cap}); raise max_agents in config to add more`)
+  if (live + adding > cap) {
+    throw new Error(`adding ${adding} agents to run ${runId} would exceed the agent cap (${cap}, ${live} running); raise max_agents in config to add more`)
+  }
+}
+
 export function startRun(request: StartRunRequest, options: RuntimeOptions = {}): { run: RunRecord, agents: AgentRecord[] } {
   const cfg = loadConfig()
   const driver = options.driver ?? realDriver
   const available = options.available ?? detectAvailable()
   const workers = request.workers ?? []
+  const cap = cfg.global.max_agents
+  if (1 + workers.length > cap) {
+    throw new Error(`run ${request.name} would start ${1 + workers.length} agents, above the agent cap (${cap}); raise max_agents in config to start more`)
+  }
   validateAgents([request.root, ...workers], available)
 
   const runId = randomUUID()
@@ -695,6 +711,7 @@ export function spawnWorker(request: SpawnWorkerRequest, options: RuntimeOptions
   requireProvider(request.provider, available)
   const run = readRun(request.run_id)
   if (run.status === 'ended' || run.ended_at) throw new Error(`Run is ended: ${run.id}`)
+  assertRunHasRoom(run.id)
   return createAgentWindow(
     run.id,
     run.tmux_session,
