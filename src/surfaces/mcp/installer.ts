@@ -10,6 +10,7 @@ import { realpathSync, readFileSync, writeFileSync, existsSync, mkdirSync } from
 import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { PROVIDER_REGISTRY } from '../../core/provider-registry.js'
+import { normalizeProvider } from '../../core/providers.js'
 import type { Provider } from '../../core/types.js'
 import type { ToolSet } from './server.js'
 
@@ -377,9 +378,11 @@ function cliError(err: unknown): string {
   return text || (err instanceof Error ? err.message : String(err))
 }
 
+// Takes a host key or any provider alias ("claude", "claude-code"), as spawn does.
 function findHost(key: string): HostCli {
-  const host = HOSTS.find(item => item.provider === key)
-  if (!host) throw new Error(`Unknown CLI: ${key}`)
+  const provider = normalizeProvider(key)
+  const host = HOSTS.find(item => item.provider === provider)
+  if (!host) throw new Error(`Unknown CLI: ${key} (expected one of ${HOSTS.map(item => item.provider).join(', ')})`)
   return host
 }
 
@@ -401,8 +404,9 @@ export function hostStatus(): HostStatus[] {
 }
 
 // Attach the reevesagents MCP server to one CLI by calling that CLI's own mcp add.
-export function attach(key: string, force = false, tools: ToolSet = 'full'): AttachResult {
-  const host = findHost(key)
+export function attach(cli: string, force = false, tools: ToolSet = 'full'): AttachResult {
+  const host = findHost(cli)
+  const key = host.provider
   const label = hostLabel(host)
   if (!host.add && !host.file) {
     return {
@@ -446,8 +450,9 @@ export function attach(key: string, force = false, tools: ToolSet = 'full'): Att
 }
 
 // Detach the reevesagents MCP server from one CLI by calling that CLI's mcp remove.
-export function detach(key: string): AttachResult {
-  const host = findHost(key)
+export function detach(cli: string): AttachResult {
+  const host = findHost(cli)
+  const key = host.provider
   const label = hostLabel(host)
   if (!host.remove && !host.file) {
     return { key, label, ok: false, message: `${label} must be removed manually` }

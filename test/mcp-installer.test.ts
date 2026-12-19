@@ -373,6 +373,21 @@ describe('mcp installer', () => {
 
       expect(() => attach('nope')).toThrow(/Unknown CLI/)
     })
+
+    it('lists the host keys when the CLI is unknown', async () => {
+      wireEnv({ installed: new Set(), listOutput: {} })
+      const { attach } = await loadInstaller()
+
+      expect(() => attach('nope')).toThrow('Unknown CLI: nope (expected one of grok, cc, codex, kimi, qwen, agy, hermes, opencode)')
+    })
+
+    it('accepts a provider alias and reports the canonical key', async () => {
+      wireEnv({ installed: new Set(['claude']), listOutput: {} })
+      const { attach } = await loadInstaller()
+
+      expect(attach('claude-code')).toEqual({ key: 'cc', label: 'Claude Code', ok: true, message: 'attached' })
+      expect(execFileSync.mock.calls.some(c => c[0] === 'claude' && c[1]?.[1] === 'add')).toBe(true)
+    })
   })
 
   describe('force re-attach', () => {
@@ -539,6 +554,14 @@ describe('mcp installer', () => {
       expect(result).toEqual({ key: 'cc', label: 'Claude Code', ok: true, message: 'detached' })
       const removeCall = execFileSync.mock.calls.find(c => c[0] === 'claude' && c[1]?.[1] === 'remove')!
       expect(removeCall[1]).toEqual(['mcp', 'remove', 'reevesagents'])
+    })
+
+    it('accepts a provider alias', async () => {
+      wireEnv({ installed: new Set(['claude']), listOutput: {} })
+      const { detach } = await loadInstaller()
+
+      expect(detach('claude')).toEqual({ key: 'cc', label: 'Claude Code', ok: true, message: 'detached' })
+      expect(execFileSync.mock.calls.some(c => c[0] === 'claude' && c[1]?.[1] === 'remove')).toBe(true)
     })
 
     it('detaches opencode by editing its config file (no CLI remove call)', async () => {
