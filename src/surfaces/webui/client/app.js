@@ -2897,7 +2897,8 @@
     const patch = {}
     for (const node of el.configList.querySelectorAll('[data-key]')) {
       const key = node.dataset.key
-      patch[key] = node.tagName === 'SELECT' ? node.value : Number(node.value)
+      const raw = node.value
+      patch[key] = node.tagName === 'SELECT' || raw === '' ? raw : Number(raw)
     }
     try {
       const payload = await api('POST', '/api/config', patch)
