@@ -8,6 +8,8 @@ import {
   type AllowedKey, ALLOWED_KEYS, type WaitState, type WaitResult,
 } from '../../core/runtime.js'
 import { listAgents, deleteAgent } from '../../core/runs.js'
+import { normalizeProvider } from '../../core/providers.js'
+import type { Provider, TaskStatus } from '../../core/types.js'
 import { providerDisplayName } from '../../utils/display.js'
 import { parseIntegerOption, resolveAgent, resolveRun, requireDestructiveConfirmation } from './helpers.js'
 
@@ -162,15 +164,39 @@ export function registerDelete(program: Command): void {
     })
 }
 
+const TASK_STATUSES: readonly TaskStatus[] = ['queued', 'working', 'done', 'failed', 'blocked']
+
+function parseTaskStatus(value: string): TaskStatus {
+  const status = value.trim().toLowerCase()
+  if (!TASK_STATUSES.includes(status as TaskStatus)) {
+    throw new Error(`unknown status: ${value} (allowed: ${TASK_STATUSES.join(', ')})`)
+  }
+  return status as TaskStatus
+}
+
+function parseProviderOption(value: string): Provider {
+  const provider = normalizeProvider(value)
+  if (!provider) {
+    throw new Error(`unknown provider: ${value}. Run "reevesagents providers" for ids and aliases.`)
+  }
+  return provider
+}
+
 export function registerAgents(program: Command): void {
   program
     .command('agents [run-id]')
     .description('list agents, optionally only those in one run')
+    .option('--status <status>', `only agents with this task status (${TASK_STATUSES.join(', ')})`)
+    .option('--provider <provider>', 'only agents of this provider (id or alias)')
     .option('--json', 'output JSON array')
-    .action((runId: string | undefined, opts) => {
+    .action((runId: string | undefined, opts: { status?: string, provider?: string, json?: boolean }) => {
       try {
+        const status = opts.status === undefined ? undefined : parseTaskStatus(opts.status)
+        const provider = opts.provider === undefined ? undefined : parseProviderOption(opts.provider)
         const run = runId ? resolveRun(runId) : undefined
         const agents = listAgents(run?.id)
+          .filter(agent => (status === undefined || agent.task_status === status)
+            && (provider === undefined || agent.provider === provider))
         if (opts.json) {
           console.log(JSON.stringify(agents, null, 2))
           return

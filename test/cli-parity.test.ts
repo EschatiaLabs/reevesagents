@@ -774,6 +774,43 @@ describe('cli parity', () => {
       expect(text.split('\n')).toContain('ag-root  ag  root    working  Claude Code     default           lead')
       expect(text.split('\n')).toContain('ag-w  ag  worker  working  Claude Code     default           hand  effort high  api-key')
     })
+
+    it('filters by --status and --provider, combined with each other and the run', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('fa'))
+      writeRun(makeRun('fb'))
+      writeAgent(makeAgent('fa-root', 'fa', { role: 'root', provider: 'cc', task_status: 'working' }))
+      writeAgent(makeAgent('fa-cc', 'fa', { provider: 'cc', task_status: 'failed' }))
+      writeAgent(makeAgent('fa-cx', 'fa', { provider: 'codex', task_status: 'failed' }))
+      writeAgent(makeAgent('fb-cc', 'fb', { provider: 'cc', task_status: 'failed' }))
+      writeAgent(makeAgent('fb-cx', 'fb', { provider: 'codex', task_status: 'blocked' }))
+
+      const ids = async (args: string[]) =>
+        (JSON.parse((await runCli(['agents', ...args, '--json'])).out) as Array<{ id: string }>).map(a => a.id).sort()
+
+      expect(await ids(['--status', 'failed'])).toEqual(['fa-cc', 'fa-cx', 'fb-cc'])
+      expect(await ids(['--provider', 'claude'])).toEqual(['fa-cc', 'fa-root', 'fb-cc'])
+      expect(await ids(['--status', 'failed', '--provider', 'codex'])).toEqual(['fa-cx'])
+      expect(await ids(['fb', '--provider', 'cc'])).toEqual(['fb-cc'])
+      expect(await ids(['fa', '--status', 'failed', '--provider', 'claude'])).toEqual(['fa-cc'])
+      expect(await ids(['fb', '--status', 'queued'])).toEqual([])
+
+      const { out: text } = await runCli(['agents', '--status', 'blocked'])
+      expect(text.split('\n')).toHaveLength(1)
+      expect(text).toMatch(/^fb-cx\s+fb\s+worker\s+blocked\s+/)
+    })
+
+    it('rejects an unknown --status or --provider', async () => {
+      const badStatus = await runCli(['agents', '--status', 'stuck']).catch((err: unknown) => err)
+      expect(badStatus).toBeInstanceOf(Error)
+      expect((badStatus as Error).message).toBe('process.exit(1)')
+      expect((badStatus as { cliErr: string }).cliErr).toContain('queued, working, done, failed, blocked')
+
+      const badProvider = await runCli(['agents', '--provider', 'nope']).catch((err: unknown) => err)
+      expect(badProvider).toBeInstanceOf(Error)
+      expect((badProvider as Error).message).toBe('process.exit(1)')
+      expect((badProvider as { cliErr: string }).cliErr).toContain('reevesagents providers')
+    })
   })
 
   describe('providers models', () => {
