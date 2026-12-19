@@ -19,7 +19,12 @@ export function registerSetup(program: Command): void {
           console.log(JSON.stringify(state, null, 2))
           return
         }
-        console.log(`tmux       ${state.tmuxOk ? 'ok' : 'missing (required; install tmux 3.0+)'}`)
+        // Native Windows runs the bundled winmux, which comes from optional packages rather than a tmux install.
+        const isNativeWindows = process.platform === 'win32'
+        const multiplexerMissing = isNativeWindows
+          ? 'missing (required; reinstall reevesagents so the optional @lydell/node-pty and @xterm/headless packages install)'
+          : 'missing (required; install tmux 3.0+)'
+        console.log(`${(isNativeWindows ? 'winmux' : 'tmux').padEnd(11)}${state.tmuxOk ? 'ok' : multiplexerMissing}`)
         console.log(`node       ${state.nodeOk ? 'ok' : 'too old (need >=22.12)'}`)
         console.log(`providers  ${state.installedProviders.length > 0 ? state.installedProviders.map(providerDisplayName).join(', ') : 'none installed'}`)
 
