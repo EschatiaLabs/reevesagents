@@ -54,6 +54,7 @@ export interface FlowStatusPayload {
   claim: { head: string, verdict: string | null, verdict_count: number, verdict_applied: boolean, spec_id: string | null }
   // The dispatch in flight: a claim written by a tick that has not settled it yet. This is why a
   // flow can be sitting still while a send is in progress.
+  usage_hold?: import('./codex-reserve.js').UsageHold
   pending: { kind: string, target: string, at: number } | null
   // Why the flow is standing still, and since when (block 64). `reason` is the engine's own word (`tree_dirty`,
   // `head_unchanged`, `awaiting_verdict`, …) and `detail` the human sentence a detailed hold carries. Null when the flow
@@ -176,6 +177,7 @@ export function flowStatusPayload(state: FlowState, path = flowPath(state.run_id
       verdict_applied: state.claim.verdict_applied,
       spec_id: state.claim.spec_id,
     },
+    usage_hold: state.pending?.usage_hold,
     pending: state.pending
       ? { kind: state.pending.kind, target: state.pending.target, at: state.pending.at }
       : null,
@@ -255,6 +257,7 @@ export interface PlanAttention {
 }
 
 export interface FlowBadge {
+  usage_hold?: import('./codex-reserve.js').UsageHold
   status: FlowStatus
   rounds: number
   max_rounds: number
@@ -308,6 +311,7 @@ export function flowBadge(
   const incidentAttention = incidentSummary && incidentSummary.open > 0 ? 'incident' as const : null
   const specLost = lostSpec ? 'spec_lost' as const : null
   return {
+    usage_hold: state.pending?.usage_hold,
     status: state.state,
     rounds: state.rounds,
     max_rounds: state.max_rounds,

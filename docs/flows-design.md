@@ -1537,3 +1537,9 @@ and the MCP tools that drive a flow. What it changed against the plan above, and
 | `stateRoot` | moved to `src/core/state-path.ts`, re-exported from `runs.ts` | `deleteRunHistory` owns the flow cascade, and the flow store needs the state path: sharing the path module keeps `runs.ts` and `flow-store.ts` acyclic instead of relying on import order |
 | MCP `flow_step` | one step per call, same claim protocol | The tool adds no rule of its own: rounds, deadline, pane guard and the claim live in the engine, and a second concurrent call answers `{changed: false, reason: "dispatch_pending"}` with one paste for both |
 | MCP `flow_control` | `pause` / `resume` / `stop` (needs `confirm`) / `add_spec` | One tool with an explicit action, as §4.3 planned; mutating actions answer the `flow_status` payload, refusals answer the reason (never `ok: true`) |
+
+### Codex usage reserve
+
+Run `reevesagents config codex_reserve_percent 10` to hold automated Codex dispatches when either reported usage window has 10% or less left. Set it to 0 to turn it off (the default). Use this with an agent and ticker that share the same Codex sign-in and home. The ticker asks a local Codex app-server for account limits before each send. It cannot verify a separately configured account in another terminal.
+
+Missing readings and readings older than 30 seconds hold the task. Check `flow status` or hover over the Web flow badge for the last check and any reset time. Each hold generates one local notification. A fresh reading above the reserve lets the next tick proceed. Manual pause still requires resume. Running turns can finish and other clients can spend allowance between checks.

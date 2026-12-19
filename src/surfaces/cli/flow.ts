@@ -7,6 +7,7 @@
 // docs/flows-design.md): paths print home-shortened and the log detail goes through the secret
 // redactor.
 
+import { usageText } from '../../core/codex-reserve.js'
 import type { Command } from 'commander'
 import type { FlowState } from '../../core/flow.js'
 import { flowPath, readFlow } from '../../core/flow-store.js'
@@ -144,7 +145,8 @@ function printStatus(state: FlowState, path: string): void {
   console.log(`tick      ${tickStateText(readTickStatus())}`)
   console.log(`head      ${head}`)
   console.log(`verdict   ${verdict}  (baseline ${state.claim.verdict_count} in the reviewer pane)`)
-  if (state.pending) {
+  if (state.pending?.usage_hold) console.log('hold      ' + usageText(state.pending.usage_hold))
+  else if (state.pending) {
     console.log(`dispatch  ${state.pending.kind} -> ${state.pending.target} claimed, unsettled (${state.pending.op_id})`)
   }
   // A dispatch nobody confirmed, said out loud: the round has not started, and until block 69 only the journal knew

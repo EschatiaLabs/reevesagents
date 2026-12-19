@@ -29,7 +29,7 @@ export type NotificationSeverity = 'info' | 'warn' | 'error'
 export const NOTIFICATION_KINDS = [
   'run.created', 'run.stopped', 'run.archived',
   'agent.needs_human', 'agent.failed', 'agent.finished',
-  'probe.failed', 'flow.escalated', 'flow.review_timeout',
+  'probe.failed', 'flow.escalated', 'flow.review_timeout', 'flow.usage_hold',
   // The plan kinds: an item closing is the progress the owner asked to see, a blocked item is the one thing a plan cannot
   // move by itself, and a mark is the engine writing that close back into the document (block 72). All produced by the
   // engine only.
@@ -41,7 +41,7 @@ export type NotificationKind = typeof NOTIFICATION_KINDS[number]
 // The flow kinds are the engine's own attention. An ingest caller that could write them would be able to fake a
 // "a human is required" state, so they are refused at the HTTP boundary (§2.2).
 export const PRODUCT_ONLY_KINDS: readonly NotificationKind[] = [
-  'flow.escalated', 'flow.review_timeout', 'plan.item_done', 'plan.item_blocked', 'plan.item_needs_brief',
+  'flow.escalated', 'flow.review_timeout', 'flow.usage_hold', 'plan.item_done', 'plan.item_blocked', 'plan.item_needs_brief',
   'plan.item_marked',
 ]
 
@@ -55,6 +55,7 @@ export const DEFAULT_SEVERITY: Record<NotificationKind, NotificationSeverity> = 
   'probe.failed': 'warn',
   'flow.escalated': 'warn',
   'flow.review_timeout': 'warn',
+  'flow.usage_hold': 'warn',
   'plan.item_done': 'info',
   'plan.item_blocked': 'warn',
   'plan.item_needs_brief': 'warn',

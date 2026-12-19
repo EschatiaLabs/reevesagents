@@ -58,7 +58,7 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
 `send_text`, `send_key`, `list`, `kill` and `stop` (4,457 characters of
-definitions instead of 20,763). The default is the full list, so nothing changes
+definitions instead of 20,731). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
@@ -133,6 +133,7 @@ own CLI only if you explicitly want that worker to spawn more agents.
   `peek_interval_ms`, `peek_lines`, `max_depth`, `max_agents`, `ready_delay_ms`,
   `max_lifetime_ms`, `default_permissions` (`ask` or `skip`), `language` (a supported code
   such as `en` or `tr`), `web_theme` (`dark` or `light`), the flow settings
+  `codex_reserve_percent` (1–100% remaining, default 0 disables the guard),
   `review_min_seconds` (default 30), `review_evidence_retries` (default 1) and
   `dispatch_confirm_seconds` (default 90), and the Web UI's `agent_pulse_ms` (default 5000, how
   long a new event pulses an agent card). Counts are positive integers; `ready_delay_ms` may be

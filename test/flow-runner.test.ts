@@ -1,3 +1,6 @@
+import { pauseFlow } from '../src/core/flow-control.js'
+import { setConfigValues } from '../src/core/config.js'
+import { readNotifications } from '../src/core/notifications.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -1398,5 +1401,49 @@ describe('the tick asks for the review instead of holding dev_busy (block 74)', 
 
     expect(step(ports, { head: 'bbb222' }).decision.reason).toBe('dev_busy')
     expect(ports.send).not.toHaveBeenCalled()
+  })
+})
+
+describe('Codex dispatch reserve', () => {
+  function prepare(provider: Provider = 'codex') {
+    seedApprovalRun(provider)
+    seed(makeState({ roles: { dev: 'other', review: 'dev-1' } }))
+    return makePorts()
+  }
+
+  it('keeps the same unsent claim beyond the TTL, notifies once, then sends once', () => {
+    const ports = prepare()
+    setConfigValues({ codex_reserve_percent: 10 })
+    const first = step(ports, { readUsage: () => ({ readAt: NOW, primary: { usedPercent: 5 }, secondary: { usedPercent: 90 } }) })
+    expect(first.decision.reason).toBe('usage_hold')
+    expect(first.state.pending?.usage_hold?.remaining).toBe(10)
+    const now = NOW + 100_000
+    const held = step(ports, { now, readUsage: () => ({ readAt: NOW, primary: { usedPercent: 0 } }) })
+    expect(held.state.pending?.op_id).toBe(first.state.pending?.op_id)
+    expect(held.state.pending?.usage_hold?.reason).toBe('unknown')
+    expect(readNotifications().events.filter(e => e.kind === 'flow.usage_hold')).toHaveLength(1)
+    expect(ports.send).not.toHaveBeenCalled()
+    const open = step(ports, { now, readUsage: () => ({ readAt: now, primary: { usedPercent: 89 } }) })
+    expect(open.state.pending).toBeNull()
+    expect(open.status).toBe('applied')
+    expect(ports.send).toHaveBeenCalledTimes(1)
+  })
+
+  it('never resumes a manual pause and never checks usage by default or for Claude', () => {
+    const readUsage = vi.fn(() => null)
+    const ports = prepare()
+    step(ports, { readUsage })
+    expect(readUsage).not.toHaveBeenCalled()
+    setConfigValues({ codex_reserve_percent: 10 })
+    const other = prepare('cc')
+    step(other, { readUsage })
+    expect(other.send).toHaveBeenCalledOnce()
+    expect(readUsage).not.toHaveBeenCalled()
+    const guarded = prepare()
+    step(guarded, { readUsage })
+    pauseFlow('run-1')
+    expect(step(guarded, { readUsage }).state.state).toBe('paused')
+    expect(readUsage).toHaveBeenCalledOnce()
+    expect(guarded.send).not.toHaveBeenCalled()
   })
 })
