@@ -3,7 +3,7 @@ message: "If you use this software, please cite it as below."
 type: software
 title: "ReevesAgents: Local tmux workspace for AI coding CLIs"
 version: 2.9.1 # x-release-please-version
-date-released: 2026-12-14
+date-released: 2026-12-19
 authors:
   - family-names: Kaya
     given-names: Mert
