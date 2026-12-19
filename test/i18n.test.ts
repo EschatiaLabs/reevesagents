@@ -127,6 +127,16 @@ describe('i18n key parity', () => {
     'fr.flow.work.plan_segment', 'es.flow.work.plan_segment', 'tr.flow.work.plan_segment',
   ])
 
+  it('keeps both terminal-size placeholders in each localized resize message', () => {
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      for (const key of ['frame.resizeMinimum', 'frame.resizeCurrent'] as const) {
+        expect(keys[key], `${code} is missing ${key}`).toContain('{{cols}}')
+        expect(keys[key]).toContain('{{rows}}')
+        expect(keys[key]).not.toBe(en[key])
+      }
+    }
+  })
+
   it('defines every flow key in all nine translated locales', () => {
     const flowKeys = Object.keys(en).filter(key => key.startsWith('flow.'))
     // Guard the guard: an empty list would make the loop below pass without checking anything.
