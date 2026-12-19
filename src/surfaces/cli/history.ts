@@ -11,13 +11,18 @@ export function registerDeleteRun(program: Command): void {
     .description('delete an ended run')
     .option('-y, --yes', 'confirm delete')
     .action((id, opts) => {
-      requireDestructiveConfirmation(opts, 'delete run')
-      // Read by id directly: ended runs are filtered out of listRuns, so the web
-      // delete path reads them straight from disk and guards on the ended state.
-      const run = readRun(id)
-      if (run.status !== 'ended' && run.ended_at === null) throw new Error('Stop run before deleting it')
-      archiveAndRemoveRun(run.id, 'ended')
-      console.log(`deleted ${run.id.slice(0, 8)}  ${run.name}`)
+      try {
+        requireDestructiveConfirmation(opts, 'delete run')
+        // Read by id directly: ended runs are filtered out of listRuns, so the web
+        // delete path reads them straight from disk and guards on the ended state.
+        const run = readRun(id)
+        if (run.status !== 'ended' && run.ended_at === null) throw new Error('Stop run before deleting it')
+        archiveAndRemoveRun(run.id, 'ended')
+        console.log(`deleted ${run.id.slice(0, 8)}  ${run.name}`)
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
+      }
     })
 }
 
@@ -49,20 +54,25 @@ export function registerDeleteHistory(program: Command): void {
     .description('delete one run history record')
     .option('-y, --yes', 'confirm delete')
     .action((id, opts) => {
-      requireDestructiveConfirmation(opts, 'delete history record')
-      const history = listRunHistory()
-      const exact = history.find(record => record.id === id)
-      let target = exact
-      if (!exact) {
-        const matches = history.filter(record => record.id.startsWith(id))
-        if (matches.length === 1) {
-          target = matches[0]
-        } else if (matches.length > 1) {
-          throw new Error(`ambiguous history id: ${matches.map(record => record.id).join(', ')}`)
+      try {
+        requireDestructiveConfirmation(opts, 'delete history record')
+        const history = listRunHistory()
+        const exact = history.find(record => record.id === id)
+        let target = exact
+        if (!exact) {
+          const matches = history.filter(record => record.id.startsWith(id))
+          if (matches.length === 1) {
+            target = matches[0]
+          } else if (matches.length > 1) {
+            throw new Error(`ambiguous history id: ${matches.map(record => record.id).join(', ')}`)
+          }
         }
+        if (!target) throw new Error(`history record not found: ${id}`)
+        deleteRunHistory(target.id)
+        console.log(`deleted history ${target.id.slice(0, 8)}`)
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
       }
-      if (!target) throw new Error(`history record not found: ${id}`)
-      deleteRunHistory(target.id)
-      console.log(`deleted history ${target.id.slice(0, 8)}`)
     })
 }

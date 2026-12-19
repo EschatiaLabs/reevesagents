@@ -16,6 +16,7 @@ let tmpDir: string
 let savedTmux: string | undefined
 
 beforeEach(() => {
+  vi.stubEnv('ALLOW_DESTRUCTIVE', '')
   tmpDir = mkdtempSync(join(tmpdir(), 'reeves-cli-parity-'))
   process.env.REEVES_REGISTRY = tmpDir
   process.env.REEVES_CONFIG = join(tmpDir, 'config.json')
@@ -25,6 +26,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   delete process.env.REEVES_REGISTRY
   delete process.env.REEVES_CONFIG
   if (savedTmux === undefined) delete process.env.TMUX
@@ -71,6 +73,25 @@ async function runCli(args: string[]): Promise<RunArgs> {
     exitSpy.mockRestore()
   }
 }
+
+describe('expected command errors', () => {
+  it.each([
+    { args: ['peek', 'nope'], message: 'agent not found: nope' },
+    { args: ['open', 'nope'], message: 'agent not found: nope' },
+    { args: ['stop', 'nope'], message: 'refusing to stop run without --yes or ALLOW_DESTRUCTIVE=1' },
+    { args: ['kill', 'nope'], message: 'refusing to stop agent without --yes or ALLOW_DESTRUCTIVE=1' },
+    { args: ['delete', 'nope'], message: 'refusing to delete agent without --yes or ALLOW_DESTRUCTIVE=1' },
+    { args: ['delete-run', 'nope'], message: 'refusing to delete run without --yes or ALLOW_DESTRUCTIVE=1' },
+    { args: ['delete-history', 'nope'], message: 'refusing to delete history record without --yes or ALLOW_DESTRUCTIVE=1' },
+    { args: ['delete-preset', 'nope'], message: 'refusing to delete preset without --yes or ALLOW_DESTRUCTIVE=1' },
+  ])('prints the plain message and exits 1 for $args', async ({ args, message }) => {
+    await expect(runCli(args)).rejects.toMatchObject({
+      message: 'process.exit(1)',
+      cliErr: message,
+      cliOut: '',
+    })
+  })
+})
 
 // Command name from a mocked exec call: 'tmux X' on POSIX, 'node <winmux> X' on win32.
 function tmuxCmdName(call: unknown[]): string | undefined {
@@ -412,13 +433,17 @@ describe('cli parity', () => {
       writeRun(makeRun('nj1'))
       writeAgent(makeAgent('nj1-a', 'nj1'))
 
-      const stopError = await runCli(['stop', 'nj1', '--json']).then(() => null, error => error as Error & { cliOut?: string })
-      expect(stopError?.message).toMatch(/without --yes/)
-      expect(stopError?.cliOut).toBe('')
+      await expect(runCli(['stop', 'nj1', '--json'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: 'refusing to stop run without --yes or ALLOW_DESTRUCTIVE=1',
+        cliOut: '',
+      })
 
-      const killError = await runCli(['kill', 'nj1-a', '--json']).then(() => null, error => error as Error & { cliOut?: string })
-      expect(killError?.message).toMatch(/without --yes/)
-      expect(killError?.cliOut).toBe('')
+      await expect(runCli(['kill', 'nj1-a', '--json'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: 'refusing to stop agent without --yes or ALLOW_DESTRUCTIVE=1',
+        cliOut: '',
+      })
     })
   })
 
@@ -438,7 +463,11 @@ describe('cli parity', () => {
       writeRun(makeRun('d2'))
       writeAgent(makeAgent('d2-a', 'd2', { ended_at: '2026-01-01T01:00:00.000Z', task_status: 'done' }))
 
-      await expect(runCli(['delete', 'd2-a'])).rejects.toThrow(/without --yes/)
+      await expect(runCli(['delete', 'd2-a'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/without --yes/),
+        cliOut: '',
+      })
       expect(listAgents('d2')).toHaveLength(1)
     })
   })
@@ -458,14 +487,22 @@ describe('cli parity', () => {
       const { writeRun } = await import('../src/core/runs.js')
       writeRun(makeRun('dr2', { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
 
-      await expect(runCli(['delete-run', 'dr2'])).rejects.toThrow(/without --yes/)
+      await expect(runCli(['delete-run', 'dr2'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/without --yes/),
+        cliOut: '',
+      })
     })
 
     it('refuses to delete a still-running run even with --yes', async () => {
       const { writeRun, listRuns } = await import('../src/core/runs.js')
       writeRun(makeRun('dr3'))
 
-      await expect(runCli(['delete-run', 'dr3', '--yes'])).rejects.toThrow(/Stop run before deleting/)
+      await expect(runCli(['delete-run', 'dr3', '--yes'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/Stop run before deleting/),
+        cliOut: '',
+      })
       expect(listRuns()).toHaveLength(1)
     })
   })
@@ -486,7 +523,11 @@ describe('cli parity', () => {
       writeRun(makeRun('h2', { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
       archiveAndRemoveRun('h2', 'ended')
 
-      await expect(runCli(['delete-history', 'h2'])).rejects.toThrow(/without --yes/)
+      await expect(runCli(['delete-history', 'h2'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/without --yes/),
+        cliOut: '',
+      })
       expect(listRunHistory().map(r => r.id)).toContain('h2')
 
       const { out } = await runCli(['delete-history', 'h2', '--yes'])
@@ -511,12 +552,20 @@ describe('cli parity', () => {
         archiveAndRemoveRun(id, 'ended')
       }
 
-      await expect(runCli(['delete-history', 'ambig', '--yes'])).rejects.toThrow(/ambiguous history id: ambig-(aaaa-1111|bbbb-2222), ambig-(aaaa-1111|bbbb-2222)/)
+      await expect(runCli(['delete-history', 'ambig', '--yes'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/ambiguous history id: ambig-(aaaa-1111|bbbb-2222), ambig-(aaaa-1111|bbbb-2222)/),
+        cliOut: '',
+      })
       expect(listRunHistory()).toHaveLength(2)
     })
 
     it('reports an unknown history id', async () => {
-      await expect(runCli(['delete-history', 'no-such-record', '--yes'])).rejects.toThrow(/history record not found: no-such-record/)
+      await expect(runCli(['delete-history', 'no-such-record', '--yes'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/history record not found: no-such-record/),
+        cliOut: '',
+      })
     })
   })
 
@@ -906,7 +955,11 @@ describe('cli parity', () => {
       const { out: started } = await runCli(['start-preset', 'my-team', '--cwd', '/tmp'])
       expect(started).toMatch(/started/)
 
-      await expect(runCli(['delete-preset', 'my-team'])).rejects.toThrow(/without --yes/)
+      await expect(runCli(['delete-preset', 'my-team'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/without --yes/),
+        cliOut: '',
+      })
       const { out: deleted } = await runCli(['delete-preset', 'my-team', '--yes'])
       expect(deleted).toMatch(/deleted preset my-team/)
       const { out: empty } = await runCli(['presets'])
@@ -921,7 +974,11 @@ describe('cli parity', () => {
       expect(failure?.message).toMatch(/process\.exit/)
       expect(failure?.cliOut).toBe('')
       expect(failure?.cliErr).toContain('preset not found: ghost')
-      await expect(runCli(['delete-preset', 'ghost', '--yes'])).rejects.toThrow(/preset not found/)
+      await expect(runCli(['delete-preset', 'ghost', '--yes'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/preset not found/),
+        cliOut: '',
+      })
     })
 
     it('prints run and agent ids as JSON under start-preset --json', async () => {
@@ -982,8 +1039,16 @@ describe('cli parity', () => {
       writeRun(makeRun('aa11', { name: 'feature x' }))
       writeRun(makeRun('aa22', { name: 'feature y' }))
 
-      await expect(runCli(['open', 'feature'])).rejects.toThrow(/ambiguous run id: aa11, aa22/)
-      await expect(runCli(['open', 'nonexistent'])).rejects.toThrow(/agent not found: nonexistent/)
+      await expect(runCli(['open', 'feature'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/ambiguous run id: aa11, aa22/),
+        cliOut: '',
+      })
+      await expect(runCli(['open', 'nonexistent'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/agent not found: nonexistent/),
+        cliOut: '',
+      })
     })
 
     it('reports duplicate run names even when an agent shares the name', async () => {
@@ -993,7 +1058,11 @@ describe('cli parity', () => {
       writeRun(makeRun('aa22', { name: 'feature' }))
       writeAgent(makeAgent('ag1', 'aa11', { nickname: 'feature' }))
 
-      await expect(runCli(['open', 'feature'])).rejects.toThrow(/ambiguous run id: aa11, aa22/)
+      await expect(runCli(['open', 'feature'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/ambiguous run id: aa11, aa22/),
+        cliOut: '',
+      })
     })
 
     it('reports duplicate agent nicknames when the same prefix matches multiple runs', async () => {
@@ -1004,7 +1073,11 @@ describe('cli parity', () => {
       writeAgent(makeAgent('ag1', 'aa11', { nickname: 'feature' }))
       writeAgent(makeAgent('ag2', 'aa22', { nickname: 'feature' }))
 
-      await expect(runCli(['open', 'feature'])).rejects.toThrow(/ambiguous agent id: ag1, ag2/)
+      await expect(runCli(['open', 'feature'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/ambiguous agent id: ag1, ag2/),
+        cliOut: '',
+      })
     })
 
     it('still opens unique run, agent, and exact agent nickname over ambiguous run prefix', async () => {
@@ -1014,9 +1087,21 @@ describe('cli parity', () => {
       writeRun(makeRun('aa22', { name: 'feature y' }))
       writeAgent(makeAgent('ag1', 'aa11', { nickname: 'feature' }))
 
-      await expect(runCli(['open', 'feature x'])).rejects.toThrow(/tmux session not found: reeves-aa11/)
-      await expect(runCli(['open', 'ag1'])).rejects.toThrow(/tmux session not found: reeves-aa11/)
-      await expect(runCli(['open', 'feature'])).rejects.toThrow(/tmux session not found: reeves-aa11/)
+      await expect(runCli(['open', 'feature x'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/tmux session not found: reeves-aa11/),
+        cliOut: '',
+      })
+      await expect(runCli(['open', 'ag1'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/tmux session not found: reeves-aa11/),
+        cliOut: '',
+      })
+      await expect(runCli(['open', 'feature'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/tmux session not found: reeves-aa11/),
+        cliOut: '',
+      })
     })
   })
 })
