@@ -32,10 +32,16 @@ export interface FrameProps {
 }
 
 function ResizeMessage({ cols, rows }: { cols: number; rows: number }) {
+  const { t } = useLanguage()
+
   return (
     <Box flexDirection="column" alignItems="center" justifyContent="center" width={cols} height={rows}>
-      <Text color={colors.text.dim} wrap="truncate-end">ReevesAgents needs at least {FLOOR_COLS}x{FLOOR_ROWS}.</Text>
-      <Text color={colors.text.dim} wrap="truncate-end">Current: {cols}x{rows}. Please resize.</Text>
+      <Text color={colors.text.dim} wrap="truncate-end">
+        {t('frame.resizeMinimum', { cols: FLOOR_COLS, rows: FLOOR_ROWS })}
+      </Text>
+      <Text color={colors.text.dim} wrap="truncate-end">
+        {t('frame.resizeCurrent', { cols, rows })}
+      </Text>
     </Box>
   )
 }
