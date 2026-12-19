@@ -161,6 +161,7 @@ export const tr = {
     'setup.subtitle': 'reevesagents\'ı kur ve CLI\'larını bağla.',
     'setup.title': 'Başlarken',
     'setup.tmuxMissing': 'eksik (tmux 3.0+ kur)',
+    'setup.winmuxMissing': 'eksik (isteğe bağlı @lydell/node-pty ve @xterm/headless paketleri için reevesagents uygulamasını yeniden yükleyin)',
     'web.about': 'Hakkında',
     'web.aboutInterface': 'Arayüz',
     'web.aboutInterfaceValue': 'Ink TUI, Web UI ve agent run CLI',

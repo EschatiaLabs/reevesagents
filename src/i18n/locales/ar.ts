@@ -164,6 +164,7 @@ export const ar = {
     'setup.subtitle': 'اضبط reevesagents وأرفِق أدوات CLI لديك.',
     'setup.title': 'لنبدأ',
     'setup.tmuxMissing': 'غير موجود (ثبّت tmux 3.0+)',
+    'setup.winmuxMissing': 'غير موجود (أعد تثبيت reevesagents لتثبيت الحزمتين الاختياريتين @lydell/node-pty و@xterm/headless)',
     'web.about': 'حول',
     'web.aboutInterface': 'الواجهة',
     'web.aboutInterfaceValue': 'Ink TUI وWeb UI وCLI لتشغيلة الوكلاء',

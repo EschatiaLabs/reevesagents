@@ -157,6 +157,7 @@ export const de = {
     'setup.subtitle': 'reevesagents einrichten und deine CLIs verbinden.',
     'setup.title': 'Erste Schritte',
     'setup.tmuxMissing': 'fehlt (tmux 3.0+ installieren)',
+    'setup.winmuxMissing': 'fehlt (reevesagents neu installieren, damit die optionalen Pakete @lydell/node-pty und @xterm/headless installiert werden)',
     'web.about': 'Über',
     'web.aboutInterface': 'Oberfläche',
     'web.aboutInterfaceValue': 'Ink-TUI, Web-UI und Agent-Run-CLI',
