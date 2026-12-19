@@ -264,7 +264,7 @@ claude plugin marketplace add mertkayacs/reevesagents
 claude plugin install reevesagents@reevesagents
 ```
 
-El servidor aparece en el [registro oficial de MCP](https://registry.modelcontextprotocol.io/?q=io.github.mertkayacs/reevesagents) como `io.github.mertkayacs/reevesagents`.
+El servidor aparece en el [registro oficial de MCP](https://registry.modelcontextprotocol.io/?q=io.github.EschatiaLabs/reevesagents) como `io.github.EschatiaLabs/reevesagents`.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-steer.webp" width="560" alt="Un panel principal con marco dorado envía mensajes por hilos de oro a otros tres paneles">
 

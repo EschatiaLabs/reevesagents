@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { Provider } from '../src/core/types.js'
@@ -494,5 +494,93 @@ describe('agent-run runtime', () => {
     const killSessions = driver.calls.filter(call => call.args[0] === 'kill-session').map(call => call.args.at(-1))
     expect(killSessions).toContain('=reevesweb_0badf00d')
     expect(killSessions).toContain(`=${runSession}`)
+  })
+
+  describe('max_agents cap', () => {
+    const capAt = (max_agents: number): void => {
+      writeFileSync(join(tmpDir, 'config.json'), JSON.stringify({ version: 2, global: { max_agents } }), 'utf-8')
+    }
+
+    it('startRun rejects a run larger than the cap before creating any window', async () => {
+      capAt(2)
+      const driver = new FakeDriver()
+      const { startRun } = await import('../src/core/runtime.js')
+      const { listAgents } = await import('../src/core/runs.js')
+
+      expect(() => startRun({
+        name: 'too big',
+        working_dir: '/tmp',
+        root: { provider: 'codex', model: '', task: '' },
+        workers: [
+          { provider: 'cc', model: '', task: '' },
+          { provider: 'cc', model: '', task: '' },
+        ],
+      }, { driver, available })).toThrow('run too big would start 3 agents, above the agent cap (2)')
+      expect(driver.calls).toEqual([])
+      expect(listAgents()).toEqual([])
+    })
+
+    it('startRun still starts a run exactly at the cap', async () => {
+      capAt(2)
+      const driver = new FakeDriver()
+      const { startRun } = await import('../src/core/runtime.js')
+
+      const result = startRun({
+        name: 'full',
+        working_dir: '/tmp',
+        root: { provider: 'codex', model: '', task: '' },
+        workers: [{ provider: 'cc', model: '', task: '' }],
+      }, { driver, available })
+      expect(result.agents).toHaveLength(2)
+    })
+
+    it('spawnWorker refuses to add an agent to a run already at the cap', async () => {
+      capAt(2)
+      const driver = new FakeDriver()
+      const { startRun, spawnWorker } = await import('../src/core/runtime.js')
+      const { listAgents } = await import('../src/core/runs.js')
+
+      const { run } = startRun({
+        name: 'full',
+        working_dir: '/tmp',
+        root: { provider: 'codex', model: '', task: '' },
+        workers: [{ provider: 'cc', model: '', task: '' }],
+      }, { driver, available })
+      const windowsBefore = driver.calls.filter(call => call.args[0] === 'new-window').length
+
+      expect(() => spawnWorker({ run_id: run.id, provider: 'cc', model: '', task: '' }, { driver, available }))
+        .toThrow(`run ${run.id} is at the agent cap (2); raise max_agents in config to add more`)
+      expect(driver.calls.filter(call => call.args[0] === 'new-window')).toHaveLength(windowsBefore)
+      expect(listAgents(run.id)).toHaveLength(2)
+    })
+
+    it('ended agents and a headless head do not count against the cap', async () => {
+      capAt(1)
+      const driver = new FakeDriver()
+      const { startRunWithHead, spawnWorker } = await import('../src/core/runtime.js')
+      const { listAgents, updateAgent } = await import('../src/core/runs.js')
+
+      const { run, agents } = startRunWithHead('cc', { provider: 'codex', model: '', task: '' }, { driver, available })
+      updateAgent(run.id, agents[1]!.id, { ended_at: new Date().toISOString() })
+
+      const worker = spawnWorker({ run_id: run.id, provider: 'codex', model: '', task: '' }, { driver, available })
+      expect(listAgents(run.id).filter(agent => !agent.ended_at && !agent.headless).map(agent => agent.id)).toEqual([worker.id])
+    })
+
+    it('assertRunHasRoom rejects a batch that would go over the cap', async () => {
+      capAt(3)
+      const driver = new FakeDriver()
+      const { startRun, assertRunHasRoom } = await import('../src/core/runtime.js')
+
+      const { run } = startRun({
+        name: 'batch',
+        working_dir: '/tmp',
+        root: { provider: 'codex', model: '', task: '' },
+      }, { driver, available })
+
+      expect(() => assertRunHasRoom(run.id, 2)).not.toThrow()
+      expect(() => assertRunHasRoom(run.id, 3))
+        .toThrow(`adding 3 agents to run ${run.id} would exceed the agent cap (3, 1 running)`)
+    })
   })
 })

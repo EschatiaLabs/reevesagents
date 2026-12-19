@@ -263,7 +263,7 @@ claude plugin marketplace add mertkayacs/reevesagents
 claude plugin install reevesagents@reevesagents
 ```
 
-Sunucu, [resmî MCP Registry'de](https://registry.modelcontextprotocol.io/?q=io.github.mertkayacs/reevesagents) `io.github.mertkayacs/reevesagents` adıyla listelenir.
+Sunucu, [resmî MCP Registry'de](https://registry.modelcontextprotocol.io/?q=io.github.EschatiaLabs/reevesagents) `io.github.EschatiaLabs/reevesagents` adıyla listelenir.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-steer.webp" width="560" alt="Altın çerçeveli lider panel, altın teller boyunca diğer üç panele mesaj gönderiyor">
 

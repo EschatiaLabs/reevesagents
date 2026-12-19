@@ -263,7 +263,7 @@ claude plugin marketplace add mertkayacs/reevesagents
 claude plugin install reevesagents@reevesagents
 ```
 
-الخادم مُدرج في [سجل MCP الرسمي](https://registry.modelcontextprotocol.io/?q=io.github.mertkayacs/reevesagents) باسم `io.github.mertkayacs/reevesagents`.
+الخادم مُدرج في [سجل MCP الرسمي](https://registry.modelcontextprotocol.io/?q=io.github.EschatiaLabs/reevesagents) باسم `io.github.EschatiaLabs/reevesagents`.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-steer.webp" width="560" alt="لوحة قائدة بإطار ذهبي ترسل رسائل عبر خيوط ذهبية إلى ثلاث لوحات أخرى">
 

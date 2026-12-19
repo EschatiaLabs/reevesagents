@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.9.1](https://github.com/EschatiaLabs/reevesagents/compare/v2.9.0...v2.9.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **cli:** report duplicate run names and agent nicknames ([#491](https://github.com/EschatiaLabs/reevesagents/issues/491)) ([ce181b9](https://github.com/EschatiaLabs/reevesagents/commit/ce181b9f9a3a512559fede30bfb2862cf5f4b844))
+* **cli:** route unknown commands to Commander ([#493](https://github.com/EschatiaLabs/reevesagents/issues/493)) ([9055b31](https://github.com/EschatiaLabs/reevesagents/commit/9055b31e067dd1babc9b33f939d75daa82aa33d3))
+* **i18n:** use the informal Turkish imperative in the winmux hint ([#509](https://github.com/EschatiaLabs/reevesagents/issues/509)) ([0e2ff3c](https://github.com/EschatiaLabs/reevesagents/commit/0e2ff3c89b972fdb3912e6af7e2fb2c1f31c8c43))
+* **mcp:** list the server under the EschatiaLabs namespace ([#510](https://github.com/EschatiaLabs/reevesagents/issues/510)) ([3e3fc4b](https://github.com/EschatiaLabs/reevesagents/commit/3e3fc4b5e4feedae3fb1a340327f3e7c44d96f4b))
+* **runtime:** enforce max_agents in startRun and spawnWorker ([#505](https://github.com/EschatiaLabs/reevesagents/issues/505)) ([f8835de](https://github.com/EschatiaLabs/reevesagents/commit/f8835def4264f04e4873c0c0ac9363d28ba8faa9))
+* **tui:** poll output on the configured peek interval ([#468](https://github.com/EschatiaLabs/reevesagents/issues/468)) ([dfd3d64](https://github.com/EschatiaLabs/reevesagents/commit/dfd3d643af4e7b735c0238e02c647a4e1288029a))
+* **tui:** show winmux guidance in Setup on native Windows ([#507](https://github.com/EschatiaLabs/reevesagents/issues/507)) ([902d191](https://github.com/EschatiaLabs/reevesagents/commit/902d191fd1362aa7d1f118cb763908b286915bb1))
+* **web:** reject JSON arrays before marking notifications read ([#492](https://github.com/EschatiaLabs/reevesagents/issues/492)) ([dc34161](https://github.com/EschatiaLabs/reevesagents/commit/dc341618bcd7780e10b0abb5b0aa570243452c10))
+* **web:** respect saved permissions when opening launch dialogs ([#474](https://github.com/EschatiaLabs/reevesagents/issues/474)) ([01523e6](https://github.com/EschatiaLabs/reevesagents/commit/01523e610abd15173345318f61ed30ef84ca857f))
+
 ## [2.9.0](https://github.com/EschatiaLabs/reevesagents/compare/v2.8.0...v2.9.0) (2026-12-14)
 
 

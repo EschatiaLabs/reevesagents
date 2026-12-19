@@ -163,6 +163,7 @@ export const ru = {
     'setup.subtitle': 'Настройте reevesagents и подключите ваши CLI.',
     'setup.title': 'Начало работы',
     'setup.tmuxMissing': 'отсутствует (установите tmux 3.0+)',
+    'setup.winmuxMissing': 'отсутствует (переустановите reevesagents, чтобы установить необязательные пакеты @lydell/node-pty и @xterm/headless)',
     'web.about': 'О программе',
     'web.aboutInterface': 'Интерфейс',
     'web.aboutInterfaceValue': 'Ink TUI, Web UI и CLI для run агентов',

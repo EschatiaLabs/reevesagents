@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { AgentRecord, RunRecord } from '../src/core/types.js'
@@ -316,6 +316,19 @@ describe('cli parity', () => {
       writeRun(makeRun('rr'))
       writeAgent(makeAgent('rr-root', 'rr', { role: 'root', id: 'rr-root' }))
       await expect(runCli(['add'])).rejects.toThrow()
+    })
+
+    it('adds no agent when the batch would go over max_agents', async () => {
+      wireTmux()
+      writeFileSync(join(tmpDir, 'config.json'), JSON.stringify({ version: 2, global: { max_agents: 2 } }), 'utf-8')
+      const { writeRun, writeAgent, listAgents } = await import('../src/core/runs.js')
+      writeRun(makeRun('rr'))
+      writeAgent(makeAgent('rr-root', 'rr', { role: 'root', id: 'rr-root' }))
+
+      const error = await runCli(['add', 'codex:a', 'codex:b', '--run', 'rr']).catch((err: unknown) => err)
+      expect(error).toBeInstanceOf(Error)
+      expect((error as { cliErr: string }).cliErr).toContain('would exceed the agent cap (2, 1 running)')
+      expect(listAgents('rr').map(agent => agent.id)).toEqual(['rr-root'])
     })
   })
 
@@ -894,6 +907,27 @@ describe('cli parity', () => {
       await expect(runCli(['open', 'nonexistent'])).rejects.toThrow(/agent not found: nonexistent/)
     })
 
+    it('reports duplicate run names even when an agent shares the name', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      wireTmux()
+      writeRun(makeRun('aa11', { name: 'feature', started_at: '2026-01-02T00:00:00.000Z' }))
+      writeRun(makeRun('aa22', { name: 'feature' }))
+      writeAgent(makeAgent('ag1', 'aa11', { nickname: 'feature' }))
+
+      await expect(runCli(['open', 'feature'])).rejects.toThrow(/ambiguous run id: aa11, aa22/)
+    })
+
+    it('reports duplicate agent nicknames when the same prefix matches multiple runs', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      wireTmux()
+      writeRun(makeRun('aa11', { name: 'feature x' }))
+      writeRun(makeRun('aa22', { name: 'feature y' }))
+      writeAgent(makeAgent('ag1', 'aa11', { nickname: 'feature' }))
+      writeAgent(makeAgent('ag2', 'aa22', { nickname: 'feature' }))
+
+      await expect(runCli(['open', 'feature'])).rejects.toThrow(/ambiguous agent id: ag1, ag2/)
+    })
+
     it('still opens unique run, agent, and exact agent nickname over ambiguous run prefix', async () => {
       const { writeRun, writeAgent } = await import('../src/core/runs.js')
       wireTmux()
@@ -1010,46 +1044,47 @@ describe('peek --compact', () => {
   })
 })
 
-// `reevesagents help` must print the usage text, not launch the TUI. The TUI
-// branch is taken for any first arg that is not a known subcommand; commander
-// 15 creates its built-in `help` command lazily at parse time, so the routing
-// helper has to accept it explicitly.
-describe('entry routing accepts `help`', () => {
-  it('routes `help` to the parser instead of the TUI branch', async () => {
-    await loadCli()
-    const { program, isSubcommandInvocation } = await import('../src/surfaces/cli/index.js')
-    expect(isSubcommandInvocation(program, 'help')).toBe(true)
-    expect(isSubcommandInvocation(program, 'doctor')).toBe(true)
-    expect(isSubcommandInvocation(program, '--version')).toBe(true)
-    expect(isSubcommandInvocation(program, '-h')).toBe(true)
-    expect(isSubcommandInvocation(program, '-V')).toBe(true)
-    expect(isSubcommandInvocation(program, 'definitely-not-a-command')).toBe(false)
-    expect(isSubcommandInvocation(program, undefined)).toBe(false)
+describe('CLI entry routing', () => {
+  it.each(['help', 'doctor', '--version', '-h', '-V', 'definitely-not-a-command', ''])('routes %j to Commander', async firstArg => {
+    const { isSubcommandInvocation } = await import('../src/surfaces/cli/index.js')
+    expect(isSubcommandInvocation(firstArg)).toBe(true)
   })
 
-  it('prints the usage text for `help` via the commander help command', async () => {
+  it('launches the TUI when no argument is supplied', async () => {
+    const { isSubcommandInvocation } = await import('../src/surfaces/cli/index.js')
+    expect(isSubcommandInvocation(undefined)).toBe(false)
+  })
+
+  it.each([
+    ['help', 'commander.help'],
+    ['-h', 'commander.helpDisplayed'],
+  ])('prints usage text for %s', async (arg, code) => {
     const program = await loadCli()
     const lines: string[] = []
-    program.configureOutput({ writeOut: (text: string) => lines.push(text), writeErr: () => {} })
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
-      throw new Error(`process.exit(${code ?? 0})`)
-    }) as never)
-    let error: { code?: string } | null = null
-    try {
-      await program.parseAsync(['help'], { from: 'user' })
-    } catch (caught) {
-      error = caught as { code?: string }
-    } finally {
-      logSpy.mockRestore()
-      errSpy.mockRestore()
-      exitSpy.mockRestore()
-    }
-    expect(error?.code).toBe('commander.help')
+    program.configureOutput({ writeOut: (text: string) => lines.push(text) })
+    await expect(program.parseAsync([arg], { from: 'user' })).rejects.toMatchObject({ code })
     const out = lines.join('')
     expect(out).toContain('Usage: reevesagents')
     expect(out).toContain('help [command]')
     expect(out).toContain('doctor')
+  })
+
+  it('prints the version for -V', async () => {
+    const program = await loadCli()
+    const lines: string[] = []
+    program.configureOutput({ writeOut: (text: string) => lines.push(text) })
+    await expect(program.parseAsync(['-V'], { from: 'user' })).rejects.toMatchObject({ code: 'commander.version', exitCode: 0 })
+    expect(lines.join('')).toBe(`${program.version()}\n`)
+  })
+
+  it('reports an unknown command and exits with code 1', async () => {
+    const program = await loadCli()
+    const errors: string[] = []
+    program.configureOutput({ writeErr: (text: string) => errors.push(text) })
+    await expect(program.parseAsync(['definitely-not-a-command'], { from: 'user' })).rejects.toMatchObject({
+      code: 'commander.unknownCommand',
+      exitCode: 1,
+    })
+    expect(errors.join('')).toContain("error: unknown command 'definitely-not-a-command'")
   })
 })

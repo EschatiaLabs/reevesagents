@@ -58,6 +58,28 @@ npm package is published.
 Not used, on purpose: JSR is for packages you import, and ReevesAgents is a CLI
 with a `bin`. GitHub Packages would duplicate the public npm package.
 
+## While npm Publishing Is Paused
+
+npm trusted publishing does not work for this repository at the moment. Since the
+move to EschatiaLabs, GitHub issues OIDC tokens with an immutable subject, and npm
+does not match that form yet ([npm/cli#9969](https://github.com/npm/cli/issues/9969)).
+Until it does, the `publish` job runs only when the repository variable
+`NPM_PUBLISH` is `true`. Without it, a release tag skips the npm, MCP Registry and
+Homebrew steps, and the run still passes.
+
+A maintainer then publishes the release by hand:
+
+1. Check out the tag with Node 24 and pnpm 10.34.9, then run
+   `pnpm install --frozen-lockfile`, `pnpm verify:release` and
+   `pnpm --filter reevesagents-win build`.
+2. Log in with `npm login` and run `npx npm@11 stage publish` in the repository
+   root and in `packages/reevesagents-win`. Staging needs no 2FA code.
+3. Approve both staged versions on npmjs.com (Staged Packages tab).
+4. Run `post-publish.yml` from the Actions tab with the tag. It lists the version
+   on the MCP Registry and bumps the Homebrew tap.
+
+Set `NPM_PUBLISH` to `true` once npm/cli#9969 is fixed.
+
 ## Required Repository Setup
 
 - `secrets.CI_PAT`: classic PAT used by Release Please and the Homebrew tap bump.

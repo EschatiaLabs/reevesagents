@@ -4,9 +4,11 @@
 // here came from a real pane: the busy hint lives on the status line, the idle input box is a
 // positive signal, and anything else on screen (a login prompt, an error, a modal) is 'unknown'.
 
+import { readFileSync } from 'node:fs'
+import { URL } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
-  BUSY_SCAN_LINES, detectPaneBusy, gatedProviders, inspectPane, paneTail, providerHasBusyDetector,
+  BUSY_SCAN_LINES, composerText, detectPaneBusy, detectPaneReady, gatedProviders, inspectPane, paneTail, providerHasBusyDetector,
 } from '../src/core/activity.js'
 
 // Hermes, mid-turn: the input box switches to "redirect this turn" and the status line carries
@@ -100,7 +102,7 @@ describe('detectPaneBusy', () => {
   })
 
   it('is unknown, not idle, when the provider has no verified signals', () => {
-    for (const provider of ['opencode', 'kimi', 'qwen', 'deepseek', 'pi', 'aider'] as const) {
+    for (const provider of ['opencode', 'qwen', 'deepseek', 'pi', 'aider'] as const) {
       expect(providerHasBusyDetector(provider)).toBe(false)
       expect(detectPaneBusy(CODEX_IDLE, provider)).toBe('unknown')
     }
@@ -117,7 +119,7 @@ describe('detectPaneBusy', () => {
   })
 
   it('lists exactly the providers it can gate', () => {
-    expect(gatedProviders().sort()).toEqual(['cc', 'codex', 'hermes'])
+    expect(gatedProviders().sort()).toEqual(['cc', 'codex', 'hermes', 'kimi'])
   })
 
   it('keeps a three-line tail by default', () => {
@@ -604,5 +606,52 @@ describe('busy is read off the status rows only (block 74)', () => {
     // The other side of the asymmetry: hermes prints `enter прервать` on the very row it prints the box on, so a hint there
     // is a turn running — not a quote.
     expect(inspectPane(HERMES_BUSY, 'hermes', { now: 10_000 })).toMatchObject({ state: 'busy' })
+  })
+})
+
+describe('Kimi Code 2.10.1 fullscreen captures', () => {
+  const { frames } = JSON.parse(readFileSync(new URL('./fixtures/kimi-activity-frames.json', import.meta.url), 'utf8')) as {
+    frames: Record<'initial' | 'busy' | 'idle' | 'typed' | 'wrapped' | 'menu' | 'shortPath', string>
+  }
+
+  it('recognizes the active turn despite the visible input box', () => {
+    expect(providerHasBusyDetector('kimi')).toBe(true)
+    expect(inspectPane(frames.busy, 'kimi').state).toBe('busy')
+    expect(detectPaneReady(frames.busy, 'kimi')).toBe('unknown')
+  })
+
+  it.each(['initial', 'idle', 'typed'] as const)('reads the %s composer without discarding a draft', name => {
+    const pane = frames[name]
+    expect(inspectPane(pane, 'kimi').state).toBe('idle')
+    expect(detectPaneReady(pane, 'kimi')).toBe('ready')
+    expect(composerText(pane, 'kimi')).toBe(name === 'typed' ? 'Unfinished draft' : '')
+  })
+
+  it('keeps a draft on the narrower home-relative layout', () => {
+    expect(inspectPane(frames.shortPath, 'kimi').state).toBe('idle')
+    expect(composerText(frames.shortPath, 'kimi')).toBe('Draft text')
+  })
+
+  it('rejects broken alignment, invalid footers and copy mode even with a cached idle state', () => {
+    for (const pane of [
+      frames.idle.replace(' │ >', '  │ >'),
+      frames.idle.replace(/ fixture .*\n/, ' ERROR  Sign in\n'),
+      frames.idle.replace('9%', '999%'),
+      frames.idle.replace('22.1k', '..k'),
+      '[1/3]\n' + frames.idle,
+    ]) {
+      expect(inspectPane(pane, 'kimi').state).toBe('unknown')
+      expect(detectPaneReady(pane, 'kimi', { state: 'idle' })).toBe('unknown')
+    }
+  })
+
+  it('does not reuse an earlier footer or infer idle from a visible box alone', () => {
+    const clipped = frames.idle.split('\n').slice(0, -1).join('\n')
+    for (const pane of [frames.menu, frames.wrapped, clipped, frames.busy.split('\n').slice(1).join('\n'),
+      frames.idle + '\nSign in', frames.idle + '\n' + clipped]) {
+      expect(inspectPane(pane, 'kimi').state).toBe('unknown')
+      expect(composerText(pane, 'kimi')).toBeNull()
+      expect(detectPaneReady(pane, 'kimi', { state: 'idle' })).toBe('unknown')
+    }
   })
 })

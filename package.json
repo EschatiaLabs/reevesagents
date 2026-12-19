@@ -1,8 +1,8 @@
 {
   "name": "reevesagents",
-  "version": "2.9.0",
+  "version": "2.9.1",
   "description": "Local tmux-first workspace manager for AI CLI agents",
-  "mcpName": "io.github.mertkayacs/reevesagents",
+  "mcpName": "io.github.EschatiaLabs/reevesagents",
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "bin": {
@@ -50,23 +50,23 @@
   },
   "pnpm": {
     "overrides": {
-      "@hono/node-server": "2.1.11",
+      "@hono/node-server": "2.1.13",
       "body-parser": "2.4.0",
-      "brace-expansion": "5.1.2",
+      "brace-expansion": "5.1.4",
       "cross-spawn": "7.1.2",
       "esbuild": "0.28.2",
       "fast-uri": "3.1.9",
-      "hono": "4.13.23",
+      "hono": "4.13.27",
       "ip-address": "10.7.7",
-      "minimatch": "11.0.10",
+      "minimatch": "11.0.13",
       "qs": "6.16.1",
       "source-map-js": "1.2.4"
     }
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@types/node": "25.9.12",
-    "@types/react": "19.3.3",
+    "@types/node": "25.9.13",
+    "@types/react": "19.3.4",
     "@types/ws": "8.18.2",
     "@typescript-eslint/parser": "8.74.0",
     "@xterm/addon-fit": "0.11.0",

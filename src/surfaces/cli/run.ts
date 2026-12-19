@@ -5,7 +5,7 @@
 import type { Command } from 'commander'
 import { sessionExists, windowIds, execTmux, spawnTmux, tmuxCommand } from '../../core/tmux.js'
 import { shellQuote } from '../../core/provider-launch.js'
-import { startRun, spawnWorker, stopRun } from '../../core/runtime.js'
+import { assertRunHasRoom, startRun, spawnWorker, stopRun } from '../../core/runtime.js'
 import { normalizeProvider, PROVIDERS, detectAvailable, coerceExtraArgs } from '../../core/providers.js'
 import {
   autoCleanupRuns,
@@ -18,7 +18,7 @@ import {
 } from '../../core/runs.js'
 import { sweepAgents, sweepOrphanSessions } from '../../core/reaper.js'
 import { providerDisplayName } from '../../utils/display.js'
-import { AmbiguousRunIdError, resolveRun, resolveAgent, requireDestructiveConfirmation } from './helpers.js'
+import { AmbiguousRunIdError, resolveRun, resolveAgent, resolveExactAgent, requireDestructiveConfirmation } from './helpers.js'
 import type { AgentRecord, AuthMode, Effort, Provider, RunRecord } from '../../core/types.js'
 
 function age(startedAt: string): string {
@@ -33,15 +33,10 @@ function resolveOpenTarget(id: string): { run: RunRecord, session: string, windo
     const run = resolveRun(id)
     return { run, session: run.tmux_session, windowId: 'reeves', label: run.name }
   } catch (error) {
-    if (error instanceof AmbiguousRunIdError) {
-      // An exact agent id or nickname still wins over a run prefix ambiguity.
-      const exactAgent = listAgents().find(agent => agent.id === id || agent.nickname === id)
-      if (exactAgent) {
-        return { run: readRun(exactAgent.run_id), session: exactAgent.tmux_session, windowId: exactAgent.tmux_window_id, label: exactAgent.nickname }
-      }
-      throw error
-    }
-    const agent = resolveAgent(id)
+    if (error instanceof AmbiguousRunIdError && error.matchedByName) throw error
+    // Only an exact agent id or nickname can win over a run prefix ambiguity.
+    const agent = error instanceof AmbiguousRunIdError ? resolveExactAgent(id) : resolveAgent(id)
+    if (!agent) throw error
     return { run: readRun(agent.run_id), session: agent.tmux_session, windowId: agent.tmux_window_id, label: agent.nickname }
   }
 }
@@ -187,6 +182,8 @@ function spawnIntoRun(
   const auth_mode = parseAuthModeOpt(opts.authMode)
   const effort = parseEffortOpt(opts.effort)
   const extra_args = coerceExtraArgs(opts.extraArgs)
+  // Check the whole batch first, so an oversized add starts no agent at all.
+  assertRunHasRoom(run.id, parsed.length)
   const agents = parsed.map(spec => spawnWorker({
     run_id: run.id,
     provider: spec.provider,

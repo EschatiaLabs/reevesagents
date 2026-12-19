@@ -164,6 +164,7 @@ export const zhHans = {
     'setup.subtitle': '设置 reevesagents 并接入你的 CLI。',
     'setup.title': '开始使用',
     'setup.tmuxMissing': '缺失（安装 tmux 3.0+）',
+    'setup.winmuxMissing': '缺失（重新安装 reevesagents 以安装可选包 @lydell/node-pty 和 @xterm/headless）',
     'web.about': '关于',
     'web.aboutInterface': '界面',
     'web.aboutInterfaceValue': 'Ink TUI、Web UI 和智能体运行 CLI',

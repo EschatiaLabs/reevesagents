@@ -22,6 +22,10 @@ permissions: {}
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # npm trusted publishing cannot match this repository's immutable OIDC subject yet
+    # (npm/cli#9969), so release tags skip npm until the repository variable
+    # NPM_PUBLISH is true. docs/releasing.md has the manual steps.
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) || vars.NPM_PUBLISH == 'true' }}
 
     permissions:
       contents: read

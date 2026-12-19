@@ -242,7 +242,7 @@ claude plugin marketplace add mertkayacs/reevesagents
 claude plugin install reevesagents@reevesagents
 ```
 
-该服务器已收录在[官方 MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.mertkayacs/reevesagents) 中，名称为 `io.github.mertkayacs/reevesagents`。
+该服务器已收录在[官方 MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.EschatiaLabs/reevesagents) 中，名称为 `io.github.EschatiaLabs/reevesagents`。
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-steer.webp" width="560" alt="金框主面板沿金线向另外三块面板发送消息">
 

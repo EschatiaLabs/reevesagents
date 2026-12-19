@@ -1,6 +1,6 @@
 {
   "name": "reevesagents-win",
-  "version": "2.9.0",
+  "version": "2.9.1",
   "description": "MCP-only, ConPTY-driven agent-control server for native Windows: spawn and drive AI CLIs without tmux or WSL",
   "type": "module",
   "packageManager": "pnpm@10.34.9",
@@ -29,7 +29,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@types/node": "25.9.12",
+    "@types/node": "25.9.13",
     "@typescript-eslint/parser": "8.74.0",
     "eslint": "10.16.0",
     "tsup": "8.5.1",

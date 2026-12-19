@@ -14,6 +14,12 @@ vi.mock('node:child_process', () => ({
   spawnSync: vi.fn(() => ({ status: 1, stdout: '', stderr: '' })),
 }))
 
+const originalPlatform = process.platform
+
+function setPlatform(value: typeof originalPlatform): void {
+  Object.defineProperty(process, 'platform', { value, configurable: true })
+}
+
 let tmp: string
 beforeEach(() => {
   tmp = mkdtempSync(join(tmpdir(), 'reeves-setup-screen-'))
@@ -27,6 +33,8 @@ beforeEach(() => {
   })
 })
 afterEach(() => {
+  setPlatform(originalPlatform)
+  delete process.env.REEVES_WINMUX_ENTRY
   delete process.env.REEVES_REGISTRY
   delete process.env.REEVES_CONFIG
   rmSync(tmp, { recursive: true, force: true })
@@ -47,6 +55,35 @@ describe('Setup screen', () => {
     const Component = Router as React.ComponentType<{ initialScreen?: ScreenName }>
     const { lastFrame, unmount } = render(React.createElement(Component, { initialScreen: 'Setup' }))
     expect(lastFrame() ?? '').toContain('Başlarken')
+    unmount()
+  })
+
+  it('shows winmux and reinstall guidance when the native Windows multiplexer is missing', async () => {
+    setPlatform('win32')
+    const { Router } = await import('../src/surfaces/tui/router.js')
+    const Component = Router as React.ComponentType<{ initialScreen?: ScreenName }>
+    const { lastFrame, unmount } = render(React.createElement(Component, { initialScreen: 'Setup' }))
+    const frame = lastFrame() ?? ''
+    expect(frame).toContain('winmux')
+    expect(frame).toContain('reinstall reevesagents')
+    expect(frame).not.toContain('install tmux 3.0+')
+    unmount()
+  })
+
+  it('keeps tmux and install guidance on a tmux platform when it is missing', async () => {
+    setPlatform('linux')
+    execFileSync.mockImplementation((file: string, args: string[]) => {
+      if (file === 'tmux') throw new Error('absent')
+      if (file === 'which') return args[0] === 'claude' ? '/usr/bin/claude\n' : (() => { throw new Error('absent') })()
+      return ''
+    })
+    const { Router } = await import('../src/surfaces/tui/router.js')
+    const Component = Router as React.ComponentType<{ initialScreen?: ScreenName }>
+    const { lastFrame, unmount } = render(React.createElement(Component, { initialScreen: 'Setup' }))
+    const frame = lastFrame() ?? ''
+    expect(frame).toContain('tmux')
+    expect(frame).toContain('install tmux 3.0+')
+    expect(frame).not.toContain('winmux')
     unmount()
   })
 })
