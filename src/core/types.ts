@@ -57,8 +57,10 @@ export interface RunRecord {
 }
 
 // ~/.reeves/history/runs/<run-id>.json
+export type HistoryTerminal = Pick<AgentRecord, 'id' | 'nickname' | 'tmux_session' | 'tmux_window_id' | 'tmux_pane_id' | 'pane_pid' | 'terminal_identity'>
+
 export interface RunHistoryRecord {
-  terminals?: import('./history-terminal.js').HistoryTerminal[]
+  terminals?: HistoryTerminal[]
   id: string
   name: string
   status: RunHistoryStatus

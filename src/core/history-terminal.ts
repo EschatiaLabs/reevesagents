@@ -1,9 +1,7 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { execTmux } from './tmux.js'
-import type { AgentRecord } from './types.js'
-
-export type HistoryTerminal = Pick<AgentRecord, 'id' | 'nickname' | 'tmux_session' | 'tmux_window_id' | 'tmux_pane_id' | 'pane_pid' | 'terminal_identity'>
+import type { HistoryTerminal } from './types.js'
 
 // Bind the original server and pane to the process birth time. PID or pane ID alone can be recycled.
 export function terminalIdentity(agent: HistoryTerminal, tmux = execTmux, started = processStart): string | undefined {
