@@ -380,6 +380,48 @@ describe('cli parity', () => {
     })
   })
 
+  describe('stop and kill --json', () => {
+    it('prints the ended run record as JSON for stop --yes --json', async () => {
+      wireTmux()
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('sj1'))
+      writeAgent(makeAgent('sj1-a', 'sj1'))
+
+      const { out } = await runCli(['stop', 'sj1', '--yes', '--json'])
+      const record = JSON.parse(out) as { id: string; status: string; ended_at: string | null }
+      expect(record.id).toBe('sj1')
+      expect(record.status).toBe('ended')
+      expect(record.ended_at).not.toBeNull()
+    })
+
+    it('prints the agent record as JSON for kill --yes --json', async () => {
+      wireTmux()
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('kj1'))
+      writeAgent(makeAgent('kj1-a', 'kj1'))
+      writeAgent(makeAgent('kj1-b', 'kj1'))
+
+      const { out } = await runCli(['kill', 'kj1-a', '--yes', '--json'])
+      const record = JSON.parse(out) as { id: string; ended_at: string | null }
+      expect(record.id).toBe('kj1-a')
+      expect(record.ended_at).not.toBeNull()
+    })
+
+    it('refuses stop and kill --json without --yes and prints nothing on stdout', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('nj1'))
+      writeAgent(makeAgent('nj1-a', 'nj1'))
+
+      const stopError = await runCli(['stop', 'nj1', '--json']).then(() => null, error => error as Error & { cliOut?: string })
+      expect(stopError?.message).toMatch(/without --yes/)
+      expect(stopError?.cliOut).toBe('')
+
+      const killError = await runCli(['kill', 'nj1-a', '--json']).then(() => null, error => error as Error & { cliOut?: string })
+      expect(killError?.message).toMatch(/without --yes/)
+      expect(killError?.cliOut).toBe('')
+    })
+  })
+
   describe('delete agent', () => {
     it('deletes an ended agent with --yes', async () => {
       const { writeRun, writeAgent, listAgents } = await import('../src/core/runs.js')

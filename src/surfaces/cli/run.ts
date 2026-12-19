@@ -386,10 +386,15 @@ export function registerStop(program: Command): void {
     .command('stop <run-id>')
     .description('stop one run')
     .option('-y, --yes', 'confirm stop')
+    .option('--json', 'output JSON')
     .action((id, opts) => {
       requireDestructiveConfirmation(opts, 'stop run')
       const run = resolveRun(id)
       const stopped = stopRun(run.id)
+      if (opts.json) {
+        console.log(JSON.stringify(stopped, null, 2))
+        return
+      }
       console.log(`stopped ${stopped.id.slice(0, 8)}  ${stopped.name}`)
     })
 }

@@ -90,10 +90,15 @@ export function registerKill(program: Command): void {
     .command('kill <agent-id>')
     .description('stop one agent')
     .option('-y, --yes', 'confirm stop')
+    .option('--json', 'output JSON')
     .action((id, opts) => {
       requireDestructiveConfirmation(opts, 'stop agent')
       const agent = resolveAgent(id)
       const killed = killAgent(agent.id)
+      if (opts.json) {
+        console.log(JSON.stringify(killed, null, 2))
+        return
+      }
       console.log(`stopped ${killed.id.slice(0, 8)}  ${killed.nickname}`)
     })
 }
