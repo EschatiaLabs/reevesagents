@@ -86,6 +86,8 @@ export const tr = {
     'flow.work.holder_dev': 'geliştirici: {{agent}}',
     'flow.work.holder_reviewer': 'inceleyici: {{agent}}',
     'flow.status.reviewing': 'inceleme',
+    'frame.resizeMinimum': 'ReevesAgents: en az {{cols}}x{{rows}}.',
+    'frame.resizeCurrent': 'Şu an: {{cols}}x{{rows}}. Büyütün.',
     'history.deleteBody': 'Sadece bu arşivlenmiş geçmiş kaydını siler. Run zaten bitmiş durumda.',
     'history.deleteHint': 'arşivlenmiş run\'ı sil',
     'history.deleteSelected': 'Seçileni sil',

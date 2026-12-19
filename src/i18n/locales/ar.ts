@@ -89,6 +89,8 @@ export const ar = {
     'flow.work.holder_dev': 'المطوّر: {{agent}}',
     'flow.work.holder_reviewer': 'المراجع: {{agent}}',
     'flow.status.reviewing': 'مراجعة',
+    'frame.resizeMinimum': 'ReevesAgents: الحد الأدنى {{cols}}x{{rows}}.',
+    'frame.resizeCurrent': 'الحالي: {{cols}}x{{rows}}. يرجى التكبير.',
     'history.deleteBody': 'يزيل هذا السجل المؤرشف. التشغيلة منتهية بالفعل.',
     'history.deleteHint': 'حذف تشغيلة مؤرشفة',
     'history.deleteSelected': 'حذف المحدد',

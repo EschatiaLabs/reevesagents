@@ -88,6 +88,8 @@ export const es = {
     'flow.work.holder_dev': 'desarrollador: {{agent}}',
     'flow.work.holder_reviewer': 'agente revisor: {{agent}}',
     'flow.status.reviewing': 'revisión',
+    'frame.resizeMinimum': 'ReevesAgents: mín. {{cols}}x{{rows}}.',
+    'frame.resizeCurrent': 'Actual: {{cols}}x{{rows}}. Amplía.',
     'history.deleteBody': 'Elimina solo esta entrada archivada del historial. El run ya terminó.',
     'history.deleteHint': 'eliminar run archivado',
     'history.deleteSelected': 'Eliminar selección',

@@ -89,6 +89,8 @@ export const zhHans = {
     'flow.work.holder_dev': '开发：{{agent}}',
     'flow.work.holder_reviewer': '审查：{{agent}}',
     'flow.status.reviewing': '评审中',
+    'frame.resizeMinimum': 'ReevesAgents：至少 {{cols}}x{{rows}}。',
+    'frame.resizeCurrent': '当前：{{cols}}x{{rows}}。请放大窗口。',
     'history.deleteBody': '只删除这条已归档历史记录。运行已经结束。',
     'history.deleteHint': '删除已归档运行',
     'history.deleteSelected': '删除所选',

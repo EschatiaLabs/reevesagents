@@ -88,6 +88,8 @@ export const ru = {
     'flow.work.holder_dev': 'разработчик: {{agent}}',
     'flow.work.holder_reviewer': 'ревьюер: {{agent}}',
     'flow.status.reviewing': 'ревью',
+    'frame.resizeMinimum': 'ReevesAgents: мин. {{cols}}x{{rows}}.',
+    'frame.resizeCurrent': 'Сейчас: {{cols}}x{{rows}}. Увеличьте.',
     'history.deleteBody': 'Удаляет только эту архивную запись истории. Run уже завершён.',
     'history.deleteHint': 'удалить архивный run',
     'history.deleteSelected': 'Удалить выбранное',

@@ -86,6 +86,8 @@ export const it = {
     'flow.work.holder_dev': 'sviluppatore: {{agent}}',
     'flow.work.holder_reviewer': 'revisore: {{agent}}',
     'flow.status.reviewing': 'revisione',
+    'frame.resizeMinimum': 'ReevesAgents: min. {{cols}}x{{rows}}.',
+    'frame.resizeCurrent': 'Ora: {{cols}}x{{rows}}. Ingrandisci.',
     'history.deleteBody': 'Rimuove solo questa voce di cronologia archiviata. Il run è già terminato.',
     'history.deleteHint': 'elimina run archiviato',
     'history.deleteSelected': 'Elimina selezione',

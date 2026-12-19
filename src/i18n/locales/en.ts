@@ -88,6 +88,8 @@ export const en = {
   'flow.status.orphaned': 'orphaned',
   'flow.status.paused': 'paused',
   'flow.status.reviewing': 'review',
+  'frame.resizeMinimum': 'ReevesAgents needs at least {{cols}}x{{rows}}.',
+  'frame.resizeCurrent': 'Current: {{cols}}x{{rows}}. Please resize.',
   'history.deleteBody': 'Removes this archived history record. The run is already ended.',
   'history.deleteHint': 'delete archived run',
   'history.deleteSelected': 'Delete Selected',

@@ -88,6 +88,8 @@ export const pt = {
     'flow.work.holder_dev': 'desenvolvedor: {{agent}}',
     'flow.work.holder_reviewer': 'revisor: {{agent}}',
     'flow.status.reviewing': 'revisão',
+    'frame.resizeMinimum': 'ReevesAgents: mín. {{cols}}x{{rows}}.',
+    'frame.resizeCurrent': 'Atual: {{cols}}x{{rows}}. Aumenta.',
     'history.deleteBody': 'Remove apenas esta entrada arquivada do histórico. A execução já terminou.',
     'history.deleteHint': 'eliminar execução arquivada',
     'history.deleteSelected': 'Eliminar seleção',
