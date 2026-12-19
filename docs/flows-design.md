@@ -1540,6 +1540,6 @@ and the MCP tools that drive a flow. What it changed against the plan above, and
 
 ### Codex usage reserve
 
-Run `reevesagents config codex_reserve_percent 10` to hold automated Codex dispatches when either reported usage window has 10% or less left. Set it to 0 to turn it off (the default). Use this with an agent and ticker that share the same Codex sign-in and home. The ticker asks a local Codex app-server for account limits before each send. It cannot verify a separately configured account in another terminal.
+Run `reevesagents config codex_reserve_percent 10` to hold automated Codex dispatches when either reported usage window has 10% or less left. Set it to 0 to turn it off (the default). Use this with an agent and ticker that share the same Codex sign-in and home. The ticker asks a local Codex app-server for account limits once per pass, on the first guarded dispatch. Even a failed read is shared until the next pass. Time on hold does not count toward review evidence or a review timeout. It cannot verify a separately configured account in another terminal.
 
 Missing readings and readings older than 30 seconds hold the task. Check `flow status` or hover over the Web flow badge for the last check and any reset time. Each hold generates one local notification. A fresh reading above the reserve lets the next tick proceed. Manual pause still requires resume. Running turns can finish and other clients can spend allowance between checks.

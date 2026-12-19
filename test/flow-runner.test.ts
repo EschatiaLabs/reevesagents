@@ -1411,6 +1411,43 @@ describe('Codex dispatch reserve', () => {
     return makePorts()
   }
 
+  function heldReview(timeout: number) {
+    seedApprovalRun()
+    setConfigValues({ codex_reserve_percent: 10 })
+    seed(makeState({
+      state: 'reviewing', roles: { dev: 'other', review: 'dev-1' },
+      review_started_at: NOW - 1000, review_timeout_sec: timeout,
+      claim: { head: 'aaa111', verdict: null, verdict_count: 0, verdict_applied: false, spec_id: null },
+    }))
+    const ports = makePorts({ peek: () => verdictCapture(1, 'ACCEPT') })
+    const options = { head: 'aaa111', verdict_evidence: undefined, readUsage: () => null }
+    const first = step(ports, options)
+    expect(first.state.pending?.kind).toBe('request_review')
+    expect(first.state.pending?.usage_hold).toBeDefined()
+    return { ports, options }
+  }
+
+  it('does not count a held re-ask as evidence for a premature ACCEPT', () => {
+    const { ports, options } = heldReview(300)
+    const again = step(ports, { ...options, now: NOW + 60_000 })
+    expect(again.observations.verdict_evidence?.elapsed_ms).toBe(1000)
+    expect(again.decision.reason).toBe('usage_hold')
+    expect(again.state.state).toBe('reviewing')
+    expect(ports.send).not.toHaveBeenCalled()
+  })
+
+  it('does not time out an unsent request and restarts the clock on delivery', () => {
+    const { ports, options } = heldReview(30)
+    const now = NOW + 120_000
+    const waiting = step(ports, { ...options, now })
+    expect(waiting.decision.reason).toBe('usage_hold')
+    expect(flowBadge(waiting.state, now).review_overdue).toBe(false)
+    const sent = step(ports, { ...options, now, readUsage: () => ({ readAt: now, primary: { usedPercent: 5 } }) })
+    expect(sent.decision.reason).toBe('review_unsubstantiated')
+    expect(sent.state.review_started_at).toBe(now)
+    expect(ports.send).toHaveBeenCalledOnce()
+  })
+
   it('keeps the same unsent claim beyond the TTL, notifies once, then sends once', () => {
     const ports = prepare()
     setConfigValues({ codex_reserve_percent: 10 })

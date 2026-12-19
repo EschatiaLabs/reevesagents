@@ -8,7 +8,7 @@
 // Nothing here decides anything: the engine owns the transitions, this module only describes them.
 
 import type { FlowState, FlowStatus } from './flow.js'
-import { FlowStateError, reviewPromptTemplateSummary } from './flow.js'
+import { reviewStartAfterHold, FlowStateError, reviewPromptTemplateSummary } from './flow.js'
 import { flowPath, listFlowFiles, readFlow } from './flow-store.js'
 import { readPlan } from './plan.js'
 import { redactSecrets } from './redact.js'
@@ -290,9 +290,10 @@ export function flowBadge(
 ): FlowBadge {
   const queueDepth = state.specs.filter(spec => !state.dispatched_specs.includes(spec.id)).length
   const lostSpec = lostQueuedSpec(state)
+  const started = reviewStartAfterHold(state, now)
   const overdue = state.state === 'reviewing'
-    && state.review_started_at !== null
-    && now - state.review_started_at >= state.review_timeout_sec * 1000
+    && started !== null
+    && now - started >= state.review_timeout_sec * 1000
   // `escalated` and a timed-out review outrank the plan: they are pipeline problems, and the plan waiting is the
   // normal "somebody has to write a brief" case. A dispatch that was never confirmed is a pipeline problem too — the
   // round has not started — so it outranks the plan and sits below the two that need a human's decision (block 69).

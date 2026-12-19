@@ -2463,6 +2463,13 @@ function agentQuestionDecision(state: FlowState, observations: FlowObservations)
   }
 }
 
+// The claim timestamp stays fixed across usage probes. Count only time
+// the reviewer actually had, even when resuming after a process restart.
+export function reviewStartAfterHold(state: FlowState, now: number): number | null {
+  if (state.review_started_at === null || !state.pending?.usage_hold) return state.review_started_at
+  return state.review_started_at + Math.max(0, now - state.pending.at)
+}
+
 export function flowTick(state: FlowState, observations: FlowObservations): FlowDecision {
   if (state.state === 'escalated' || state.state === 'done') return hold(state, 'flow_closed')
   // Parked states are decided before anything is observed for a reason: a paused or orphaned flow

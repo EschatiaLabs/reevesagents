@@ -37,6 +37,7 @@ import {
   decisionChangesState,
   flowTick,
   releaseDispatch,
+  reviewStartAfterHold,
   retryEnterDispatch,
   retrySpecDispatch,
 } from './flow.js'
@@ -478,7 +479,8 @@ function readRoundNotes(state: FlowState, options: ObserveFlowOptions, observedH
 const TOOL_LINE_PATTERN = /^(?:\s*[│|]?\s*[●◦•·]\s|\s*[│|]\s*(?:run|exec|shell|read|write|edit|grep|search)\b)|\bexec_command\b|\brun_shell\b/i
 
 export function measureEvidence(state: FlowState, observations: FlowObservations): VerdictEvidence {
-  const elapsed = state.review_started_at === null ? 0 : Math.max(0, observations.now - state.review_started_at)
+  const started = reviewStartAfterHold(state, observations.now)
+  const elapsed = started === null ? 0 : Math.max(0, observations.now - started)
   // The findings can come from either channel: the notes file when it answered, and the pane's scraped
   // finding lines when it did not. Counting only the file would reject a reviewer that named three MAJORs
   // in the pane — "no evidence" is not the same as "no notes file".
@@ -1084,7 +1086,9 @@ export function stepFlow(runId: string, options: StepFlowOptions = {}): FlowStep
     const saved = readFlow(runId, { root: options.root })
     // A usage hold was written before any paste. Recompute against the live
     // tree and pane instead of applying the unanswered-send timeout to it.
-    const state = saved.pending?.usage_hold ? { ...saved, pending: null } : saved
+    const state = saved.pending?.usage_hold
+      ? { ...saved, review_started_at: reviewStartAfterHold(saved, now), pending: null }
+      : saved
     const decision = flowTick(state, observations)
     if (!decisionChangesState(state, decision)) {
       // A hold leaves a trace now (block 64). Before this, `tree_dirty` and its neighbours existed only in the ticker's
@@ -1234,7 +1238,10 @@ export function stepFlow(runId: string, options: StepFlowOptions = {}): FlowStep
         // ticker queued on the old unsent claim cannot send a second time.
         const next = check ? { ...pending, usage_hold: check }
           : { ...pending, op_id: randomUUID(), usage_hold: undefined, at: options.now ?? Date.now() }
-        const state = { ...latest, pending: next }
+        const state = {
+          ...latest, pending: next,
+          review_started_at: check ? latest.review_started_at : reviewStartAfterHold(latest, now),
+        }
         const path = saveFlow(state, { root: options.root })
         return { state, path, notify: !pending.usage_hold }
       })
