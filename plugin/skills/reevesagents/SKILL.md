@@ -68,6 +68,7 @@ the output.
    reevesagents runs --json                        list the live runs
    reevesagents agents <run-id> --json             the agents in one run
    reevesagents peek <agent-id> -n 40 --json       read
+   reevesagents wait <agent-id> --timeout <seconds> --json   wait until idle; exit 2 means no busy detector, fall back to peek
    reevesagents send <agent-id> "next step"        send_text
    reevesagents key <agent-id> enter               send_key; send does NOT submit on its own
    reevesagents kill <agent-id> --yes              end one agent
