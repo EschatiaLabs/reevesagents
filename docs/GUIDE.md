@@ -117,7 +117,7 @@ A worked example: attach to Claude Code, restart it, and from inside one Claude
 Code session you can spawn a Codex agent on one issue and a second Claude Code
 agent on another, then watch and steer both.
 
-- CLIs that can host this today: cc (Claude Code), codex, kimi, qwen, opencode, hermes, agy.
+- CLIs that can host this today: cc (Claude Code), codex, kimi, qwen, opencode, hermes, agy, grok.
   OpenCode is attached the same way, with `reevesagents attach opencode` or a bare `reevesagents attach`.
 - Workers do not get these tools by default, so a worker cannot spawn more
   agents. To let a worker drive its own sub-agents, attach the MCP to that

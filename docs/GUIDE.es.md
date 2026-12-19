@@ -123,7 +123,7 @@ Un ejemplo práctico: adjúntalo a Claude Code, reinícialo, y desde una sola
 sesión de Claude Code puedes generar un agente Codex en una issue y un segundo
 agente Claude Code en otra, y luego observar y dirigir ambos.
 
-- CLI que pueden alojar esto hoy: claude, codex, kimi, qwen, opencode, hermes, agy.
+- CLI que pueden alojar esto hoy: cc, codex, kimi, qwen, opencode, hermes, agy, grok.
   OpenCode se adjunta de la misma manera, con `reevesagents attach opencode` o con un simple `reevesagents attach`.
 - Los trabajadores no reciben estas herramientas por defecto, así que un
   trabajador no puede generar más agentes. Para que un trabajador dirija sus

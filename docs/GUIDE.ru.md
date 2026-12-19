@@ -127,8 +127,8 @@ reevesagents add codex:worker
 сессии Claude Code вы сможете запустить агента Codex на одну задачу и второго
 агента Claude Code на другую, а затем наблюдать за обоими и направлять их.
 
-- CLI, которые сегодня могут размещать эти инструменты: claude, codex, kimi,
-  qwen, opencode, hermes, agy. OpenCode подключается так же: с помощью `reevesagents attach opencode` или простого `reevesagents attach`.
+- CLI, которые сегодня могут размещать эти инструменты: cc, codex, kimi,
+  qwen, opencode, hermes, agy, grok. OpenCode подключается так же: с помощью `reevesagents attach opencode` или простого `reevesagents attach`.
 - Исполнители по умолчанию эти инструменты не получают, так что породить новых
   агентов исполнитель не может. Если хотите, чтобы он вёл собственных
   субагентов, подключите MCP и к его CLI.
