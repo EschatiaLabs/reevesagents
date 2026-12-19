@@ -58,6 +58,7 @@ import type { ToolSet } from '../mcp/server.js'
 const HOST = '127.0.0.1'
 const DEFAULT_PORT = 8080
 const DEFAULT_RANGE = 10
+const MAX_PORT = 65535
 const POLL_MS = 1500
 // Pane scan for "this agent is waiting for a human". Slower than the UI tick: detection
 // only needs to beat a human's patience, not a render frame.
@@ -1030,16 +1031,22 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
 }
 
 function listenWithFallback(server: Server, basePort: number, range: number): Promise<number> {
+  const lastPort = Math.min(basePort + range - 1, MAX_PORT)
   return new Promise((resolve, reject) => {
     let port = basePort
     const attempt = (): void => {
       const onError = (err: Error & { code?: string }): void => {
-        if (err.code === 'EADDRINUSE' && port < basePort + range - 1) {
+        if (err.code !== 'EADDRINUSE') {
+          reject(err)
+          return
+        }
+        if (port < lastPort) {
           port += 1
           setTimeout(attempt, 0)
           return
         }
-        reject(err)
+        const busy = basePort === lastPort ? `port ${basePort} is` : `ports ${basePort}-${lastPort} are`
+        reject(Object.assign(new Error(`${busy} in use on ${HOST}; pass a free --port`), { code: 'EADDRINUSE' }))
       }
       server.once('error', onError)
       server.listen(port, HOST, () => {
@@ -1090,7 +1097,14 @@ export async function startWebServer(options: WebServerOptions = {}): Promise<We
   }, ATTENTION_SWEEP_MS)
   attentionTimer.unref()
 
-  boundPort = await listenWithFallback(server, basePort, range)
+  try {
+    boundPort = await listenWithFallback(server, basePort, range)
+  } catch (err) {
+    clearInterval(attentionTimer)
+    sse.close()
+    await bridge.close()
+    throw err
+  }
   const url = `http://${HOST}:${boundPort}`
 
   if (options.open !== false) {

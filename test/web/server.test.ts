@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { request } from 'node:http'
+import { createServer, request, type Server } from 'node:http'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -230,5 +230,38 @@ describe('query parsing on the read-only GET routes', () => {
     // A valid run id reaches the flow lookup (404 for an unknown flow), not the query parser.
     const plan = await raw(handle.port, { path: '/api/plan?run=abc' })
     expect(plan.status).toBe(404)
+  })
+})
+
+describe('startWebServer port fallback', () => {
+  let blockers: Server[]
+
+  beforeEach(() => { blockers = [] })
+
+  afterEach(async () => {
+    for (const blocker of blockers) await new Promise<void>(resolve => blocker.close(() => resolve()))
+  })
+
+  // Whatever holds the port, a blocker or something else on the machine, makes the
+  // web server's listen fail with EADDRINUSE, which is the case under test.
+  async function hold(port: number): Promise<void> {
+    const blocker = createServer()
+    await new Promise<void>(resolve => {
+      blocker.once('error', () => resolve())
+      blocker.listen(port, '127.0.0.1', () => { blockers.push(blocker); resolve() })
+    })
+  }
+
+  it('rejects when the top port is busy instead of trying 65536', async () => {
+    await hold(65535)
+    await expect(startWebServer({ port: 65535, open: false }))
+      .rejects.toThrow('port 65535 is in use on 127.0.0.1')
+  })
+
+  it('names the busy range it tried, capped at 65535', async () => {
+    await hold(65534)
+    await hold(65535)
+    await expect(startWebServer({ port: 65534, open: false }))
+      .rejects.toMatchObject({ code: 'EADDRINUSE', message: expect.stringContaining('ports 65534-65535 are in use') })
   })
 })
