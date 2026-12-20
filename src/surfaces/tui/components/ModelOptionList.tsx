@@ -3,6 +3,7 @@ import { Section, SectionEnd } from './Section.js'
 import { modelDisplayName } from '../../../core/model-catalog.js'
 import { modelBadgeLabel, modelColor } from '../../../utils/display.js'
 import type { Provider } from '../../../core/types.js'
+import { useLanguage } from '../contexts/LanguageContext.js'
 
 interface Props {
   provider: Provider
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export function ModelOptionList({ provider, values, labels, current, selectedIdx, visibleCount }: Props) {
+  const { t } = useLanguage()
   const rowCount = Math.max(1, visibleCount ?? values.length)
   const firstVisible = Math.min(
     Math.max(0, selectedIdx - rowCount + 1),
@@ -39,7 +41,7 @@ export function ModelOptionList({ provider, values, labels, current, selectedIdx
       {values.length > rowCount && (
         <Row
           selected={false}
-          primary={`${firstVisible + 1}-${firstVisible + visibleValues.length} of ${values.length}`}
+          primary={t('runtime.pageRange', { from: firstVisible + 1, to: firstVisible + visibleValues.length, total: values.length })}
           trailing="scroll with arrows"
           disabled
         />
