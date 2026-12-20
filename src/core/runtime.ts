@@ -950,7 +950,9 @@ export function waitForAgentIdle(
   const timeoutSeconds = Number.isFinite(options.timeoutSeconds) && (options.timeoutSeconds as number) >= 0
     ? Math.floor(options.timeoutSeconds as number)
     : WAIT_DEFAULT_TIMEOUT_SECONDS
-  const lines = Number.isFinite(options.lines) && (options.lines as number) > 0 ? Math.floor(options.lines as number) : 20
+  const lines = Number.isFinite(options.lines) && (options.lines as number) > 0
+    ? Math.floor(options.lines as number)
+    : loadConfig().global.peek_lines
   const intervalMs = Number.isFinite(options.intervalMs) && (options.intervalMs as number) > 0
     ? Math.floor(options.intervalMs as number)
     : WAIT_POLL_MS

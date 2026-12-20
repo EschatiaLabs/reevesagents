@@ -52,11 +52,13 @@ export function registerWait(program: Command): void {
     .command('wait <agent-id>')
     .description('block until one agent is idle, then show its recent output')
     .option('-t, --timeout <seconds>', 'give up after this many seconds', String(WAIT_DEFAULT_TIMEOUT_SECONDS))
-    .option('-n, --lines <n>', 'number of lines to show', '20')
+    .option('-n, --lines <n>', 'number of lines to show (defaults to the peek_lines setting)')
     .option('--json', 'output JSON with agent_id, state and lines array')
     .action((id: string, opts: { timeout?: string, lines?: string, json?: boolean }) => {
       const timeoutSeconds = parseIntegerOption(opts.timeout, '--timeout', 0)
-      const lines = parseIntegerOption(opts.lines, '--lines', 1)
+      const lines = opts.lines === undefined
+        ? loadConfig().global.peek_lines
+        : parseIntegerOption(opts.lines, '--lines', 1)
 
       // An id that names no agent is the "gone" case, not a crash: the caller still gets the exit code and, under
       // --json, the same object it would get for a pane that disappeared mid-wait. An ambiguous id is a usage error.

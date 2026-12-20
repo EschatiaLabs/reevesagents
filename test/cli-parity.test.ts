@@ -1160,6 +1160,49 @@ describe('wait and peek option parsing', () => {
     expect(explicit.out.trim().split('\n')).toEqual(['line-39', 'line-40'])
   })
 
+  it('uses the configured peek line count for wait unless -n overrides it', async () => {
+    wireTmux()
+    const tmux = execFileSync.getMockImplementation()!
+    const idlePane = [
+      ...Array.from({ length: 30 }, (_, index) => `line-${index + 1}`),
+      '› Ask Codex to do anything',
+      '',
+      '  GPT-6-Luna high · ~/projects/reevesagents-flow',
+      '  ← for agents · ? for shortcuts',
+    ].join('\n')
+    execFileSync.mockImplementation((file: string, args: string[]) =>
+      args.includes('capture-pane') ? idlePane : tmux(file, args))
+    const { setConfigValues } = await import('../src/core/config.js')
+    const { writeRun, writeAgent } = await import('../src/core/runs.js')
+    setConfigValues({ peek_lines: 5 })
+    writeRun(makeRun('rw'))
+    writeAgent(makeAgent('rw-root', 'rw', { role: 'root', provider: 'codex' }))
+
+    const configured = await runCli(['wait', 'rw-root'])
+    expect(configured.out.split('\n')).toEqual([
+      'line-30',
+      '› Ask Codex to do anything',
+      '',
+      '  GPT-6-Luna high · ~/projects/reevesagents-flow',
+      '  ← for agents · ? for shortcuts',
+    ])
+    const explicit = await runCli(['wait', 'rw-root', '-n', '2'])
+    expect(explicit.out.split('\n')).toEqual([
+      '  GPT-6-Luna high · ~/projects/reevesagents-flow',
+      '  ← for agents · ? for shortcuts',
+    ])
+  })
+
+  it('documents peek_lines as the default in wait --help', async () => {
+    const program = await loadCli()
+    const wait = program.commands.find(command => command.name() === 'wait')!
+    let help = ''
+    wait.configureOutput({ writeOut: text => { help += text } })
+    wait.outputHelp()
+    expect(help).toContain('peek_lines')
+    expect(help).not.toContain('(default: "20")')
+  })
+
   it('rejects partial numbers, fractions, negatives and junk for wait --timeout', async () => {
     await expectParseError(['wait', 'ghost', '--timeout', '5m'], '--timeout must be a whole number, got "5m"')
     await expectParseError(['wait', 'ghost', '--timeout', '300s'], '--timeout must be a whole number, got "300s"')

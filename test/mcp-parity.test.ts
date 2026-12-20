@@ -379,6 +379,7 @@ describe('mcp parity tools', () => {
       expect(guide.mimeType).toBe('text/markdown')
       expect(guide.text).toMatch(/list_providers/)
       expect(guide.text).toMatch(/send_key/)
+      expect(guide.text).toMatch(/peek_lines/)
     })
 
     it('rejects an unknown resource uri', async () => {
