@@ -116,7 +116,7 @@ You already use these CLIs, and you are already signed in to them. ReevesAgents 
 **Run a team**
 
 - `reevesagents spawn provider[:nickname[:model]]` starts a run. The first agent leads and the rest join as workers, and `reevesagents add` grows the latest run.
-- Per agent you choose the model, the permission mode (ask first, or skip with each CLI's own bypass flag), reasoning effort for Claude Code and Codex, and extra launch flags.
+- Per agent you choose the model, the permission mode (ask first, or skip with each CLI's own bypass flag), reasoning effort for Claude Code, Codex and Antigravity CLI, and extra launch flags.
 - Presets save a live run and start it again later. Ended runs move to history, and `reap` ends zombie agents and orphan tmux sessions.
 
 **Watch and steer**
