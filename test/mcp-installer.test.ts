@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -317,6 +317,48 @@ describe('mcp installer', () => {
       // OpenCode's default is on, so an entry that never says is attached too.
       writeFileSync(cfgPath, JSON.stringify({ mcp: { reevesagents: { type: 'local', command: ['x'] } } }), 'utf-8')
       expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+    })
+
+    describe('opencode config dir', () => {
+      // test/setup.ts sets REEVES_HOME, which wins over XDG_CONFIG_HOME, so these
+      // cases clear it and point the home and XDG dirs at temp dirs instead.
+      const keys = ['REEVES_HOME', 'XDG_CONFIG_HOME', 'HOME', 'USERPROFILE'] as const
+      let saved: Record<string, string | undefined>
+      let tmp: string
+      beforeEach(() => {
+        saved = Object.fromEntries(keys.map(k => [k, process.env[k]]))
+        tmp = mkdtempSync(join(tmpdir(), 'reeves-opencode-xdg-'))
+        delete process.env.REEVES_HOME
+        delete process.env.XDG_CONFIG_HOME
+        process.env.HOME = join(tmp, 'home')
+        process.env.USERPROFILE = join(tmp, 'home')
+      })
+      afterEach(() => {
+        for (const k of keys) {
+          if (saved[k] === undefined) delete process.env[k]
+          else process.env[k] = saved[k]
+        }
+        rmSync(tmp, { recursive: true, force: true })
+      })
+
+      it('uses $XDG_CONFIG_HOME/opencode when XDG_CONFIG_HOME is set', async () => {
+        process.env.XDG_CONFIG_HOME = join(tmp, 'xdg')
+        wireEnv({ installed: new Set(['opencode']), listOutput: {} })
+        const { attach, hostStatus } = await loadInstaller()
+
+        expect(attach('opencode').ok).toBe(true)
+        expect(existsSync(join(tmp, 'xdg', 'opencode', 'opencode.json'))).toBe(true)
+        expect(existsSync(join(tmp, 'home', '.config', 'opencode', 'opencode.json'))).toBe(false)
+        expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+      })
+
+      it('falls back to ~/.config/opencode when XDG_CONFIG_HOME is unset', async () => {
+        wireEnv({ installed: new Set(['opencode']), listOutput: {} })
+        const { attach } = await loadInstaller()
+
+        expect(attach('opencode').ok).toBe(true)
+        expect(existsSync(join(tmp, 'home', '.config', 'opencode', 'opencode.json'))).toBe(true)
+      })
     })
 
     it('returns ok:false when the drivable host is not installed', async () => {

@@ -28,9 +28,12 @@ const VERIFY_TIMEOUT_MS = 20_000
 // by editing its global config JSON directly instead of shelling out to the CLI.
 function opencodeConfigPath(): string {
   // REEVES_HOME overrides the real home for tests/sandboxes, matching the skills
-  // installer; unset in normal use so it resolves to ~/.config/opencode.
+  // installer; unset in normal use so it resolves to $XDG_CONFIG_HOME/opencode when
+  // that is set (as OpenCode does), else ~/.config/opencode.
   const base = process.env.REEVES_HOME || homedir()
-  const dir = join(base, '.config', 'opencode')
+  const dir = !process.env.REEVES_HOME && process.env.XDG_CONFIG_HOME
+    ? join(process.env.XDG_CONFIG_HOME, 'opencode')
+    : join(base, '.config', 'opencode')
   const jsonc = join(dir, 'opencode.jsonc')
   const json = join(dir, 'opencode.json')
   if (existsSync(json)) return json
