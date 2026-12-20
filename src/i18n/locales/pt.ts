@@ -53,6 +53,8 @@ export const pt = {
     'common.run': 'Execução',
     'common.settings': 'Definições',
     'common.stop': 'Parar',
+    'errorBoundary.quitHint': 'pressione Ctrl-C para sair',
+    'errorBoundary.title': 'ERRO',
     'flow.attention.escalated': 'rondas esgotadas',
     'flow.attention.review_timeout': 'revisão expirada',
     'flow.attention.plan_waiting': 'plano: à espera de um brief',

@@ -53,6 +53,8 @@ export const en = {
   'common.run': 'Run',
   'common.settings': 'Settings',
   'common.stop': 'Stop',
+  'errorBoundary.quitHint': 'press Ctrl-C to quit',
+  'errorBoundary.title': 'ERROR',
   'flow.attention.escalated': 'rounds spent',
   'flow.attention.review_timeout': 'review timed out',
   'flow.attention.plan_waiting': 'plan: waiting for a brief',

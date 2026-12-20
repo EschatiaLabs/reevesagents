@@ -53,6 +53,8 @@ export const es = {
     'common.ready': 'Listo',
     'common.settings': 'Ajustes',
     'common.stop': 'Detener',
+    'errorBoundary.quitHint': 'pulsa Ctrl-C para salir',
+    'errorBoundary.title': 'ERROR',
     'flow.attention.escalated': 'rondas agotadas',
     'flow.attention.review_timeout': 'revisión agotada',
     'flow.attention.plan_waiting': 'plan: esperando un brief',

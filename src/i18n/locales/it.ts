@@ -51,6 +51,8 @@ export const it = {
     'common.ready': 'Pronto',
     'common.settings': 'Impostazioni',
     'common.stop': 'Ferma',
+    'errorBoundary.quitHint': 'premi Ctrl-C per uscire',
+    'errorBoundary.title': 'ERRORE',
     'flow.attention.escalated': 'turni esauriti',
     'flow.attention.review_timeout': 'revisione scaduta',
     'flow.attention.plan_waiting': 'piano: in attesa di un brief',

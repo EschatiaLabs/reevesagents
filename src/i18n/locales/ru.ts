@@ -53,6 +53,8 @@ export const ru = {
     'common.ready': 'Готов',
     'common.settings': 'Настройки',
     'common.stop': 'Остановить',
+    'errorBoundary.quitHint': 'нажмите Ctrl-C, чтобы выйти',
+    'errorBoundary.title': 'ОШИБКА',
     'flow.attention.escalated': 'раунды израсходованы',
     'flow.attention.review_timeout': 'ревью просрочено',
     'flow.attention.plan_waiting': 'план: ждёт бриф',

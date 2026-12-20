@@ -202,3 +202,25 @@ describe('work-items key parity', () => {
     }
   })
 })
+
+// The crash fallback's fixed strings. The caught exception message is shown verbatim by the
+// component, so it is deliberately not a key and is not part of this parity check.
+const ERROR_BOUNDARY_KEYS = ['errorBoundary.title', 'errorBoundary.quitHint'] as const
+
+describe('error boundary key parity', () => {
+  // "ERROR" is the Spanish word as well.
+  const SAME_AS_ENGLISH = new Set(['es.errorBoundary.title'])
+
+  it('defines the crash fallback strings in every translated locale', () => {
+    for (const key of ERROR_BOUNDARY_KEYS) {
+      expect((en as Record<string, string>)[key], `en is missing ${key}`).toBeTruthy()
+    }
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      for (const key of ERROR_BOUNDARY_KEYS) {
+        expect(keys[key], `${code} is missing ${key}`).toBeTruthy()
+        if (SAME_AS_ENGLISH.has(`${code}.${key}`)) continue
+        expect(keys[key], `${code}.${key} still holds the English source`).not.toBe((en as Record<string, string>)[key])
+      }
+    }
+  })
+})

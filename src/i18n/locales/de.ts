@@ -49,6 +49,8 @@ export const de = {
     'common.ready': 'Bereit',
     'common.settings': 'Einstellungen',
     'common.stop': 'Stoppen',
+    'errorBoundary.quitHint': 'Strg-C zum Beenden drücken',
+    'errorBoundary.title': 'FEHLER',
     'flow.attention.escalated': 'Runden aufgebraucht',
     'flow.attention.review_timeout': 'Review-Zeit abgelaufen',
     'flow.attention.plan_waiting': 'Plan: wartet auf ein Briefing',

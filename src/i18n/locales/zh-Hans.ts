@@ -54,6 +54,8 @@ export const zhHans = {
     'common.run': '运行',
     'common.settings': '设置',
     'common.stop': '停止',
+    'errorBoundary.quitHint': '按 Ctrl-C 退出',
+    'errorBoundary.title': '错误',
     'flow.attention.escalated': '轮次已用完',
     'flow.attention.review_timeout': '评审超时',
     'flow.attention.plan_waiting': '计划：等待任务书',

@@ -54,6 +54,8 @@ export const ar = {
     'common.run': 'تشغيلة',
     'common.settings': 'الإعدادات',
     'common.stop': 'إيقاف',
+    'errorBoundary.quitHint': 'اضغط Ctrl-C للخروج',
+    'errorBoundary.title': 'خطأ',
     'flow.attention.escalated': 'انتهت الجولات',
     'flow.attention.review_timeout': 'انتهت مهلة المراجعة',
     'flow.attention.plan_waiting': 'الخطة: في انتظار موجز',

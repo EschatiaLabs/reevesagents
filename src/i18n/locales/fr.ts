@@ -50,6 +50,8 @@ export const fr = {
     'common.ready': 'Prêt',
     'common.settings': 'Réglages',
     'common.stop': 'Arrêter',
+    'errorBoundary.quitHint': 'appuyez sur Ctrl-C pour quitter',
+    'errorBoundary.title': 'ERREUR',
     'flow.attention.escalated': 'tours épuisés',
     'flow.attention.review_timeout': 'délai de revue dépassé',
     'flow.attention.plan_waiting': 'plan : en attente d’un brief',
