@@ -2,8 +2,11 @@
 
 import type { Command } from 'commander'
 import { readRun, archiveAndRemoveRun, listRunHistory, deleteRunHistory } from '../../core/runs.js'
+import type { RunHistoryStatus } from '../../core/types.js'
 import { providerDisplayName } from '../../utils/display.js'
-import { requireDestructiveConfirmation } from './helpers.js'
+import { parseIntegerOption, requireDestructiveConfirmation } from './helpers.js'
+
+const HISTORY_STATUSES: readonly RunHistoryStatus[] = ['ended', 'stale']
 
 export function registerDeleteRun(program: Command): void {
   program
@@ -30,9 +33,18 @@ export function registerHistory(program: Command): void {
   program
     .command('history')
     .description('list archived run history')
+    .option('--status <status>', `only records with this status (${HISTORY_STATUSES.join(', ')})`)
+    .option('--limit <n>', 'show at most this many of the newest records')
     .option('--json', 'output JSON array')
-    .action((opts) => {
-      const records = listRunHistory()
+    .action((opts: { status?: string, limit?: string, json?: boolean }) => {
+      if (opts.status !== undefined && !(HISTORY_STATUSES as readonly string[]).includes(opts.status)) {
+        console.error(`--status must be one of: ${HISTORY_STATUSES.join(', ')}, got "${opts.status}"`)
+        process.exit(1)
+      }
+      const limit = opts.limit === undefined ? undefined : parseIntegerOption(opts.limit, '--limit', 1)
+      let records = listRunHistory()
+      if (opts.status !== undefined) records = records.filter(record => record.status === opts.status)
+      if (limit !== undefined) records = records.slice(0, limit)
       if (opts.json) {
         console.log(JSON.stringify(records, null, 2))
         return

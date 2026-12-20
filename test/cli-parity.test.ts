@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { AgentRecord, RunRecord } from '../src/core/types.js'
@@ -516,6 +516,65 @@ describe('cli parity', () => {
       const { out } = await runCli(['history', '--json'])
       const records = JSON.parse(out) as Array<{ id: string }>
       expect(records.map(r => r.id)).toContain('h1')
+    })
+
+    async function seedHistory(): Promise<void> {
+      const { writeRun, archiveAndRemoveRun } = await import('../src/core/runs.js')
+      const dir = join(tmpDir, 'history', 'runs')
+      mkdirSync(dir, { recursive: true })
+      // Archived oldest first, so the newest-first order is old-ended, mid-stale, new-ended.
+      const seeds = [
+        { id: 'old-ended', status: 'ended', archived_at: '2026-01-01T00:00:00.000Z' },
+        { id: 'mid-stale', status: 'stale', archived_at: '2026-01-02T00:00:00.000Z' },
+        { id: 'new-ended', status: 'ended', archived_at: '2026-01-03T00:00:00.000Z' },
+      ] as const
+      for (const seed of seeds) {
+        writeRun(makeRun(seed.id, { status: 'ended', ended_at: seed.archived_at }))
+        const record = archiveAndRemoveRun(seed.id, seed.status)
+        writeFileSync(join(dir, `${seed.id}.json`), JSON.stringify({ ...record, archived_at: seed.archived_at }))
+      }
+    }
+
+    async function historyIds(args: string[]): Promise<string[]> {
+      const { out } = await runCli(['history', ...args, '--json'])
+      return (JSON.parse(out) as Array<{ id: string }>).map(r => r.id)
+    }
+
+    it('filters history by status', async () => {
+      await seedHistory()
+      expect(await historyIds(['--status', 'stale'])).toEqual(['mid-stale'])
+      expect(await historyIds(['--status', 'ended'])).toEqual(['new-ended', 'old-ended'])
+
+      const { out } = await runCli(['history', '--status', 'stale'])
+      expect(out).toContain('mid-stale')
+      expect(out).not.toContain('ended')
+    })
+
+    it('limits history to the newest records after the status filter', async () => {
+      await seedHistory()
+      expect(await historyIds([])).toEqual(['new-ended', 'mid-stale', 'old-ended'])
+      expect(await historyIds(['--limit', '2'])).toEqual(['new-ended', 'mid-stale'])
+      expect(await historyIds(['--status', 'ended', '--limit', '1'])).toEqual(['new-ended'])
+
+      const { out } = await runCli(['history', '--limit', '1'])
+      expect(out.trim().split('\n')).toHaveLength(1)
+      expect(out).toContain('new-ended')
+    })
+
+    it('rejects an unknown status and a non-positive limit', async () => {
+      await seedHistory()
+      await expect(runCli(['history', '--status', 'nope'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringContaining('--status'),
+        cliOut: '',
+      })
+      for (const limit of ['0', '-1', 'two']) {
+        await expect(runCli(['history', '--limit', limit])).rejects.toMatchObject({
+          message: 'process.exit(1)',
+          cliErr: expect.stringContaining('--limit'),
+          cliOut: '',
+        })
+      }
     })
 
     it('deletes a history record with --yes and refuses without it', async () => {
