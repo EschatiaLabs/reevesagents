@@ -318,12 +318,28 @@ export interface ReadResult {
   unread: number
 }
 
+// `notifications list` prints the run id or name, but people also copy the first
+// eight id characters. Match an exact id first, then a unique id prefix, then an
+// exact run name; a value that matches several runs is ambiguous, not a guess.
+function resolveNotificationRun(events: readonly NotificationEvent[], value: string): string | undefined {
+  const runIds = [...new Set(events.map(event => event.run_id))]
+  if (runIds.includes(value)) return value
+  const prefixed = runIds.filter(id => id.startsWith(value))
+  if (prefixed.length === 1) return prefixed[0]
+  if (prefixed.length > 1) throw new NotificationError(`ambiguous run id: ${prefixed.join(', ')}`)
+  const named = [...new Set(events.filter(event => event.run_name === value).map(event => event.run_id))]
+  if (named.length === 1) return named[0]
+  if (named.length > 1) throw new NotificationError(`ambiguous run name: ${named.join(', ')}`)
+  return undefined
+}
+
 export function readNotifications(options: ReadOptions = {}): ReadResult {
   const root = options.root ?? stateRoot()
   const { events, latest } = scanLog(root)
   const readSeq = readWatermark(root)
+  const runFilter = options.run === undefined ? undefined : resolveNotificationRun(events, options.run)
   const filtered = events.filter(event => {
-    if (options.run && event.run_id !== options.run) return false
+    if (options.run !== undefined && event.run_id !== runFilter) return false
     if (options.since !== undefined && event.seq <= options.since) return false
     if (options.unread === true && event.seq <= readSeq) return false
     return true

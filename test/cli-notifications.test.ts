@@ -125,6 +125,29 @@ describe('notifications list --limit validation', () => {
   }
 })
 
+describe('notifications list --run matching', () => {
+  type Events = { events: Array<{ title: string }> }
+  const titles = (out: string): string[] => (JSON.parse(out) as Events).events.map(event => event.title)
+
+  it('accepts a short id and a run name', async () => {
+    appendNotification({ kind: 'run.created', title: 'alpha', run_id: 'run-alpha-111', run_name: 'alpha' })
+    appendNotification({ kind: 'run.created', title: 'beta', run_id: 'run-beta-222', run_name: 'beta' })
+
+    expect(titles(await runCli(['notifications', 'list', '--run', 'run-alp', '--json']))).toEqual(['alpha'])
+    expect(titles(await runCli(['notifications', 'list', '--run', 'alpha', '--json']))).toEqual(['alpha'])
+  })
+
+  it('exits 1 when the value matches several runs', async () => {
+    appendNotification({ kind: 'run.created', title: 'alpha', run_id: 'run-alpha-111', run_name: 'alpha' })
+    appendNotification({ kind: 'run.created', title: 'beta', run_id: 'run-beta-222', run_name: 'beta' })
+
+    await expect(runCli(['notifications', 'list', '--run', 'run-'])).rejects.toMatchObject({
+      message: 'process.exit(1)',
+      cliErr: expect.stringMatching(/ambiguous run id: run-alpha-111, run-beta-222/),
+    })
+  })
+})
+
 describe('notifications list --before', () => {
   type Page = { events: Array<{ seq: number }>, total: number, unread: number }
   const seqs = (out: string): number[] => (JSON.parse(out) as Page).events.map(e => e.seq)
