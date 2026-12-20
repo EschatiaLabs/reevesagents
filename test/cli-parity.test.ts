@@ -916,6 +916,27 @@ describe('cli parity', () => {
       expect(text).toContain('(aliases:')
       expect(text.split('\n').some(line => line.startsWith('      '))).toBe(true)
     })
+
+    it('reports which providers honor --effort and --auth-mode', async () => {
+      execFileSync.mockImplementation(() => { throw new Error('which: not found') })
+      const { out } = await runCli(['providers', '--json'])
+      const providers = JSON.parse(out) as Array<{ id: string; supports_effort: boolean; supports_auth_mode: boolean }>
+      const byId = (id: string) => providers.find(p => p.id === id)!
+      expect(byId('cc')).toMatchObject({ supports_effort: true, supports_auth_mode: true })
+      expect(byId('codex')).toMatchObject({ supports_effort: true, supports_auth_mode: false })
+      expect(byId('kimi')).toMatchObject({ supports_effort: false, supports_auth_mode: false })
+
+      const { out: text } = await runCli(['providers'])
+      const ccLine = text.match(/^\S+\s+cc\s.*$/m)![0]
+      expect(ccLine).toMatch(/Claude Code.*\beffort\b/)
+      expect(ccLine).toContain('auth-mode')
+      const codexLine = text.match(/^\S+\s+codex\s.*$/m)![0]
+      expect(codexLine).toMatch(/\beffort\b/)
+      expect(codexLine).not.toContain('auth-mode')
+      const kimiLine = text.match(/^\S+\s+kimi\s.*$/m)![0]
+      expect(kimiLine).not.toMatch(/\beffort\b/)
+      expect(kimiLine).not.toContain('auth-mode')
+    })
   })
 
   describe('config', () => {

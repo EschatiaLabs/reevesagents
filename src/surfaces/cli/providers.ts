@@ -1,7 +1,7 @@
 // Provider catalog command: providers.
 
 import type { Command } from 'commander'
-import { PROVIDERS, detectAvailable } from '../../core/providers.js'
+import { PROVIDERS, detectAvailable, providerSupportsAuthMode, providerSupportsEffort } from '../../core/providers.js'
 import { MODEL_CATALOG } from '../../core/model-catalog.js'
 import { PROVIDER_REGISTRY } from '../../core/provider-registry.js'
 import { modelDiscovery } from '../../core/model-discovery.js'
@@ -25,6 +25,8 @@ export function registerProviders(program: Command): void {
         color: providerColor(id),
         aliases: [...PROVIDER_REGISTRY[id].aliases],
         models: [...MODEL_CATALOG[id].models, ...modelDiscovery.get(id).map(model => model.id)],
+        supports_auth_mode: providerSupportsAuthMode(id),
+        supports_effort: providerSupportsEffort(id),
       }))
       if (opts.json) {
         console.log(JSON.stringify(providers, null, 2))
@@ -33,7 +35,9 @@ export function registerProviders(program: Command): void {
       for (const provider of providers) {
         const extra = provider.aliases.filter(a => a !== provider.id)
         const aliasText = extra.length ? `  (aliases: ${extra.join(', ')})` : ''
-        console.log(`${(provider.available ? 'ok' : '--').padEnd(3)} ${provider.id.padEnd(10)} ${provider.name}${aliasText}`)
+        const knobs = [provider.supports_effort ? 'effort' : '', provider.supports_auth_mode ? 'auth-mode' : ''].filter(Boolean)
+        const knobText = knobs.length ? `  (${knobs.join(', ')})` : ''
+        console.log(`${(provider.available ? 'ok' : '--').padEnd(3)} ${provider.id.padEnd(10)} ${provider.name}${knobText}${aliasText}`)
         if (opts.models) {
           for (const model of provider.models) console.log(`      ${model}`)
         }
