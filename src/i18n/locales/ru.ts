@@ -2,6 +2,9 @@
 // Only entries that differ from English are listed; anything missing falls back to English.
 export const ru = {
   keys: {
+    'web.doctorStatusOk': 'ок',
+    'web.doctorStatusWarn': 'предупреждение',
+    'web.doctorStatusFail': 'сбой',
     'addWorker.noRunSelected': 'Run не выбран',
     'addWorker.providerRequired': 'Укажите провайдера',
     'addWorker.tagline': 'Настройте нового агента для {{name}}.',

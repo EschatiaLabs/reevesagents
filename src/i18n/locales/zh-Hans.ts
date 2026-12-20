@@ -2,6 +2,9 @@
 // Only entries that differ from English are listed; anything missing falls back to English.
 export const zhHans = {
   keys: {
+    'web.doctorStatusOk': '正常',
+    'web.doctorStatusWarn': '警告',
+    'web.doctorStatusFail': '失败',
     'addWorker.noRunSelected': '未选择运行',
     'addWorker.providerRequired': '需要服务商',
     'addWorker.tagline': '为 {{name}} 配置一个新智能体。',

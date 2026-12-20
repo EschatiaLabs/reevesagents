@@ -23,6 +23,15 @@ const LOCALE_KEYS: Record<string, Record<string, string>> = {
 }
 
 describe('i18n language catalog', () => {
+  it('exposes the existing doctor status phrases as web keys in every locale', () => {
+    for (const option of LANGUAGE_OPTIONS.filter(option => option.code !== 'en')) {
+      const keys = LOCALE_KEYS[option.code]!
+      expect(keys['web.doctorStatusOk']).toBe(translatePhrase(option.code, 'ok'))
+      expect(keys['web.doctorStatusWarn']).toBe(translatePhrase(option.code, 'warn'))
+      expect(keys['web.doctorStatusFail']).toBe(translatePhrase(option.code, 'fail'))
+    }
+  })
+
   it('includes the requested languages in first-run order', () => {
     expect(LANGUAGE_OPTIONS.map(option => option.code)).toEqual([
       'en',

@@ -2,6 +2,9 @@
 // Only entries that differ from English are listed; anything missing falls back to English.
 export const tr = {
   keys: {
+    'web.doctorStatusOk': 'tamam',
+    'web.doctorStatusWarn': 'uyarı',
+    'web.doctorStatusFail': 'başarısız',
     'addWorker.noRunSelected': 'Run seçilmedi',
     'addWorker.providerRequired': 'Sağlayıcı gerekli',
     'addWorker.tagline': '{{name}} için yeni bir agent yapılandır.',

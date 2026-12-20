@@ -32,6 +32,9 @@
   }
 
   const WEB_EN = {
+    'web.doctorStatusOk': 'ok',
+    'web.doctorStatusWarn': 'warn',
+    'web.doctorStatusFail': 'fail',
     'common.delete': 'Delete',
     'web.live': 'live',
     'web.offline': 'offline',
@@ -2623,6 +2626,11 @@
 
   function renderDoctorChecks(checks) {
     el.doctorList.innerHTML = ''
+    const statusLabels = {
+      ok: t('web.doctorStatusOk'),
+      warn: t('web.doctorStatusWarn'),
+      fail: t('web.doctorStatusFail'),
+    }
     for (const check of checks) {
       const row = document.createElement('div')
       row.className = 'doctor-check'
@@ -2632,7 +2640,7 @@
       name.textContent = check.name
       const status = document.createElement('span')
       status.className = 'doctor-check-status'
-      status.textContent = check.status
+      status.textContent = Object.hasOwn(statusLabels, check.status) ? statusLabels[check.status] : check.status
       const detail = document.createElement('span')
       detail.className = 'doctor-check-detail'
       detail.textContent = check.detail

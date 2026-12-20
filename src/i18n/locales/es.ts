@@ -2,6 +2,9 @@
 // Only entries that differ from English are listed; anything missing falls back to English.
 export const es = {
   keys: {
+    'web.doctorStatusOk': 'ok',
+    'web.doctorStatusWarn': 'advertencia',
+    'web.doctorStatusFail': 'fallo',
     'addWorker.noRunSelected': 'Ningún run elegido',
     'addWorker.providerRequired': 'Se requiere un proveedor',
     'addWorker.tagline': 'Configura un nuevo agente para {{name}}.',

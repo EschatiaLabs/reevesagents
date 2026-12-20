@@ -2,6 +2,9 @@
 // Only entries that differ from English are listed; anything missing falls back to English.
 export const ar = {
   keys: {
+    'web.doctorStatusOk': 'سليم',
+    'web.doctorStatusWarn': 'تحذير',
+    'web.doctorStatusFail': 'فشل',
     'addWorker.noRunSelected': 'لم يتم اختيار تشغيلة',
     'addWorker.providerRequired': 'المزوّد مطلوب',
     'addWorker.tagline': 'اضبط وكيلاً جديداً لـ {{name}}.',

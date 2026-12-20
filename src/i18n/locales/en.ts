@@ -1,6 +1,9 @@
 // English source strings: the full set of translatable UI keys.
 // 'translate(key)' falls back here; new keys must be added here first.
 export const en = {
+  'web.doctorStatusOk': 'ok',
+  'web.doctorStatusWarn': 'warn',
+  'web.doctorStatusFail': 'fail',
   'addWorker.noRunSelected': 'No run selected',
   'addWorker.providerRequired': 'Provider is required',
   'addWorker.tagline': 'Configure a new agent for {{name}}.',
