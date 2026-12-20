@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { AgentRecord, Provider, RunRecord, PresetSlot } from '../src/core/types.js'
@@ -99,6 +99,32 @@ function slot(overrides: Partial<PresetSlot>): PresetSlot {
     ...overrides,
   }
 }
+
+describe('listPresets', () => {
+  it.each([false, true])('sorts normalized names independently of filenames and creation order (reversed: %s)', async reversed => {
+    const { listPresets, presetsDir } = await import('../src/core/store.js')
+    mkdirSync(presetsDir(), { recursive: true })
+    // Distinct filenames also exercise case-only names on case-insensitive filesystems.
+    const entries = [
+      ['01.json', { name: 'zebra' }],
+      ['02.json', { name: 'beta' }],
+      ['03.json', { name: 'alpha' }],
+      ['04.json', { name: 'Beta' }],
+      ['05.json', { name: 'Alpha' }],
+      ['06.json', {}], // Legacy files receive the normalized name "preset".
+    ] as const
+    for (const [file, preset] of reversed ? [...entries].reverse() : entries) {
+      writeFileSync(join(presetsDir(), file), JSON.stringify(preset))
+    }
+    writeFileSync(join(presetsDir(), 'broken.json'), '{')
+    writeFileSync(join(presetsDir(), 'null.json'), 'null')
+    writeFileSync(join(presetsDir(), 'ignored.txt'), JSON.stringify({ name: 'aardvark' }))
+
+    expect(listPresets().map(preset => preset.name)).toEqual([
+      'Alpha', 'alpha', 'Beta', 'beta', 'preset', 'zebra',
+    ])
+  })
+})
 
 describe('savePresetFromRun', () => {
   it('captures the root and workers into a sanitized preset', async () => {

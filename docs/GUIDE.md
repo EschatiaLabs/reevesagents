@@ -4,7 +4,7 @@
 
 This guide walks you from a fresh install to the point where one agent is
 running the others for you. When you need every command and option instead,
-that lives in the [online user guide](https://reevesagents.mertkayacs.com/docs/).
+that lives in the [online user guide](https://reevesagents.com/docs/).
 
 ## What ReevesAgents is
 
@@ -53,7 +53,7 @@ that lives in the [online user guide](https://reevesagents.mertkayacs.com/docs/)
 - Check your machine: `reevesagents doctor` (verifies Node, tmux, the state
   folder, and which provider CLIs it can see).
 - Launch it: `reevesagents`
-- Prefer npm, Yarn, Bun, or npx? See [Install](https://reevesagents.mertkayacs.com/docs/#install) in the online guide.
+- Prefer npm, Yarn, Bun, or npx? See [Install](https://reevesagents.com/docs/#install) in the online guide.
 
 ## Your first run
 
@@ -117,7 +117,7 @@ A worked example: attach to Claude Code, restart it, and from inside one Claude
 Code session you can spawn a Codex agent on one issue and a second Claude Code
 agent on another, then watch and steer both.
 
-- CLIs that can host this today: cc (Claude Code), codex, kimi, qwen, opencode, hermes, agy.
+- CLIs that can host this today: cc (Claude Code), codex, kimi, qwen, opencode, hermes, agy, grok.
   OpenCode is attached the same way, with `reevesagents attach opencode` or a bare `reevesagents attach`.
 - Workers do not get these tools by default, so a worker cannot spawn more
   agents. To let a worker drive its own sub-agents, attach the MCP to that
@@ -631,6 +631,19 @@ what is left. The design is `docs/plan-model-design.md`; two rules matter when y
   rewriting history.
 
 
+## Inspecting a saved preset
+
+Before starting a saved team, inspect the configuration each agent will receive:
+
+```sh
+reevesagents show-preset my-team
+reevesagents show-preset my-team --json
+```
+
+The text output shows the description, then the root and worker slots with their nickname,
+provider, model, effort, auth mode, permissions and working directory. The JSON form returns
+the single saved preset object, including its prompts, rather than every preset.
+
 ## Keeping cost down
 
 - Put a cheap or free model in front as the router, and let it wake the
@@ -655,12 +668,12 @@ what is left. The design is `docs/plan-model-design.md`; two rules matter when y
   modules were skipped at install time. Reinstalling normally brings them back.
 - **Port already in use:** nothing is wrong; `reevesagents web` uses the next
   free port and prints the URL. Pass `--port <n>` if you care which one.
-- More detail in [Troubleshooting](https://reevesagents.mertkayacs.com/docs/#troubleshooting).
+- More detail in [Troubleshooting](https://reevesagents.com/docs/#troubleshooting).
 
 ## Where to go next
 
 - [Docs home](README.md): the full documentation index.
-- [Commands](https://reevesagents.mertkayacs.com/docs/#commands): every subcommand and flag.
-- [Agent control](https://reevesagents.mertkayacs.com/docs/#agent-control): the full opt-in model.
-- [Configuration](https://reevesagents.mertkayacs.com/docs/#configuration): what lives under `~/.reeves`.
+- [Commands](https://reevesagents.com/docs/#commands): every subcommand and flag.
+- [Agent control](https://reevesagents.com/docs/#agent-control): the full opt-in model.
+- [Configuration](https://reevesagents.com/docs/#configuration): what lives under `~/.reeves`.
 - [docs/mcp.md](mcp.md): the Agent control design and tool list.

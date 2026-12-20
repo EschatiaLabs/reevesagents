@@ -23,6 +23,15 @@ const LOCALE_KEYS: Record<string, Record<string, string>> = {
 }
 
 describe('i18n language catalog', () => {
+  it('exposes the existing doctor status phrases as web keys in every locale', () => {
+    for (const option of LANGUAGE_OPTIONS.filter(option => option.code !== 'en')) {
+      const keys = LOCALE_KEYS[option.code]!
+      expect(keys['web.doctorStatusOk']).toBe(translatePhrase(option.code, 'ok'))
+      expect(keys['web.doctorStatusWarn']).toBe(translatePhrase(option.code, 'warn'))
+      expect(keys['web.doctorStatusFail']).toBe(translatePhrase(option.code, 'fail'))
+    }
+  })
+
   it('includes the requested languages in first-run order', () => {
     expect(LANGUAGE_OPTIONS.map(option => option.code)).toEqual([
       'en',
@@ -127,6 +136,16 @@ describe('i18n key parity', () => {
     'fr.flow.work.plan_segment', 'es.flow.work.plan_segment', 'tr.flow.work.plan_segment',
   ])
 
+  it('keeps both terminal-size placeholders in each localized resize message', () => {
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      for (const key of ['frame.resizeMinimum', 'frame.resizeCurrent'] as const) {
+        expect(keys[key], `${code} is missing ${key}`).toContain('{{cols}}')
+        expect(keys[key]).toContain('{{rows}}')
+        expect(keys[key]).not.toBe(en[key])
+      }
+    }
+  })
+
   it('defines every flow key in all nine translated locales', () => {
     const flowKeys = Object.keys(en).filter(key => key.startsWith('flow.'))
     // Guard the guard: an empty list would make the loop below pass without checking anything.
@@ -199,6 +218,28 @@ describe('work-items key parity', () => {
       expect(translate(option.code, 'flow.work.holder_dev', { agent: 'dev-1' })).toContain('dev-1')
       expect(translate(option.code, 'flow.work.plan_segment', { done: 3, total: 7 })).toContain('3')
       expect(translate(option.code, 'web.planGated', { status: 'reviewing', state: 'paused' })).toContain('paused')
+    }
+  })
+})
+
+// The crash fallback's fixed strings. The caught exception message is shown verbatim by the
+// component, so it is deliberately not a key and is not part of this parity check.
+const ERROR_BOUNDARY_KEYS = ['errorBoundary.title', 'errorBoundary.quitHint'] as const
+
+describe('error boundary key parity', () => {
+  // "ERROR" is the Spanish word as well.
+  const SAME_AS_ENGLISH = new Set(['es.errorBoundary.title'])
+
+  it('defines the crash fallback strings in every translated locale', () => {
+    for (const key of ERROR_BOUNDARY_KEYS) {
+      expect((en as Record<string, string>)[key], `en is missing ${key}`).toBeTruthy()
+    }
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      for (const key of ERROR_BOUNDARY_KEYS) {
+        expect(keys[key], `${code} is missing ${key}`).toBeTruthy()
+        if (SAME_AS_ENGLISH.has(`${code}.${key}`)) continue
+        expect(keys[key], `${code}.${key} still holds the English source`).not.toBe((en as Record<string, string>)[key])
+      }
     }
   })
 })

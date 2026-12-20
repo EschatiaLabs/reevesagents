@@ -2,7 +2,7 @@
 
 [English](GUIDE.md) · [Deutsch](GUIDE.de.md) · [Français](GUIDE.fr.md) · [Español](GUIDE.es.md) · [Português](GUIDE.pt.md) · **Italiano** · [Türkçe](GUIDE.tr.md) · [Русский](GUIDE.ru.md) · [简体中文](GUIDE.zh-Hans.md) · [العربية](GUIDE.ar.md)
 
-Questa guida ti porta da un'installazione pulita fino al punto in cui è un agente a far girare gli altri per te. Quando invece ti servono tutti i comandi e tutte le opzioni, quelli vivono nella [guida online](https://reevesagents.mertkayacs.com/it/docs/).
+Questa guida ti porta da un'installazione pulita fino al punto in cui è un agente a far girare gli altri per te. Quando invece ti servono tutti i comandi e tutte le opzioni, quelli vivono nella [guida online](https://reevesagents.com/it/docs/).
 
 ## Cos'è ReevesAgents
 
@@ -30,7 +30,7 @@ Questa guida ti porta da un'installazione pulita fino al punto in cui è un agen
 - Installalo con Homebrew: `brew install mertkayacs/reevesagents/reevesagents`, oppure globalmente con un gestore di pacchetti Node come pnpm: `pnpm add -g reevesagents`
 - Controlla la tua macchina: `reevesagents doctor` (verifica Node, tmux, la cartella dello stato e quali CLI di provider riesce a vedere).
 - Avvialo: `reevesagents`
-- Preferisci npm, Yarn, Bun o npx? Vedi [Installazione](https://reevesagents.mertkayacs.com/it/docs/#install) nella guida online.
+- Preferisci npm, Yarn, Bun o npx? Vedi [Installazione](https://reevesagents.com/it/docs/#install) nella guida online.
 
 ## Il tuo primo run
 
@@ -75,7 +75,7 @@ Agli stessi run arrivi da cinque superfici. Scegli quella che si adatta al momen
 
 Un esempio concreto: collega Claude Code, riavvialo, e da dentro una sola sessione Claude Code puoi lanciare un agente Codex su una issue e un secondo agente Claude Code su un'altra, e poi seguirli e pilotarli entrambi.
 
-- CLI che oggi possono ospitarlo: claude, codex, kimi, qwen, opencode, hermes, agy. OpenCode si collega allo stesso modo, con `reevesagents attach opencode` o con un semplice `reevesagents attach`.
+- CLI che oggi possono ospitarlo: cc, codex, kimi, qwen, opencode, hermes, agy, grok. OpenCode si collega allo stesso modo, con `reevesagents attach opencode` o con un semplice `reevesagents attach`.
 - I worker questi strumenti di default non li ricevono, quindi un worker non può generare altri agenti. Se vuoi che uno guidi dei sub-agenti suoi, collega l'MCP anche alla sua CLI.
 - Per scollegarti più avanti: `reevesagents detach cc`.
 
@@ -107,12 +107,12 @@ Un esempio concreto: collega Claude Code, riavvialo, e da dentro una sola sessio
 - **Un provider rilevato si blocca all'avvio:** esegui `reevesagents peek <agent-id>` per vedere se è fermo alla schermata di accesso. In tal caso, accedi tramite la CLI del provider.
 - **La Web UI segnala pacchetti mancanti:** i moduli opzionali `ws` e `@lydell/node-pty` sono stati saltati all'installazione. Di solito basta reinstallare per riaverli.
 - **Porta già in uso:** non si è rotto niente; `reevesagents web` prende la prima porta libera e stampa l'URL. Passa `--port <n>` se vuoi decidere tu quale.
-- Più dettagli in [Risoluzione dei problemi](https://reevesagents.mertkayacs.com/it/docs/#troubleshooting).
+- Più dettagli in [Risoluzione dei problemi](https://reevesagents.com/it/docs/#troubleshooting).
 
 ## Dove andare dopo
 
 - [Home della documentazione](README.md): l'indice completo della documentazione.
-- [Comandi](https://reevesagents.mertkayacs.com/it/docs/#commands): ogni sottocomando e flag.
-- [Agent control](https://reevesagents.mertkayacs.com/it/docs/#agent-control): il modello opt-in completo.
-- [Configurazione](https://reevesagents.mertkayacs.com/it/docs/#configuration): cosa vive sotto `~/.reeves`.
+- [Comandi](https://reevesagents.com/it/docs/#commands): ogni sottocomando e flag.
+- [Agent control](https://reevesagents.com/it/docs/#agent-control): il modello opt-in completo.
+- [Configurazione](https://reevesagents.com/it/docs/#configuration): cosa vive sotto `~/.reeves`.
 - [docs/mcp.md](mcp.md): il design di Agent control e l'elenco degli strumenti.

@@ -1,4 +1,4 @@
-<p align="center"><a href="https://reevesagents.mertkayacs.com/es/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: ejecuta asistentes de programación con IA en equipo"></a></p>
+<p align="center"><a href="https://reevesagents.com/es/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: ejecuta asistentes de programación con IA en equipo"></a></p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://reevesagents.mertkayacs.com/es/demo/"><b>Demo</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/es/docs/"><b>Documentación</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/es/faq/"><b>Preguntas frecuentes</b></a> ·
+  <a href="https://reevesagents.com/es/demo/"><b>Demo</b></a> ·
+  <a href="https://reevesagents.com/es/docs/"><b>Documentación</b></a> ·
+  <a href="https://reevesagents.com/es/faq/"><b>Preguntas frecuentes</b></a> ·
   <a href="https://github.com/EschatiaLabs/reevesagents/issues"><b>Issues</b></a>
 </p>
 
@@ -397,7 +397,7 @@ repositorio.
 
 ## Enlaces
 
-- Sitio web: https://reevesagents.mertkayacs.com/es/
+- Sitio web: https://reevesagents.com/es/
 - npm: https://www.npmjs.com/package/reevesagents
 - GitHub: https://github.com/EschatiaLabs/reevesagents
 - Releases: https://github.com/EschatiaLabs/reevesagents/releases

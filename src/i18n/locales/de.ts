@@ -2,6 +2,9 @@
 // Only entries that differ from English are listed; anything missing falls back to English.
 export const de = {
   keys: {
+    'web.doctorStatusOk': 'ok',
+    'web.doctorStatusWarn': 'Warnung',
+    'web.doctorStatusFail': 'Fehlgeschlagen',
     'addWorker.noRunSelected': 'Kein Run gewählt',
     'addWorker.providerRequired': 'Provider ist erforderlich',
     'addWorker.tagline': 'Konfiguriere einen neuen Agenten für {{name}}.',
@@ -49,6 +52,8 @@ export const de = {
     'common.ready': 'Bereit',
     'common.settings': 'Einstellungen',
     'common.stop': 'Stoppen',
+    'errorBoundary.quitHint': 'Strg-C zum Beenden drücken',
+    'errorBoundary.title': 'FEHLER',
     'flow.attention.escalated': 'Runden aufgebraucht',
     'flow.attention.review_timeout': 'Review-Zeit abgelaufen',
     'flow.attention.plan_waiting': 'Plan: wartet auf ein Briefing',
@@ -84,6 +89,8 @@ export const de = {
     'flow.work.holder_dev': 'Dev: {{agent}}',
     'flow.work.holder_reviewer': 'Reviewer: {{agent}}',
     'flow.status.reviewing': 'Review',
+    'frame.resizeMinimum': 'ReevesAgents: mind. {{cols}}x{{rows}}.',
+    'frame.resizeCurrent': 'Aktuell: {{cols}}x{{rows}}. Vergrößern.',
     'history.deleteBody': 'Entfernt nur diesen archivierten Verlaufseintrag. Der Run ist bereits beendet.',
     'history.deleteHint': 'archivierten Run löschen',
     'history.deleteSelected': 'Auswahl löschen',
@@ -292,6 +299,9 @@ export const de = {
     'web.effortXhigh': 'Sehr hoch',
     'web.error': 'Fehler',
     'web.exited': 'beendet',
+    'web.checkTerminal': 'Terminals prüfen',
+    'web.openTerminal': 'Terminal öffnen',
+    'web.noIdentity': 'Keine gespeicherten Terminaldaten für diesen Lauf.',
     'web.history': 'Verlauf',
     'web.initialPrompt': 'Startprompt',
     'web.initialPromptOpt': 'optional, beim Start eingetippt',

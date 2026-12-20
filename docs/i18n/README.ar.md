@@ -1,4 +1,4 @@
-<p align="center"><a href="https://reevesagents.mertkayacs.com/ar/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: شغّل مساعدي البرمجة بالذكاء الاصطناعي معًا"></a></p>
+<p align="center"><a href="https://reevesagents.com/ar/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: شغّل مساعدي البرمجة بالذكاء الاصطناعي معًا"></a></p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://reevesagents.mertkayacs.com/ar/demo/"><b>العرض الحي</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/ar/docs/"><b>التوثيق</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/ar/faq/"><b>الأسئلة الشائعة</b></a> ·
+  <a href="https://reevesagents.com/ar/demo/"><b>العرض الحي</b></a> ·
+  <a href="https://reevesagents.com/ar/docs/"><b>التوثيق</b></a> ·
+  <a href="https://reevesagents.com/ar/faq/"><b>الأسئلة الشائعة</b></a> ·
   <a href="https://github.com/EschatiaLabs/reevesagents/issues"><b>المشكلات</b></a>
 </p>
 
@@ -389,7 +389,7 @@ ssh -L 8080:127.0.0.1:8080 user@host
 
 ## روابط
 
-- الموقع: https://reevesagents.mertkayacs.com/ar/
+- الموقع: https://reevesagents.com/ar/
 - npm: https://www.npmjs.com/package/reevesagents
 - GitHub: https://github.com/EschatiaLabs/reevesagents
 - الإصدارات: https://github.com/EschatiaLabs/reevesagents/releases

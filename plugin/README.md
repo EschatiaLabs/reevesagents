@@ -41,6 +41,6 @@ The MCP server runs only on your computer. It stores run state as JSON under `~/
 
 ## More
 
-- Project site and documentation: https://reevesagents.mertkayacs.com
+- Project site and documentation: https://reevesagents.com
 - Source and issues: https://github.com/EschatiaLabs/reevesagents
 - License: Apache-2.0

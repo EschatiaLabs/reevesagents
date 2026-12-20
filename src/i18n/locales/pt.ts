@@ -2,6 +2,9 @@
 // Only entries that differ from English are listed; anything missing falls back to English.
 export const pt = {
   keys: {
+    'web.doctorStatusOk': 'ok',
+    'web.doctorStatusWarn': 'aviso',
+    'web.doctorStatusFail': 'falha',
     'addWorker.noRunSelected': 'Nenhuma execução escolhida',
     'addWorker.providerRequired': 'O fornecedor é obrigatório',
     'addWorker.tagline': 'Configure um novo agente para {{name}}.',
@@ -53,6 +56,8 @@ export const pt = {
     'common.run': 'Execução',
     'common.settings': 'Definições',
     'common.stop': 'Parar',
+    'errorBoundary.quitHint': 'pressione Ctrl-C para sair',
+    'errorBoundary.title': 'ERRO',
     'flow.attention.escalated': 'rondas esgotadas',
     'flow.attention.review_timeout': 'revisão expirada',
     'flow.attention.plan_waiting': 'plano: à espera de um brief',
@@ -88,6 +93,8 @@ export const pt = {
     'flow.work.holder_dev': 'desenvolvedor: {{agent}}',
     'flow.work.holder_reviewer': 'revisor: {{agent}}',
     'flow.status.reviewing': 'revisão',
+    'frame.resizeMinimum': 'ReevesAgents: mín. {{cols}}x{{rows}}.',
+    'frame.resizeCurrent': 'Atual: {{cols}}x{{rows}}. Aumenta.',
     'history.deleteBody': 'Remove apenas esta entrada arquivada do histórico. A execução já terminou.',
     'history.deleteHint': 'eliminar execução arquivada',
     'history.deleteSelected': 'Eliminar seleção',
@@ -298,6 +305,9 @@ export const pt = {
     'web.effortXhigh': 'Muito alto',
     'web.error': 'erro',
     'web.exited': 'terminado',
+    'web.checkTerminal': 'Verificar terminais',
+    'web.openTerminal': 'Abrir terminal',
+    'web.noIdentity': 'Não há dados para verificar o terminal desta execução.',
     'web.history': 'Histórico',
     'web.initialPrompt': 'Prompt inicial',
     'web.initialPromptOpt': 'opcional, escrito ao iniciar',

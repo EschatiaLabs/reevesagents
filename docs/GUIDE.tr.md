@@ -2,7 +2,7 @@
 
 [English](GUIDE.md) · [Deutsch](GUIDE.de.md) · [Français](GUIDE.fr.md) · [Español](GUIDE.es.md) · [Português](GUIDE.pt.md) · [Italiano](GUIDE.it.md) · **Türkçe** · [Русский](GUIDE.ru.md) · [简体中文](GUIDE.zh-Hans.md) · [العربية](GUIDE.ar.md)
 
-Bu rehber sizi temiz bir kurulumdan alıp bir agent'ın diğerlerini sizin yerinize çalıştırdığı noktaya kadar götürür. Her komutun ve seçeneğin dökümünü aradığınız gün ise bakacağınız yer [çevrimiçi kılavuz](https://reevesagents.mertkayacs.com/tr/docs/).
+Bu rehber sizi temiz bir kurulumdan alıp bir agent'ın diğerlerini sizin yerinize çalıştırdığı noktaya kadar götürür. Her komutun ve seçeneğin dökümünü aradığınız gün ise bakacağınız yer [çevrimiçi kılavuz](https://reevesagents.com/tr/docs/).
 
 ## ReevesAgents nedir
 
@@ -30,7 +30,7 @@ Bu rehber sizi temiz bir kurulumdan alıp bir agent'ın diğerlerini sizin yerin
 - Homebrew ile kurun: `brew install mertkayacs/reevesagents/reevesagents`, ya da pnpm gibi bir Node paket yöneticisiyle global olarak: `pnpm add -g reevesagents`
 - Makinenizi kontrol edin: `reevesagents doctor` (Node'u, tmux'u, durum klasörünü ve hangi sağlayıcı CLI'lerini görebildiğini doğrular).
 - Başlatın: `reevesagents`
-- npm, Yarn, Bun ya da npx ile kurmak isterseniz çevrimiçi kılavuzdaki [Kurulum](https://reevesagents.mertkayacs.com/tr/docs/#install) bölümüne bakın.
+- npm, Yarn, Bun ya da npx ile kurmak isterseniz çevrimiçi kılavuzdaki [Kurulum](https://reevesagents.com/tr/docs/#install) bölümüne bakın.
 
 ## İlk run'ınız
 
@@ -75,7 +75,7 @@ Temel özellik bu ve siz açana kadar kapalı durur.
 
 Somut bir örnek: Claude Code'a bağlanın ve yeniden başlatın. Artık tek bir Claude Code oturumunun içinden bir issue'ya Codex agent'ı, bir başkasına ikinci bir Claude Code agent'ı çıkarabilir, sonra ikisini birden izleyip yönlendirebilirsiniz.
 
-- Bunu bugün barındırabilen CLI'ler: claude, codex, kimi, qwen, opencode, hermes, agy. OpenCode da aynı şekilde, `reevesagents attach opencode` veya yalın `reevesagents attach` ile bağlanır.
+- Bunu bugün barındırabilen CLI'ler: cc, codex, kimi, qwen, opencode, hermes, agy, grok. OpenCode da aynı şekilde, `reevesagents attach opencode` veya yalın `reevesagents attach` ile bağlanır.
 - Worker'lar bu araçları varsayılan olarak almaz, dolayısıyla bir worker kendi başına yeni agent açamaz. Bir worker'ın kendi alt agent'larını yönetmesini istiyorsanız MCP'yi o worker'ın CLI'sine de bağlayın.
 - Sonradan bağlantıyı kesmek için: `reevesagents detach cc`.
 
@@ -107,12 +107,12 @@ Somut bir örnek: Claude Code'a bağlanın ve yeniden başlatın. Artık tek bir
 - **Algılanan sağlayıcı başlatıldıktan sonra ilerlemiyor:** Oturum açma ekranında bekleyip beklemediğini `reevesagents peek <agent-id>` ile kontrol edin. Gerekirse sağlayıcının CLI aracı üzerinden oturum açın.
 - **Web UI eksik paket bildiriyor:** opsiyonel `ws` ve `@lydell/node-pty` modülleri kurulum sırasında atlanmış demektir. Normal bir yeniden kurulum ikisini de geri getirir.
 - **Port zaten kullanımda:** ortada bir sorun yok, `reevesagents web` sıradaki boş portu alıp URL'yi yazdırır. Hangi port olacağı sizin için önemliyse `--port <n>` verin.
-- Daha fazla ayrıntı [Sorun Giderme](https://reevesagents.mertkayacs.com/tr/docs/#troubleshooting) bölümünde.
+- Daha fazla ayrıntı [Sorun Giderme](https://reevesagents.com/tr/docs/#troubleshooting) bölümünde.
 
 ## Sonra nereye
 
 - [Doküman ana sayfası](README.md): tam dokümantasyon dizini.
-- [Komutlar](https://reevesagents.mertkayacs.com/tr/docs/#commands): her alt komut ve flag.
-- [Agent Kontrol](https://reevesagents.mertkayacs.com/tr/docs/#agent-control): opt-in modelinin tamamı.
-- [Yapılandırma](https://reevesagents.mertkayacs.com/tr/docs/#configuration): `~/.reeves` altında neler var.
+- [Komutlar](https://reevesagents.com/tr/docs/#commands): her alt komut ve flag.
+- [Agent Kontrol](https://reevesagents.com/tr/docs/#agent-control): opt-in modelinin tamamı.
+- [Yapılandırma](https://reevesagents.com/tr/docs/#configuration): `~/.reeves` altında neler var.
 - [docs/mcp.md](mcp.md): Agent Kontrol tasarımı ve araç listesi.

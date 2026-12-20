@@ -2,6 +2,9 @@
 // Only entries that differ from English are listed; anything missing falls back to English.
 export const zhHans = {
   keys: {
+    'web.doctorStatusOk': '正常',
+    'web.doctorStatusWarn': '警告',
+    'web.doctorStatusFail': '失败',
     'addWorker.noRunSelected': '未选择运行',
     'addWorker.providerRequired': '需要服务商',
     'addWorker.tagline': '为 {{name}} 配置一个新智能体。',
@@ -54,6 +57,8 @@ export const zhHans = {
     'common.run': '运行',
     'common.settings': '设置',
     'common.stop': '停止',
+    'errorBoundary.quitHint': '按 Ctrl-C 退出',
+    'errorBoundary.title': '错误',
     'flow.attention.escalated': '轮次已用完',
     'flow.attention.review_timeout': '评审超时',
     'flow.attention.plan_waiting': '计划：等待任务书',
@@ -89,6 +94,8 @@ export const zhHans = {
     'flow.work.holder_dev': '开发：{{agent}}',
     'flow.work.holder_reviewer': '审查：{{agent}}',
     'flow.status.reviewing': '评审中',
+    'frame.resizeMinimum': 'ReevesAgents：至少 {{cols}}x{{rows}}。',
+    'frame.resizeCurrent': '当前：{{cols}}x{{rows}}。请放大窗口。',
     'history.deleteBody': '只删除这条已归档历史记录。运行已经结束。',
     'history.deleteHint': '删除已归档运行',
     'history.deleteSelected': '删除所选',
@@ -299,6 +306,9 @@ export const zhHans = {
     'web.effortXhigh': '超高',
     'web.error': '错误',
     'web.exited': '已退出',
+    'web.checkTerminal': '检查终端',
+    'web.openTerminal': '打开终端',
+    'web.noIdentity': '本次运行没有保存终端标识。',
     'web.history': '历史',
     'web.initialPrompt': '初始提示词',
     'web.initialPromptOpt': '可选，启动时输入',

@@ -89,6 +89,7 @@ für eine Maschinenliste). Jeder Alias funktioniert als Provider in einer spawn-
 | `qwen`     | Qwen Code          | `qwen-code`                                    |
 | `opencode` | OpenCode CLI       | `open_code`                                    |
 | `hermes`   | Hermes             |                                                |
+| `omh`      | Oh My Hermes       | `oh-my-hermes`, `oh my hermes`                 |
 | `pi`       | Pi                 |                                                |
 | `aider`    | Aider              |                                                |
 | `deepseek` | DeepSeek CLI       | `deepseek-cli`                                 |
@@ -211,6 +212,6 @@ Don'ts:
 
 ## Mehr
 
-- [Benutzerhandbuch](https://reevesagents.mertkayacs.com/de/docs/): alle Befehle, Flags und Konfigurationsschlüssel.
+- [Benutzerhandbuch](https://reevesagents.com/de/docs/): alle Befehle, Flags und Konfigurationsschlüssel.
 - [docs/GUIDE.md](docs/GUIDE.md): das Schritt-für-Schritt-Benutzerhandbuch.
 - [docs/mcp.md](docs/mcp.md): Design und Tool-Liste des Agent-Control-MCP.

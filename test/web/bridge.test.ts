@@ -4,7 +4,8 @@ import { createServer } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { writeRun, writeAgent } from '../../src/core/runs.js'
+import { terminalIdentity } from '../../src/core/history-terminal.js'
+import { archiveAndRemoveRun, listRuns, listRunHistory, writeRun, writeAgent } from '../../src/core/runs.js'
 import { WebSocket } from 'ws'
 import pty from '@lydell/node-pty'
 import * as tmux from '../../src/core/tmux.js'
@@ -65,6 +66,22 @@ function makeAgent(id: string, runId: string, overrides: Partial<AgentRecord> = 
 }
 
 describe('resolveTerminalTarget', () => {
+  it.skipIf(process.platform === 'win32')('rechecks archived identity at open without restoring the run', () => {
+    writeRun(makeRun('r1'))
+    const agent = makeAgent('worker', 'r1', { pane_pid: process.pid })
+    const row = `reeves_r1 @1 %1 ${process.pid} 0 1 $0 123 /tmp/tmux`
+    const probe = vi.spyOn(tmux, 'execTmux').mockReturnValue(row)
+    try {
+      writeAgent({ ...agent, terminal_identity: terminalIdentity(agent) })
+      archiveAndRemoveRun('r1', 'stale')
+      expect(resolveTerminalTarget('history:r1:worker').windowId).toBe('@1')
+      probe.mockReturnValue(row.replace('$0', '$1'))
+      expect(() => resolveTerminalTarget('history:r1:worker')).toThrow(/missing or changed/)
+      expect(listRuns()).toHaveLength(0)
+      expect(listRunHistory()).toHaveLength(1)
+    } finally { probe.mockRestore() }
+  })
+
   it('resolves a live windowed agent to its tmux target', () => {
     writeRun(makeRun('r1'))
     writeAgent(makeAgent('worker', 'r1', { nickname: 'planner' }))

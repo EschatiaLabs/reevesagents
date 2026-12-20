@@ -4,7 +4,7 @@
 
 Ce guide vous emmène d'une installation toute fraîche jusqu'au moment où un
 agent fait tourner les autres pour vous. Le jour où il vous faut plutôt chaque
-commande et chaque option, tout est recensé dans le [guide en ligne](https://reevesagents.mertkayacs.com/fr/docs/).
+commande et chaque option, tout est recensé dans le [guide en ligne](https://reevesagents.com/fr/docs/).
 
 ## Qu'est-ce que ReevesAgents
 
@@ -57,7 +57,7 @@ commande et chaque option, tout est recensé dans le [guide en ligne](https://re
 - Vérifiez votre machine : `reevesagents doctor` (contrôle Node, tmux, le dossier
   d'état et les CLI de fournisseurs qu'il détecte).
 - Lancez-le : `reevesagents`
-- Vous préférez npm, Yarn, Bun ou npx ? Consultez [Installation](https://reevesagents.mertkayacs.com/fr/docs/#install)
+- Vous préférez npm, Yarn, Bun ou npx ? Consultez [Installation](https://reevesagents.com/fr/docs/#install)
   dans le guide en ligne.
 
 ## Votre première exécution
@@ -130,8 +130,8 @@ Un exemple concret : attachez Claude Code, redémarrez-le, et depuis une seule
 session Claude Code vous pouvez lancer un agent Codex sur une issue et un second
 agent Claude Code sur une autre, puis observer et diriger les deux.
 
-- Les CLI qui peuvent héberger cela aujourd'hui : claude, codex, kimi, qwen,
-  opencode, hermes, agy. OpenCode s'attache de la même façon, avec `reevesagents attach opencode` ou un simple `reevesagents attach`.
+- Les CLI qui peuvent héberger cela aujourd'hui : cc, codex, kimi, qwen,
+  opencode, hermes, agy, grok. OpenCode s'attache de la même façon, avec `reevesagents attach opencode` ou un simple `reevesagents attach`.
 - Les workers ne reçoivent pas ces outils par défaut ; un worker ne peut donc pas
   lancer d'autres agents. Pour qu'un worker pilote ses propres sous-agents,
   attachez aussi le MCP à la CLI de ce worker.
@@ -178,12 +178,12 @@ agent Claude Code sur une autre, puis observer et diriger les deux.
 - **Port déjà utilisé :** rien de grave, `reevesagents web` prend simplement le
   port libre suivant et affiche l'URL. Passez `--port <n>` si le numéro vous
   importe.
-- Plus de détails dans [Dépannage](https://reevesagents.mertkayacs.com/fr/docs/#troubleshooting).
+- Plus de détails dans [Dépannage](https://reevesagents.com/fr/docs/#troubleshooting).
 
 ## Où aller ensuite
 
 - [Accueil de la doc](README.md) : l'index complet de la documentation.
-- [Commandes](https://reevesagents.mertkayacs.com/fr/docs/#commands) : chaque sous-commande et chaque flag.
-- [Contrôle d'agent](https://reevesagents.mertkayacs.com/fr/docs/#agent-control) : le modèle opt-in complet.
-- [Configuration](https://reevesagents.mertkayacs.com/fr/docs/#configuration) : ce qui vit sous `~/.reeves`.
+- [Commandes](https://reevesagents.com/fr/docs/#commands) : chaque sous-commande et chaque flag.
+- [Contrôle d'agent](https://reevesagents.com/fr/docs/#agent-control) : le modèle opt-in complet.
+- [Configuration](https://reevesagents.com/fr/docs/#configuration) : ce qui vit sous `~/.reeves`.
 - [docs/mcp.md](mcp.md) : la conception du Contrôle d'agent et la liste des outils.

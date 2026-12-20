@@ -1038,6 +1038,33 @@ button { letter-spacing: 0; }
   border-color: color-mix(in srgb, var(--warn) 22%, var(--border-faint));
 }
 
+.history-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.history-terminal {
+  min-height: 30px;
+  padding: var(--s-1) var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.history-terminal:hover,
+.history-terminal:focus-visible {
+  border-color: var(--run-color);
+  color: var(--run-color);
+}
+
 .history-delete {
   max-width: 96px;
   min-height: 30px;

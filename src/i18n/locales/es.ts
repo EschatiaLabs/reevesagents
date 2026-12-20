@@ -2,6 +2,9 @@
 // Only entries that differ from English are listed; anything missing falls back to English.
 export const es = {
   keys: {
+    'web.doctorStatusOk': 'ok',
+    'web.doctorStatusWarn': 'advertencia',
+    'web.doctorStatusFail': 'fallo',
     'addWorker.noRunSelected': 'Ningún run elegido',
     'addWorker.providerRequired': 'Se requiere un proveedor',
     'addWorker.tagline': 'Configura un nuevo agente para {{name}}.',
@@ -53,6 +56,8 @@ export const es = {
     'common.ready': 'Listo',
     'common.settings': 'Ajustes',
     'common.stop': 'Detener',
+    'errorBoundary.quitHint': 'pulsa Ctrl-C para salir',
+    'errorBoundary.title': 'ERROR',
     'flow.attention.escalated': 'rondas agotadas',
     'flow.attention.review_timeout': 'revisión agotada',
     'flow.attention.plan_waiting': 'plan: esperando un brief',
@@ -88,6 +93,8 @@ export const es = {
     'flow.work.holder_dev': 'desarrollador: {{agent}}',
     'flow.work.holder_reviewer': 'agente revisor: {{agent}}',
     'flow.status.reviewing': 'revisión',
+    'frame.resizeMinimum': 'ReevesAgents: mín. {{cols}}x{{rows}}.',
+    'frame.resizeCurrent': 'Actual: {{cols}}x{{rows}}. Amplía.',
     'history.deleteBody': 'Elimina solo esta entrada archivada del historial. El run ya terminó.',
     'history.deleteHint': 'eliminar run archivado',
     'history.deleteSelected': 'Eliminar selección',
@@ -296,6 +303,9 @@ export const es = {
     'web.effortMedium': 'Medio',
     'web.effortXhigh': 'Muy alto',
     'web.exited': 'terminado',
+    'web.checkTerminal': 'Comprobar terminales',
+    'web.openTerminal': 'Abrir terminal',
+    'web.noIdentity': 'No hay datos para verificar el terminal de esta ejecución.',
     'web.history': 'Historial',
     'web.initialPrompt': 'Prompt inicial',
     'web.initialPromptOpt': 'opcional, escrito al iniciar',

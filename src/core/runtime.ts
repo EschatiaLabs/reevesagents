@@ -35,9 +35,18 @@ import { emitNotification } from './notifications.js'
 import { logDiagnostic } from './diagnostics.js'
 import { loadConfig } from './config.js'
 import { loadPreset } from './store.js'
-import { buildCommand, detectAvailable, isProvider, normalizeAuthMode, normalizeEffort } from './providers.js'
+import {
+  buildCommand,
+  detectAvailable,
+  isProvider,
+  normalizeAuthMode,
+  normalizeEffort,
+  providerSupportsAuthMode,
+  providerSupportsEffort,
+} from './providers.js'
 import { PROVIDER_REGISTRY, type ProviderDef } from './provider-registry.js'
 import { resolveWorkingDir, shellQuote } from './provider-launch.js'
+import { terminalIdentity } from './history-terminal.js'
 import { paneInSession, realDriver, sessionInGroup, STALE_WINDOW_ERROR, VIEWER_SESSION_PATTERN, windowInSession, type RuntimeDriver } from './tmux.js'
 import { reapPaneProcess } from './process.js'
 import {
@@ -311,8 +320,8 @@ function terminalShellCommand(config: AgentLaunchConfig, permissions: Permission
     provider: config.provider,
     permissions,
     model: config.model,
-    auth_mode: normalizeAuthMode(config.auth_mode),
-    effort: normalizeEffort(config.effort),
+    auth_mode: providerSupportsAuthMode(config.provider) ? normalizeAuthMode(config.auth_mode) : 'default',
+    effort: providerSupportsEffort(config.provider) ? normalizeEffort(config.effort) : 'default',
     rc_enabled: false,
     extra_args: config.extra_args,
   })
@@ -448,8 +457,8 @@ function newAgentRecord(
     pane_pid: ids.panePid ?? null,
     rc_enabled: false,
     permissions,
-    auth_mode: normalizeAuthMode(config.auth_mode),
-    effort: normalizeEffort(config.effort),
+    auth_mode: providerSupportsAuthMode(config.provider) ? normalizeAuthMode(config.auth_mode) : 'default',
+    effort: providerSupportsEffort(config.provider) ? normalizeEffort(config.effort) : 'default',
     inbox: [],
     last_seen: nowMs(),
     started_at: nowIso(),
@@ -487,6 +496,7 @@ function createAgentWindow(
     shellCommand,
   ])
   const agent = newAgentRecord(id, runId, tmuxSession, role, config, workingDir, parseTmuxIds(output), permissions)
+  if (driver === realDriver && process.platform !== 'win32') agent.terminal_identity = terminalIdentity(agent)
   writeAgent(agent)
   sendDelayedStartupInput(driver, agent, config, readyDelayMs)
   return agent
@@ -940,7 +950,9 @@ export function waitForAgentIdle(
   const timeoutSeconds = Number.isFinite(options.timeoutSeconds) && (options.timeoutSeconds as number) >= 0
     ? Math.floor(options.timeoutSeconds as number)
     : WAIT_DEFAULT_TIMEOUT_SECONDS
-  const lines = Number.isFinite(options.lines) && (options.lines as number) > 0 ? Math.floor(options.lines as number) : 20
+  const lines = Number.isFinite(options.lines) && (options.lines as number) > 0
+    ? Math.floor(options.lines as number)
+    : loadConfig().global.peek_lines
   const intervalMs = Number.isFinite(options.intervalMs) && (options.intervalMs as number) > 0
     ? Math.floor(options.intervalMs as number)
     : WAIT_POLL_MS

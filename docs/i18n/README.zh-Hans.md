@@ -1,4 +1,4 @@
-<p align="center"><a href="https://reevesagents.mertkayacs.com/zh-Hans/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents：让多个 AI 编程助手协同工作"></a></p>
+<p align="center"><a href="https://reevesagents.com/zh-Hans/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents：让多个 AI 编程助手协同工作"></a></p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://reevesagents.mertkayacs.com/zh-Hans/demo/"><b>演示</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/zh-Hans/docs/"><b>文档</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/zh-Hans/faq/"><b>常见问题</b></a> ·
+  <a href="https://reevesagents.com/zh-Hans/demo/"><b>演示</b></a> ·
+  <a href="https://reevesagents.com/zh-Hans/docs/"><b>文档</b></a> ·
+  <a href="https://reevesagents.com/zh-Hans/faq/"><b>常见问题</b></a> ·
   <a href="https://github.com/EschatiaLabs/reevesagents/issues"><b>问题反馈</b></a>
 </p>
 
@@ -352,7 +352,7 @@ ssh -L 8080:127.0.0.1:8080 user@host
 
 ## 链接
 
-- 网站：https://reevesagents.mertkayacs.com/zh-Hans/
+- 网站：https://reevesagents.com/zh-Hans/
 - npm：https://www.npmjs.com/package/reevesagents
 - GitHub：https://github.com/EschatiaLabs/reevesagents
 - 发行版：https://github.com/EschatiaLabs/reevesagents/releases

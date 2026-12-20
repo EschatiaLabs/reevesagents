@@ -81,6 +81,12 @@ export function listPresets(): Preset[] {
         catch { return null }
       })
       .filter((t): t is Preset => t !== null)
+      .sort((a, b) => {
+        const left = a.name.toLowerCase()
+        const right = b.name.toLowerCase()
+        if (left !== right) return left < right ? -1 : 1
+        return a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+      })
   } catch {
     return []
   }

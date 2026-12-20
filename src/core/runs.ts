@@ -203,6 +203,9 @@ function normalizeRunHistory(raw: Record<string, unknown>): RunHistoryRecord {
     agent_count: typeof raw.agent_count === 'number' && Number.isFinite(raw.agent_count)
       ? Math.max(0, Math.floor(raw.agent_count))
       : 0,
+    terminals: Array.isArray(raw.terminals) ? raw.terminals.filter(t =>
+      t && ['id', 'nickname', 'tmux_session', 'tmux_window_id', 'tmux_pane_id', 'terminal_identity'].every(k => typeof t[k] === 'string')
+      && Number.isSafeInteger(t.pane_pid) && t.pane_pid > 0) : [],
     root_provider: isProvider(raw.root_provider) ? raw.root_provider : null,
   }
 }
@@ -235,6 +238,7 @@ function normalizeAgent(raw: Record<string, unknown>): AgentRecord {
     tmux_session: asString(raw.tmux_session),
     tmux_window_id: asString(raw.tmux_window_id),
     tmux_pane_id: asString(raw.tmux_pane_id),
+    terminal_identity: asString(raw.terminal_identity) || undefined,
     pane_pid: typeof raw.pane_pid === 'number' && raw.pane_pid > 0 ? raw.pane_pid : null,
     rc_enabled: typeof raw.rc_enabled === 'boolean' ? raw.rc_enabled : false,
     permissions: normalizePermissions(raw.permissions),
@@ -499,6 +503,8 @@ function buildRunHistoryRecord(run: RunRecord, status: RunHistoryStatus): RunHis
     ended_at: run.ended_at,
     archived_at: nowIso(),
     agent_count: agents.length,
+    terminals: agents.filter(a => a.terminal_identity).map(({ id, nickname, tmux_session, tmux_window_id, tmux_pane_id, pane_pid, terminal_identity }) =>
+      ({ id, nickname, tmux_session, tmux_window_id, tmux_pane_id, pane_pid, terminal_identity })),
     root_provider: root?.provider ?? null,
   }
 }

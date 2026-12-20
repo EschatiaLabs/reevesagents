@@ -2,6 +2,9 @@
 // Only entries that differ from English are listed; anything missing falls back to English.
 export const ru = {
   keys: {
+    'web.doctorStatusOk': 'ок',
+    'web.doctorStatusWarn': 'предупреждение',
+    'web.doctorStatusFail': 'сбой',
     'addWorker.noRunSelected': 'Run не выбран',
     'addWorker.providerRequired': 'Укажите провайдера',
     'addWorker.tagline': 'Настройте нового агента для {{name}}.',
@@ -53,6 +56,8 @@ export const ru = {
     'common.ready': 'Готов',
     'common.settings': 'Настройки',
     'common.stop': 'Остановить',
+    'errorBoundary.quitHint': 'нажмите Ctrl-C, чтобы выйти',
+    'errorBoundary.title': 'ОШИБКА',
     'flow.attention.escalated': 'раунды израсходованы',
     'flow.attention.review_timeout': 'ревью просрочено',
     'flow.attention.plan_waiting': 'план: ждёт бриф',
@@ -88,6 +93,8 @@ export const ru = {
     'flow.work.holder_dev': 'разработчик: {{agent}}',
     'flow.work.holder_reviewer': 'ревьюер: {{agent}}',
     'flow.status.reviewing': 'ревью',
+    'frame.resizeMinimum': 'ReevesAgents: мин. {{cols}}x{{rows}}.',
+    'frame.resizeCurrent': 'Сейчас: {{cols}}x{{rows}}. Увеличьте.',
     'history.deleteBody': 'Удаляет только эту архивную запись истории. Run уже завершён.',
     'history.deleteHint': 'удалить архивный run',
     'history.deleteSelected': 'Удалить выбранное',
@@ -300,6 +307,9 @@ export const ru = {
     'web.effortXhigh': 'Очень высокое',
     'web.error': 'ошибка',
     'web.exited': 'завершено',
+    'web.checkTerminal': 'Проверить терминалы',
+    'web.openTerminal': 'Открыть терминал',
+    'web.noIdentity': 'Для этого запуска нет данных для проверки терминала.',
     'web.history': 'История',
     'web.initialPrompt': 'Начальный промпт',
     'web.initialPromptOpt': 'необязательно, вводится при запуске',

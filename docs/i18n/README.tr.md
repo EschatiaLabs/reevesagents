@@ -1,4 +1,4 @@
-<p align="center"><a href="https://reevesagents.mertkayacs.com/tr/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: yapay zekâ kodlama asistanlarını birlikte çalıştırın"></a></p>
+<p align="center"><a href="https://reevesagents.com/tr/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: yapay zekâ kodlama asistanlarını birlikte çalıştırın"></a></p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://reevesagents.mertkayacs.com/tr/demo/"><b>Demo</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/tr/docs/"><b>Dokümanlar</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/tr/faq/"><b>SSS</b></a> ·
+  <a href="https://reevesagents.com/tr/demo/"><b>Demo</b></a> ·
+  <a href="https://reevesagents.com/tr/docs/"><b>Dokümanlar</b></a> ·
+  <a href="https://reevesagents.com/tr/faq/"><b>SSS</b></a> ·
   <a href="https://github.com/EschatiaLabs/reevesagents/issues"><b>Issue'lar</b></a>
 </p>
 
@@ -394,7 +394,7 @@ depodaki pnpm, TypeScript, tsup, Vitest ve ESLint kurulumunu kullanır.
 
 ## Bağlantılar
 
-- Web sitesi: https://reevesagents.mertkayacs.com/tr/
+- Web sitesi: https://reevesagents.com/tr/
 - npm: https://www.npmjs.com/package/reevesagents
 - GitHub: https://github.com/EschatiaLabs/reevesagents
 - Sürümler: https://github.com/EschatiaLabs/reevesagents/releases

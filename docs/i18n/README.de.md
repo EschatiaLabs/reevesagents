@@ -1,4 +1,4 @@
-<p align="center"><a href="https://reevesagents.mertkayacs.com/de/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: KI-Coding-Assistenten gemeinsam ausführen"></a></p>
+<p align="center"><a href="https://reevesagents.com/de/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: KI-Coding-Assistenten gemeinsam ausführen"></a></p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://reevesagents.mertkayacs.com/de/demo/"><b>Demo</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/de/docs/"><b>Doku</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/de/faq/"><b>FAQ</b></a> ·
+  <a href="https://reevesagents.com/de/demo/"><b>Demo</b></a> ·
+  <a href="https://reevesagents.com/de/docs/"><b>Doku</b></a> ·
+  <a href="https://reevesagents.com/de/faq/"><b>FAQ</b></a> ·
   <a href="https://github.com/EschatiaLabs/reevesagents/issues"><b>Issues</b></a>
 </p>
 
@@ -397,7 +397,7 @@ arbeiten im Repository mit pnpm, TypeScript, tsup, Vitest und ESLint.
 
 ## Links
 
-- Website: https://reevesagents.mertkayacs.com/de/
+- Website: https://reevesagents.com/de/
 - npm: https://www.npmjs.com/package/reevesagents
 - GitHub: https://github.com/EschatiaLabs/reevesagents
 - Releases: https://github.com/EschatiaLabs/reevesagents/releases

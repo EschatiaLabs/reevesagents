@@ -1,6 +1,9 @@
 // English source strings: the full set of translatable UI keys.
 // 'translate(key)' falls back here; new keys must be added here first.
 export const en = {
+  'web.doctorStatusOk': 'ok',
+  'web.doctorStatusWarn': 'warn',
+  'web.doctorStatusFail': 'fail',
   'addWorker.noRunSelected': 'No run selected',
   'addWorker.providerRequired': 'Provider is required',
   'addWorker.tagline': 'Configure a new agent for {{name}}.',
@@ -53,6 +56,8 @@ export const en = {
   'common.run': 'Run',
   'common.settings': 'Settings',
   'common.stop': 'Stop',
+  'errorBoundary.quitHint': 'press Ctrl-C to quit',
+  'errorBoundary.title': 'ERROR',
   'flow.attention.escalated': 'rounds spent',
   'flow.attention.review_timeout': 'review timed out',
   'flow.attention.plan_waiting': 'plan: waiting for a brief',
@@ -88,6 +93,8 @@ export const en = {
   'flow.status.orphaned': 'orphaned',
   'flow.status.paused': 'paused',
   'flow.status.reviewing': 'review',
+  'frame.resizeMinimum': 'ReevesAgents needs at least {{cols}}x{{rows}}.',
+  'frame.resizeCurrent': 'Current: {{cols}}x{{rows}}. Please resize.',
   'history.deleteBody': 'Removes this archived history record. The run is already ended.',
   'history.deleteHint': 'delete archived run',
   'history.deleteSelected': 'Delete Selected',
@@ -300,6 +307,9 @@ export const en = {
   'web.effortXhigh': 'Extra high',
   'web.error': 'error',
   'web.exited': 'exited',
+  'web.checkTerminal': 'Check terminals',
+  'web.openTerminal': 'Open terminal',
+  'web.noIdentity': 'No saved terminal identity for this run.',
   'web.history': 'History',
   'web.initialPrompt': 'Initial prompt',
   'web.initialPromptOpt': 'optional, typed in on start',

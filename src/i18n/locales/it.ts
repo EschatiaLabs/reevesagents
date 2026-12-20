@@ -2,6 +2,9 @@
 // Only entries that differ from English are listed; anything missing falls back to English.
 export const it = {
   keys: {
+    'web.doctorStatusOk': 'ok',
+    'web.doctorStatusWarn': 'avviso',
+    'web.doctorStatusFail': 'fallito',
     'addWorker.noRunSelected': 'Nessun run scelto',
     'addWorker.providerRequired': 'Il provider è obbligatorio',
     'addWorker.tagline': 'Configura un nuovo agente per {{name}}.',
@@ -51,6 +54,8 @@ export const it = {
     'common.ready': 'Pronto',
     'common.settings': 'Impostazioni',
     'common.stop': 'Ferma',
+    'errorBoundary.quitHint': 'premi Ctrl-C per uscire',
+    'errorBoundary.title': 'ERRORE',
     'flow.attention.escalated': 'turni esauriti',
     'flow.attention.review_timeout': 'revisione scaduta',
     'flow.attention.plan_waiting': 'piano: in attesa di un brief',
@@ -86,6 +91,8 @@ export const it = {
     'flow.work.holder_dev': 'sviluppatore: {{agent}}',
     'flow.work.holder_reviewer': 'revisore: {{agent}}',
     'flow.status.reviewing': 'revisione',
+    'frame.resizeMinimum': 'ReevesAgents: min. {{cols}}x{{rows}}.',
+    'frame.resizeCurrent': 'Ora: {{cols}}x{{rows}}. Ingrandisci.',
     'history.deleteBody': 'Rimuove solo questa voce di cronologia archiviata. Il run è già terminato.',
     'history.deleteHint': 'elimina run archiviato',
     'history.deleteSelected': 'Elimina selezione',
@@ -296,6 +303,9 @@ export const it = {
     'web.effortXhigh': 'Molto alto',
     'web.error': 'errore',
     'web.exited': 'terminato',
+    'web.checkTerminal': 'Verifica terminali',
+    'web.openTerminal': 'Apri terminale',
+    'web.noIdentity': 'Nessun dato per verificare il terminale di questa esecuzione.',
     'web.history': 'Cronologia',
     'web.initialPrompt': 'Prompt iniziale',
     'web.initialPromptOpt': 'opzionale, scritto all’avvio',

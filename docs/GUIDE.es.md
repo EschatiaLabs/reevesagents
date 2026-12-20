@@ -4,7 +4,7 @@
 
 Esta guía te lleva desde una instalación limpia hasta el punto en que un agente
 ejecuta a los demás por ti. Cuando lo que necesites sea cada comando y cada
-opción, eso vive en la [guía en línea](https://reevesagents.mertkayacs.com/es/docs/).
+opción, eso vive en la [guía en línea](https://reevesagents.com/es/docs/).
 
 ## Qué es ReevesAgents
 
@@ -55,7 +55,7 @@ opción, eso vive en la [guía en línea](https://reevesagents.mertkayacs.com/es
   de estado y qué CLI de proveedor puede ver).
 - Lánzalo: `reevesagents`
 - ¿Prefieres npm, Yarn, Bun o npx? Consulta
-  [Instalación](https://reevesagents.mertkayacs.com/es/docs/#install) en la guía en línea.
+  [Instalación](https://reevesagents.com/es/docs/#install) en la guía en línea.
 
 ## Tu primer run
 
@@ -123,7 +123,7 @@ Un ejemplo práctico: adjúntalo a Claude Code, reinícialo, y desde una sola
 sesión de Claude Code puedes generar un agente Codex en una issue y un segundo
 agente Claude Code en otra, y luego observar y dirigir ambos.
 
-- CLI que pueden alojar esto hoy: claude, codex, kimi, qwen, opencode, hermes, agy.
+- CLI que pueden alojar esto hoy: cc, codex, kimi, qwen, opencode, hermes, agy, grok.
   OpenCode se adjunta de la misma manera, con `reevesagents attach opencode` o con un simple `reevesagents attach`.
 - Los trabajadores no reciben estas herramientas por defecto, así que un
   trabajador no puede generar más agentes. Para que un trabajador dirija sus
@@ -169,12 +169,12 @@ agente Claude Code en otra, y luego observar y dirigir ambos.
   normal los trae de vuelta.
 - **El puerto ya está en uso:** no pasa nada; `reevesagents web` toma el
   siguiente puerto libre e imprime la URL. Pasa `--port <n>` si te importa cuál.
-- Más detalle en [Resolución de problemas](https://reevesagents.mertkayacs.com/es/docs/#troubleshooting).
+- Más detalle en [Resolución de problemas](https://reevesagents.com/es/docs/#troubleshooting).
 
 ## Dónde ir después
 
 - [Inicio de la documentación](README.md): el índice completo.
-- [Comandos](https://reevesagents.mertkayacs.com/es/docs/#commands): cada subcomando y flag.
-- [Agent control](https://reevesagents.mertkayacs.com/es/docs/#agent-control): el modelo opt-in completo.
-- [Configuración](https://reevesagents.mertkayacs.com/es/docs/#configuration): qué vive bajo `~/.reeves`.
+- [Comandos](https://reevesagents.com/es/docs/#commands): cada subcomando y flag.
+- [Agent control](https://reevesagents.com/es/docs/#agent-control): el modelo opt-in completo.
+- [Configuración](https://reevesagents.com/es/docs/#configuration): qué vive bajo `~/.reeves`.
 - [docs/mcp.md](mcp.md): el diseño de Agent control y la lista de herramientas.

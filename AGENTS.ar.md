@@ -58,6 +58,7 @@ reevesagents spawn cc:lead cc:review codex:api codex:tests kimi:docs \
 | `qwen`     | Qwen Code          | `qwen-code`                                    |
 | `opencode` | OpenCode CLI       | `open_code`                                    |
 | `hermes`   | Hermes             |                                                |
+| `omh`      | Oh My Hermes       | `oh-my-hermes`, `oh my hermes`                 |
 | `pi`       | Pi                 |                                                |
 | `aider`    | Aider              |                                                |
 | `deepseek` | DeepSeek CLI       | `deepseek-cli`                                 |
@@ -163,6 +164,6 @@ reevesagents stop <run-id> --yes
 
 ## المزيد
 
-- [دليل المستخدم](https://reevesagents.mertkayacs.com/ar/docs/): كل الأوامر والأعلام ومفاتيح الإعدادات.
+- [دليل المستخدم](https://reevesagents.com/ar/docs/): كل الأوامر والأعلام ومفاتيح الإعدادات.
 - [docs/GUIDE.md](docs/GUIDE.md): دليل المستخدم خطوة بخطوة.
 - [docs/mcp.md](docs/mcp.md): تصميم Agent control MCP وقائمة الأدوات.

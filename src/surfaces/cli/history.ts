@@ -2,8 +2,11 @@
 
 import type { Command } from 'commander'
 import { readRun, archiveAndRemoveRun, listRunHistory, deleteRunHistory } from '../../core/runs.js'
+import type { RunHistoryStatus } from '../../core/types.js'
 import { providerDisplayName } from '../../utils/display.js'
-import { requireDestructiveConfirmation } from './helpers.js'
+import { parseIntegerOption, requireDestructiveConfirmation } from './helpers.js'
+
+const HISTORY_STATUSES: readonly RunHistoryStatus[] = ['ended', 'stale']
 
 export function registerDeleteRun(program: Command): void {
   program
@@ -11,13 +14,18 @@ export function registerDeleteRun(program: Command): void {
     .description('delete an ended run')
     .option('-y, --yes', 'confirm delete')
     .action((id, opts) => {
-      requireDestructiveConfirmation(opts, 'delete run')
-      // Read by id directly: ended runs are filtered out of listRuns, so the web
-      // delete path reads them straight from disk and guards on the ended state.
-      const run = readRun(id)
-      if (run.status !== 'ended' && run.ended_at === null) throw new Error('Stop run before deleting it')
-      archiveAndRemoveRun(run.id, 'ended')
-      console.log(`deleted ${run.id.slice(0, 8)}  ${run.name}`)
+      try {
+        requireDestructiveConfirmation(opts, 'delete run')
+        // Read by id directly: ended runs are filtered out of listRuns, so the web
+        // delete path reads them straight from disk and guards on the ended state.
+        const run = readRun(id)
+        if (run.status !== 'ended' && run.ended_at === null) throw new Error('Stop run before deleting it')
+        archiveAndRemoveRun(run.id, 'ended')
+        console.log(`deleted ${run.id.slice(0, 8)}  ${run.name}`)
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
+      }
     })
 }
 
@@ -25,9 +33,18 @@ export function registerHistory(program: Command): void {
   program
     .command('history')
     .description('list archived run history')
+    .option('--status <status>', `only records with this status (${HISTORY_STATUSES.join(', ')})`)
+    .option('--limit <n>', 'show at most this many of the newest records')
     .option('--json', 'output JSON array')
-    .action((opts) => {
-      const records = listRunHistory()
+    .action((opts: { status?: string, limit?: string, json?: boolean }) => {
+      if (opts.status !== undefined && !(HISTORY_STATUSES as readonly string[]).includes(opts.status)) {
+        console.error(`--status must be one of: ${HISTORY_STATUSES.join(', ')}, got "${opts.status}"`)
+        process.exit(1)
+      }
+      const limit = opts.limit === undefined ? undefined : parseIntegerOption(opts.limit, '--limit', 1)
+      let records = listRunHistory()
+      if (opts.status !== undefined) records = records.filter(record => record.status === opts.status)
+      if (limit !== undefined) records = records.slice(0, limit)
       if (opts.json) {
         console.log(JSON.stringify(records, null, 2))
         return
@@ -49,20 +66,25 @@ export function registerDeleteHistory(program: Command): void {
     .description('delete one run history record')
     .option('-y, --yes', 'confirm delete')
     .action((id, opts) => {
-      requireDestructiveConfirmation(opts, 'delete history record')
-      const history = listRunHistory()
-      const exact = history.find(record => record.id === id)
-      let target = exact
-      if (!exact) {
-        const matches = history.filter(record => record.id.startsWith(id))
-        if (matches.length === 1) {
-          target = matches[0]
-        } else if (matches.length > 1) {
-          throw new Error(`ambiguous history id: ${matches.map(record => record.id).join(', ')}`)
+      try {
+        requireDestructiveConfirmation(opts, 'delete history record')
+        const history = listRunHistory()
+        const exact = history.find(record => record.id === id)
+        let target = exact
+        if (!exact) {
+          const matches = history.filter(record => record.id.startsWith(id))
+          if (matches.length === 1) {
+            target = matches[0]
+          } else if (matches.length > 1) {
+            throw new Error(`ambiguous history id: ${matches.map(record => record.id).join(', ')}`)
+          }
         }
+        if (!target) throw new Error(`history record not found: ${id}`)
+        deleteRunHistory(target.id)
+        console.log(`deleted history ${target.id.slice(0, 8)}`)
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
       }
-      if (!target) throw new Error(`history record not found: ${id}`)
-      deleteRunHistory(target.id)
-      console.log(`deleted history ${target.id.slice(0, 8)}`)
     })
 }

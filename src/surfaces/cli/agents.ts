@@ -8,6 +8,8 @@ import {
   type AllowedKey, ALLOWED_KEYS, type WaitState, type WaitResult,
 } from '../../core/runtime.js'
 import { listAgents, deleteAgent } from '../../core/runs.js'
+import { normalizeProvider } from '../../core/providers.js'
+import type { Provider, TaskStatus } from '../../core/types.js'
 import { providerDisplayName } from '../../utils/display.js'
 import { parseIntegerOption, resolveAgent, resolveRun, requireDestructiveConfirmation } from './helpers.js'
 
@@ -22,19 +24,23 @@ export function registerPeek(program: Command): void {
       const lines = opts.lines === undefined
         ? loadConfig().global.peek_lines
         : parseIntegerOption(opts.lines, '--lines', 1)
-      const agent = resolveAgent(id)
-      const text = peekAgent(agent.id, lines)
-      const output = opts.compact ? compactText(text) : text
-      if (opts.json) {
-        console.log(JSON.stringify({ agent_id: agent.id, lines: output ? output.split('\n') : [] }, null, 2))
-        return
-      }
-      // Checked before compacting: a pane of only borders compacts to '' but was read fine.
-      if (!text) {
-        console.error(`no output for agent ${agent.id}`)
+      try {
+        const agent = resolveAgent(id)
+        const text = peekAgent(agent.id, lines)
+        const output = opts.compact ? compactText(text) : text
+        if (opts.json) {
+          console.log(JSON.stringify({ agent_id: agent.id, lines: output ? output.split('\n') : [] }, null, 2))
+          return
+        }
+        // Checked before compacting: a pane of only borders compacts to '' but was read fine.
+        if (!text) {
+          throw new Error(`no output for agent ${agent.id}`)
+        }
+        console.log(output)
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err))
         process.exit(1)
       }
-      console.log(output)
     })
 }
 
@@ -46,11 +52,13 @@ export function registerWait(program: Command): void {
     .command('wait <agent-id>')
     .description('block until one agent is idle, then show its recent output')
     .option('-t, --timeout <seconds>', 'give up after this many seconds', String(WAIT_DEFAULT_TIMEOUT_SECONDS))
-    .option('-n, --lines <n>', 'number of lines to show', '20')
+    .option('-n, --lines <n>', 'number of lines to show (defaults to the peek_lines setting)')
     .option('--json', 'output JSON with agent_id, state and lines array')
     .action((id: string, opts: { timeout?: string, lines?: string, json?: boolean }) => {
       const timeoutSeconds = parseIntegerOption(opts.timeout, '--timeout', 0)
-      const lines = parseIntegerOption(opts.lines, '--lines', 1)
+      const lines = opts.lines === undefined
+        ? loadConfig().global.peek_lines
+        : parseIntegerOption(opts.lines, '--lines', 1)
 
       // An id that names no agent is the "gone" case, not a crash: the caller still gets the exit code and, under
       // --json, the same object it would get for a pane that disappeared mid-wait. An ambiguous id is a usage error.
@@ -71,10 +79,16 @@ export function registerWait(program: Command): void {
         ? { state: 'gone', reason: missing, output: '' }
         : waitForAgentIdle(agentId, { timeoutSeconds, lines })
       if (opts.json) {
+        // Non-idle results carry the same explanation that text mode writes to stderr, so a script reading the
+        // JSON can report why the wait failed (issue #592). Idle output keeps its shape.
+        const failure = result.state === 'idle'
+          ? {}
+          : { reason: result.reason ?? `timed out after ${timeoutSeconds}s waiting for ${agentId} to go idle` }
         console.log(JSON.stringify({
           agent_id: agentId,
           state: result.state,
           lines: result.output ? result.output.split('\n') : [],
+          ...failure,
         }, null, 2))
       } else if (result.state === 'idle' && result.output) {
         console.log(result.output)
@@ -90,11 +104,21 @@ export function registerKill(program: Command): void {
     .command('kill <agent-id>')
     .description('stop one agent')
     .option('-y, --yes', 'confirm stop')
+    .option('--json', 'output JSON')
     .action((id, opts) => {
-      requireDestructiveConfirmation(opts, 'stop agent')
-      const agent = resolveAgent(id)
-      const killed = killAgent(agent.id)
-      console.log(`stopped ${killed.id.slice(0, 8)}  ${killed.nickname}`)
+      try {
+        requireDestructiveConfirmation(opts, 'stop agent')
+        const agent = resolveAgent(id)
+        const killed = killAgent(agent.id)
+        if (opts.json) {
+          console.log(JSON.stringify(killed, null, 2))
+          return
+        }
+        console.log(`stopped ${killed.id.slice(0, 8)}  ${killed.nickname}`)
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
+      }
     })
 }
 
@@ -102,10 +126,15 @@ export function registerSend(program: Command): void {
   program
     .command('send <agent-id> <text...>')
     .description('paste text into an agent')
-    .action((id, textParts: string[]) => {
+    .option('--json', 'output JSON with agent_id and nickname')
+    .action((id, textParts: string[], opts: { json?: boolean }) => {
       try {
         const agent = resolveAgent(id)
         sendText(agent.id, textParts.join(' '))
+        if (opts.json) {
+          console.log(JSON.stringify({ agent_id: agent.id, nickname: agent.nickname }, null, 2))
+          return
+        }
         console.log(`sent to ${agent.id.slice(0, 8)}  ${agent.nickname}`)
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))
@@ -118,13 +147,18 @@ export function registerKey(program: Command): void {
   program
     .command('key <agent-id> <key>')
     .description(`send a single keypress to an agent (${ALLOWED_KEYS.join(', ')})`)
-    .action((id, key: string) => {
+    .option('--json', 'output JSON with agent_id, nickname and key')
+    .action((id, key: string, opts: { json?: boolean }) => {
       try {
         const agent = resolveAgent(id)
         if (!ALLOWED_KEYS.includes(key as AllowedKey)) {
           throw new Error(`unsupported key: ${key} (allowed: ${ALLOWED_KEYS.join(', ')})`)
         }
         sendKey(agent.id, key as AllowedKey)
+        if (opts.json) {
+          console.log(JSON.stringify({ agent_id: agent.id, nickname: agent.nickname, key }, null, 2))
+          return
+        }
         console.log(`sent ${key} to ${agent.id.slice(0, 8)}  ${agent.nickname}`)
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))
@@ -137,10 +171,15 @@ export function registerInterrupt(program: Command): void {
   program
     .command('interrupt <agent-id>')
     .description('send an interrupt (ctrl-c) to an agent')
-    .action((id) => {
+    .option('--json', 'output JSON with agent_id and nickname')
+    .action((id, opts: { json?: boolean }) => {
       try {
         const agent = resolveAgent(id)
         interrupt(agent.id)
+        if (opts.json) {
+          console.log(JSON.stringify({ agent_id: agent.id, nickname: agent.nickname }, null, 2))
+          return
+        }
         console.log(`interrupted ${agent.id.slice(0, 8)}  ${agent.nickname}`)
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))
@@ -155,22 +194,51 @@ export function registerDelete(program: Command): void {
     .description('delete an ended agent')
     .option('-y, --yes', 'confirm delete')
     .action((id, opts) => {
-      requireDestructiveConfirmation(opts, 'delete agent')
-      const agent = resolveAgent(id)
-      const deleted = deleteAgent(agent.id)
-      console.log(`deleted ${deleted.id.slice(0, 8)}  ${deleted.nickname}`)
+      try {
+        requireDestructiveConfirmation(opts, 'delete agent')
+        const agent = resolveAgent(id)
+        const deleted = deleteAgent(agent.id)
+        console.log(`deleted ${deleted.id.slice(0, 8)}  ${deleted.nickname}`)
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
+      }
     })
+}
+
+const TASK_STATUSES: readonly TaskStatus[] = ['queued', 'working', 'done', 'failed', 'blocked']
+
+function parseTaskStatus(value: string): TaskStatus {
+  const status = value.trim().toLowerCase()
+  if (!TASK_STATUSES.includes(status as TaskStatus)) {
+    throw new Error(`unknown status: ${value} (allowed: ${TASK_STATUSES.join(', ')})`)
+  }
+  return status as TaskStatus
+}
+
+function parseProviderOption(value: string): Provider {
+  const provider = normalizeProvider(value)
+  if (!provider) {
+    throw new Error(`unknown provider: ${value}. Run "reevesagents providers" for ids and aliases.`)
+  }
+  return provider
 }
 
 export function registerAgents(program: Command): void {
   program
     .command('agents [run-id]')
     .description('list agents, optionally only those in one run')
+    .option('--status <status>', `only agents with this task status (${TASK_STATUSES.join(', ')})`)
+    .option('--provider <provider>', 'only agents of this provider (id or alias)')
     .option('--json', 'output JSON array')
-    .action((runId: string | undefined, opts) => {
+    .action((runId: string | undefined, opts: { status?: string, provider?: string, json?: boolean }) => {
       try {
+        const status = opts.status === undefined ? undefined : parseTaskStatus(opts.status)
+        const provider = opts.provider === undefined ? undefined : parseProviderOption(opts.provider)
         const run = runId ? resolveRun(runId) : undefined
         const agents = listAgents(run?.id)
+          .filter(agent => (status === undefined || agent.task_status === status)
+            && (provider === undefined || agent.provider === provider))
         if (opts.json) {
           console.log(JSON.stringify(agents, null, 2))
           return

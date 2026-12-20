@@ -230,7 +230,7 @@ export function Settings() {
           {selectableRows.length > compactRowCount && (
             <Row
               selected={false}
-              primary={`${compactFirstRow + 1}-${compactFirstRow + compactRows.length} of ${selectableRows.length}`}
+              primary={t('runtime.pageRange', { from: compactFirstRow + 1, to: compactFirstRow + compactRows.length, total: selectableRows.length })}
               trailing="scroll with arrows"
               disabled
             />

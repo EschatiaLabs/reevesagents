@@ -12,6 +12,7 @@ import { useToast } from '../contexts/ToastContext.js'
 import { useLanguage } from '../contexts/LanguageContext.js'
 import { translatePhrase } from '../../../i18n/catalog.js'
 import type { RunHistoryRecord } from '../../../core/types.js'
+import { agentCountLabel } from '../utils/agentLabel.js'
 import { colors } from '../utils/tokens.js'
 import { glyphs } from '../utils/glyphs.js'
 import { providerColor, providerDisplayName } from '../../../utils/display.js'
@@ -165,7 +166,7 @@ export function RunHistory() {
   let statusContext = ''
   if (selectedRecord) {
     const provider = selectedRecord.root_provider ? providerDisplayName(selectedRecord.root_provider) : 'no root provider'
-    statusContext = `${selectedRecord.name} · ${selectedRecord.status} · ${selectedRecord.agent_count} agents · ${provider} · ${selectedRecord.working_dir}`
+    statusContext = `${selectedRecord.name} · ${selectedRecord.status} · ${agentCountLabel(t, selectedRecord.agent_count)} · ${provider} · ${selectedRecord.working_dir}`
   } else if (selected?.type === 'action' && selected.action) {
     statusContext = selected.action === 'DeleteSelected' && deleteTarget
       ? `${ACTION_COPY[selected.action].hint} · ${deleteTarget.name}`
@@ -238,7 +239,7 @@ export function RunHistory() {
                 primaryWidth={recordNameWidth}
                 glyph={statusGlyph(record.status)}
                 badges={badges}
-                hint={`${record.agent_count} agents`}
+                hint={agentCountLabel(t, record.agent_count)}
                 trailing={shortIso(record.ended_at ?? record.archived_at)}
               />
             )
@@ -246,7 +247,7 @@ export function RunHistory() {
           {selectableEntries.length > compactEntryCount && (
             <Row
               selected={false}
-              primary={`${compactFirstEntry + 1}-${compactFirstEntry + compactEntries.length} of ${selectableEntries.length}`}
+              primary={t('runtime.pageRange', { from: compactFirstEntry + 1, to: compactFirstEntry + compactEntries.length, total: selectableEntries.length })}
               trailing="scroll with arrows"
               disabled
             />
@@ -280,7 +281,7 @@ export function RunHistory() {
                   primaryWidth={recordNameWidth}
                   glyph={statusGlyph(record.status)}
                   badges={badges}
-                  hint={`${record.agent_count} agents`}
+                  hint={agentCountLabel(t, record.agent_count)}
                   trailing={shortIso(record.ended_at ?? record.archived_at)}
                 />
               )
@@ -289,7 +290,7 @@ export function RunHistory() {
           {records.length > visibleRecordCount && (
             <Row
               selected={false}
-              primary={`${recordScroll + 1}-${recordScroll + visibleRecords.length} of ${records.length}`}
+              primary={t('runtime.pageRange', { from: recordScroll + 1, to: recordScroll + visibleRecords.length, total: records.length })}
               trailing="scroll with arrows"
               disabled
             />

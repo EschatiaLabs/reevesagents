@@ -2,6 +2,9 @@
 // Only entries that differ from English are listed; anything missing falls back to English.
 export const fr = {
   keys: {
+    'web.doctorStatusOk': 'ok',
+    'web.doctorStatusWarn': 'avertissement',
+    'web.doctorStatusFail': 'échec',
     'addWorker.noRunSelected': 'Aucun run choisi',
     'addWorker.providerRequired': 'Le fournisseur est requis',
     'addWorker.tagline': 'Configurez un nouvel agent pour {{name}}.',
@@ -50,6 +53,8 @@ export const fr = {
     'common.ready': 'Prêt',
     'common.settings': 'Réglages',
     'common.stop': 'Arrêter',
+    'errorBoundary.quitHint': 'appuyez sur Ctrl-C pour quitter',
+    'errorBoundary.title': 'ERREUR',
     'flow.attention.escalated': 'tours épuisés',
     'flow.attention.review_timeout': 'délai de revue dépassé',
     'flow.attention.plan_waiting': 'plan : en attente d’un brief',
@@ -85,6 +90,8 @@ export const fr = {
     'flow.work.holder_dev': 'développeur : {{agent}}',
     'flow.work.holder_reviewer': 'relecteur : {{agent}}',
     'flow.status.reviewing': 'revue',
+    'frame.resizeMinimum': 'ReevesAgents : min. {{cols}}x{{rows}}.',
+    'frame.resizeCurrent': 'Taille : {{cols}}x{{rows}}. Agrandir.',
     'history.deleteBody': 'Supprime seulement cette entrée d’historique archivée. Le run est déjà terminé.',
     'history.deleteHint': 'supprimer le run archivé',
     'history.deleteSelected': 'Supprimer sélection',
@@ -295,6 +302,9 @@ export const fr = {
     'web.exited': 'terminé',
     'web.extraArgs': 'Flags supplémentaires',
     'web.extraArgsHelp': 'Passés à la CLI au lancement, après les flags que ReevesAgents définit.',
+    'web.checkTerminal': 'Vérifier les terminaux',
+    'web.openTerminal': 'Ouvrir le terminal',
+    'web.noIdentity': 'Aucun identifiant de terminal enregistré pour cette exécution.',
     'web.history': 'Historique',
     'web.initialPrompt': 'Prompt initial',
     'web.initialPromptOpt': 'optionnel, saisi au démarrage',

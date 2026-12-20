@@ -32,6 +32,9 @@
   }
 
   const WEB_EN = {
+    'web.doctorStatusOk': 'ok',
+    'web.doctorStatusWarn': 'warn',
+    'web.doctorStatusFail': 'fail',
     'common.delete': 'Delete',
     'web.live': 'live',
     'web.offline': 'offline',
@@ -87,6 +90,9 @@
     'web.providerDefault': 'Provider default',
     'web.notInstalled': 'Not installed',
     'web.ready': 'Ready',
+    'web.checkTerminal': 'Check terminals',
+    'web.openTerminal': 'Open terminal',
+    'web.noIdentity': 'No saved terminal identity for this run.',
     'web.history': 'History',
     'web.archived': 'archived',
     'web.approvalsTitle': 'Pending approvals',
@@ -1345,6 +1351,7 @@
     }
   }
 
+  const historyChecks = new Map()
   function renderHistoryRecord(record) {
     const item = document.createElement('div')
     item.className = 'history-card'
@@ -1363,6 +1370,31 @@
     const provider = record.root_provider_label || t('web.noRootProvider')
     meta.textContent = `${statusLabel(record.status)} · ${agentCountLabel(record.agent_count)} · ${provider}`
     body.appendChild(meta)
+    const check = document.createElement('button')
+    check.className = 'history-terminal'
+    check.textContent = t('web.checkTerminal')
+    check.addEventListener('click', async () => {
+      check.disabled = true
+      try {
+        const result = await api('GET', '/api/history/' + encodeURIComponent(record.id) + '/terminals')
+        historyChecks.set(record.id, result.terminals.length ? result.terminals : [{ error: t('web.noIdentity') }])
+      } catch (err) {
+        historyChecks.set(record.id, [{ error: err.message }])
+      }
+      renderSidebar()
+    })
+    const actions = document.createElement('div')
+    actions.className = 'history-actions'
+    actions.appendChild(check)
+    for (const target of historyChecks.get(record.id) || []) {
+      const row = document.createElement(target.id ? 'button' : 'span')
+      row.textContent = [target.nickname, target.error || t('web.openTerminal')].filter(Boolean).join(' · ')
+      if (target.id) {
+        row.className = 'history-terminal'
+        row.addEventListener('click', () => attach(target.id))
+      }
+      actions.appendChild(row)
+    }
     item.appendChild(body)
 
     const date = document.createElement('span')
@@ -1376,6 +1408,7 @@
     del.title = t('web.deleteHistoryTitle', { name: record.name })
     del.addEventListener('click', () => deleteHistoryRecord(record))
     item.appendChild(del)
+    item.appendChild(actions)
     return item
   }
 
@@ -2157,7 +2190,7 @@
     selectedId = id
     renderSidebar()
     el.overlay.hidden = true
-    el.stageTitle.textContent = found ? found.terminal.nickname : id
+    el.stageTitle.textContent = found ? found.terminal.nickname : id.startsWith('history:') ? t('web.history') : id
     el.stageSub.textContent = found ? `${found.terminal.provider_label || found.terminal.provider} · ${found.run.name}` : ''
     if (found) el.termWrap.style.setProperty('--agent-color', found.terminal.color)
     setStageStatus('connecting', t('web.connecting'))
@@ -2224,6 +2257,7 @@
 
   function reconcileSelectedAgent() {
     if (!selectedId) return
+    if (selectedId.startsWith('history:') && history.some(r => r.id === selectedId.split(':')[1])) return
     const found = findAgent(selectedId)
     if (!found) {
       disposeSession()
@@ -2592,6 +2626,11 @@
 
   function renderDoctorChecks(checks) {
     el.doctorList.innerHTML = ''
+    const statusLabels = {
+      ok: t('web.doctorStatusOk'),
+      warn: t('web.doctorStatusWarn'),
+      fail: t('web.doctorStatusFail'),
+    }
     for (const check of checks) {
       const row = document.createElement('div')
       row.className = 'doctor-check'
@@ -2601,7 +2640,7 @@
       name.textContent = check.name
       const status = document.createElement('span')
       status.className = 'doctor-check-status'
-      status.textContent = check.status
+      status.textContent = Object.hasOwn(statusLabels, check.status) ? statusLabels[check.status] : check.status
       const detail = document.createElement('span')
       detail.className = 'doctor-check-detail'
       detail.textContent = check.detail

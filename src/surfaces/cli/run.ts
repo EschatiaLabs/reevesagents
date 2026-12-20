@@ -28,6 +28,11 @@ function age(startedAt: string): string {
   return `${Math.floor(seconds / 3600)}h`
 }
 
+function parseRunViewStatus(value: string): 'running' | 'stale' {
+  if (value === 'running' || value === 'stale') return value
+  throw new Error(`invalid --status: ${value} (allowed: running, stale)`)
+}
+
 function resolveOpenTarget(id: string): { run: RunRecord, session: string, windowId: string, label: string } {
   try {
     const run = resolveRun(id)
@@ -321,24 +326,36 @@ export function registerRuns(program: Command): void {
   program
     .command('runs')
     .description('list runs')
+    .option('--status <status>', 'only runs with this status (running or stale)')
+    .option('--name <text>', 'only runs whose name contains this text (case-insensitive)')
     .option('--json', 'output JSON array')
-    .action((opts) => {
-      autoCleanupRuns()
-      const runs = listRuns().map(run => ({ ...run, view_status: computeRunStatus(run, runHasLiveTmuxTarget(run)) }))
-      if (opts.json) {
-        console.log(JSON.stringify(runs, null, 2))
-        return
-      }
-      if (runs.length === 0) {
-        console.log('no runs')
-        return
-      }
-      for (const run of runs) {
-        const agents = listAgents(run.id)
-        const root = agents.find(agent => agent.role === 'root')
-        const note = agents.find(agent => agent.task_note.trim())?.task_note ?? ''
-        const rootProvider = root ? providerDisplayName(root.provider) : '-'
-        console.log(`${run.id.slice(0, 8)}  ${run.view_status.padEnd(7)}  ${'agent run'.padEnd(9)}  ${rootProvider.padEnd(14)}  ${String(agents.length).padStart(2)} ${'agents'.padEnd(9)}  ${age(run.started_at).padEnd(4)}  ${run.name}  ${run.working_dir}${note ? `  ${note}` : ''}`)
+    .action((opts: { json?: boolean, status?: string, name?: string }) => {
+      try {
+        const status = opts.status === undefined ? undefined : parseRunViewStatus(opts.status)
+        const nameNeedle = opts.name?.toLowerCase()
+        autoCleanupRuns()
+        const runs = listRuns()
+          .map(run => ({ ...run, view_status: computeRunStatus(run, runHasLiveTmuxTarget(run)) }))
+          .filter(run => (status === undefined || run.view_status === status)
+            && (nameNeedle === undefined || run.name.toLowerCase().includes(nameNeedle)))
+        if (opts.json) {
+          console.log(JSON.stringify(runs, null, 2))
+          return
+        }
+        if (runs.length === 0) {
+          console.log('no runs')
+          return
+        }
+        for (const run of runs) {
+          const agents = listAgents(run.id)
+          const root = agents.find(agent => agent.role === 'root')
+          const note = agents.find(agent => agent.task_note.trim())?.task_note ?? ''
+          const rootProvider = root ? providerDisplayName(root.provider) : '-'
+          console.log(`${run.id.slice(0, 8)}  ${run.view_status.padEnd(7)}  ${'agent run'.padEnd(9)}  ${rootProvider.padEnd(14)}  ${String(agents.length).padStart(2)} ${'agents'.padEnd(9)}  ${age(run.started_at).padEnd(4)}  ${run.name}  ${run.working_dir}${note ? `  ${note}` : ''}`)
+        }
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
       }
     })
 }
@@ -377,7 +394,12 @@ export function registerOpen(program: Command): void {
     .command('open <id>')
     .description('open a run tmux tab set or an agent window')
     .action((id) => {
-      openTarget(id)
+      try {
+        openTarget(id)
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
+      }
     })
 }
 
@@ -386,10 +408,20 @@ export function registerStop(program: Command): void {
     .command('stop <run-id>')
     .description('stop one run')
     .option('-y, --yes', 'confirm stop')
+    .option('--json', 'output JSON')
     .action((id, opts) => {
-      requireDestructiveConfirmation(opts, 'stop run')
-      const run = resolveRun(id)
-      const stopped = stopRun(run.id)
-      console.log(`stopped ${stopped.id.slice(0, 8)}  ${stopped.name}`)
+      try {
+        requireDestructiveConfirmation(opts, 'stop run')
+        const run = resolveRun(id)
+        const stopped = stopRun(run.id)
+        if (opts.json) {
+          console.log(JSON.stringify(stopped, null, 2))
+          return
+        }
+        console.log(`stopped ${stopped.id.slice(0, 8)}  ${stopped.name}`)
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
+      }
     })
 }

@@ -57,8 +57,8 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
-`send_text`, `send_key`, `list`, `kill` and `stop` (4,457 characters of
-definitions instead of 20,731). The default is the full list, so nothing changes
+`send_text`, `send_key`, `list`, `kill` and `stop` (4,482 characters of
+definitions instead of 20,756). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
@@ -334,4 +334,4 @@ ReevesAgents keeps the safety boundary simple:
 - `stop`, `kill`, and delete tools act only on ReevesAgents run records and tmux
   targets tracked in local state.
 
-For the main user flow, see [Agent control](https://reevesagents.mertkayacs.com/docs/#agent-control) in the online user guide.
+For the main user flow, see [Agent control](https://reevesagents.com/docs/#agent-control) in the online user guide.

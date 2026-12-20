@@ -232,6 +232,25 @@ describe('the log', () => {
     expect(readNotifications({ unread: true }).events).toEqual([])
   })
 
+  it('matches a run by exact id, unique prefix or exact name', () => {
+    appendNotification(valid({ run_id: 'run-alpha-111', run_name: 'alpha', title: 'alpha' }))
+    appendNotification(valid({ run_id: 'run-beta-222', run_name: 'beta', title: 'beta' }))
+
+    expect(readNotifications({ run: 'run-alpha-111' }).events.map(event => event.title)).toEqual(['alpha'])
+    expect(readNotifications({ run: 'run-alph' }).events.map(event => event.title)).toEqual(['alpha'])
+    expect(readNotifications({ run: 'alpha' }).events.map(event => event.title)).toEqual(['alpha'])
+    expect(readNotifications({ run: 'no-such-run' }).events).toEqual([])
+  })
+
+  it('refuses an ambiguous run prefix or run name', () => {
+    appendNotification(valid({ run_id: 'run-alpha-111', run_name: 'alpha' }))
+    appendNotification(valid({ run_id: 'run-beta-222', run_name: 'beta' }))
+    expect(() => readNotifications({ run: 'run-' })).toThrow(/ambiguous run id: run-alpha-111, run-beta-222/)
+
+    appendNotification(valid({ run_id: 'run-gamma-333', run_name: 'alpha' }))
+    expect(() => readNotifications({ run: 'alpha' })).toThrow(/ambiguous run name: run-alpha-111, run-gamma-333/)
+  })
+
   it('pages backward with an exclusive `before` cursor and keeps `total` as the full match count', () => {
     const seqs = Array.from({ length: 5 }, (_, index) => appendNotification(valid({ title: `e${index}` })).event.seq)
 

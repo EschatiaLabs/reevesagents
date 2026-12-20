@@ -437,6 +437,14 @@ describe('handleAgentMcpTool', () => {
       expect(JSON.stringify(MCP_TOOLS).length).toBeLessThanOrEqual(BUDGET)
     })
 
+    it('documents that stop archives runs to history instead of delete_run', async () => {
+      const { MCP_TOOLS } = await import('../src/surfaces/mcp/server.js')
+      const stopTool = MCP_TOOLS.find(t => t.name === 'stop')!
+      expect(stopTool.description).toContain('list_history')
+      expect(stopTool.description).toContain('delete_history')
+      expect(stopTool.description).not.toContain('delete_run')
+    })
+
     it('keeps the five shortened descriptions at 300 characters or less', async () => {
       const { MCP_TOOLS } = await import('../src/surfaces/mcp/server.js')
       for (const name of ['reap', 'set_config', 'flow_start', 'flow_step', 'flow_control']) {

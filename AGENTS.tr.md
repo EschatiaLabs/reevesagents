@@ -58,6 +58,7 @@ Bir çalışma alanını teker teker büyütmek için `reevesagents add <spec...
 | `qwen`     | Qwen Code          | `qwen-code`                                    |
 | `opencode` | OpenCode CLI       | `open_code`                                    |
 | `hermes`   | Hermes             |                                                |
+| `omh`      | Oh My Hermes       | `oh-my-hermes`, `oh my hermes`                 |
 | `pi`       | Pi                 |                                                |
 | `aider`    | Aider              |                                                |
 | `deepseek` | DeepSeek CLI       | `deepseek-cli`                                 |
@@ -163,6 +164,6 @@ Yapma:
 
 ## Daha fazlası
 
-- [Kullanım kılavuzu](https://reevesagents.mertkayacs.com/tr/docs/): tüm komutlar, flag'ler ve yapılandırma anahtarları.
+- [Kullanım kılavuzu](https://reevesagents.com/tr/docs/): tüm komutlar, flag'ler ve yapılandırma anahtarları.
 - [docs/GUIDE.md](docs/GUIDE.md): adım adım kullanıcı rehberi.
 - [docs/mcp.md](docs/mcp.md): agent kontrol MCP tasarımı ve araç listesi.

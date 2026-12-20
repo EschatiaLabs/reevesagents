@@ -88,6 +88,7 @@ per un elenco leggibile da macchina). Qualsiasi alias funziona come provider in 
 | `qwen`     | Qwen Code          | `qwen-code`                                    |
 | `opencode` | OpenCode CLI       | `open_code`                                    |
 | `hermes`   | Hermes             |                                                |
+| `omh`      | Oh My Hermes       | `oh-my-hermes`, `oh my hermes`                 |
 | `pi`       | Pi                 |                                                |
 | `aider`    | Aider              |                                                |
 | `deepseek` | DeepSeek CLI       | `deepseek-cli`                                 |
@@ -213,6 +214,6 @@ Non fare:
 
 ## Altro
 
-- [Guida utente](https://reevesagents.mertkayacs.com/it/docs/): ogni comando, flag e chiave di configurazione.
+- [Guida utente](https://reevesagents.com/it/docs/): ogni comando, flag e chiave di configurazione.
 - [docs/GUIDE.md](docs/GUIDE.md): la guida utente passo dopo passo.
 - [docs/mcp.md](docs/mcp.md): il design dell'MCP di Controllo agenti e l'elenco degli strumenti.

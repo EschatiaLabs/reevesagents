@@ -72,7 +72,7 @@ export function Welcome() {
   const visibleActions = actions.slice(firstVisibleAction, firstVisibleAction + visibleActionCount)
   const actionLabelWidth = Math.max(...actions.map(action => action.label.length))
   const rangeText = visibleActionCount < actions.length
-    ? ` · ${firstVisibleAction + 1}-${firstVisibleAction + visibleActions.length} of ${actions.length}`
+    ? ` · ${t('runtime.pageRange', { from: firstVisibleAction + 1, to: firstVisibleAction + visibleActions.length, total: actions.length })}`
     : ''
 
   useInsertionEffect(() => {

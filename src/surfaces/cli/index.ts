@@ -20,7 +20,7 @@ import { registerApprovals, registerApprove, registerDeny } from './approvals.js
 import { registerSetup, registerSkills, registerDoctor } from './setup.js'
 import { registerHosts, registerAttach, registerDetach, registerMcp } from './hosts.js'
 import { registerConfig } from './config.js'
-import { registerPresets, registerSavePreset, registerDeletePreset, registerStartPreset } from './presets.js'
+import { registerPresets, registerShowPreset, registerSavePreset, registerDeletePreset, registerStartPreset } from './presets.js'
 import { registerFlow } from './flow.js'
 import { registerWeb } from './web.js'
 import { registerNotifications } from './notifications.js'
@@ -71,6 +71,7 @@ registerDoctor(program)
 registerAgents(program)
 registerConfig(program)
 registerPresets(program)
+registerShowPreset(program)
 registerSavePreset(program)
 registerDeletePreset(program)
 registerStartPreset(program)

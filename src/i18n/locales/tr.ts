@@ -2,6 +2,9 @@
 // Only entries that differ from English are listed; anything missing falls back to English.
 export const tr = {
   keys: {
+    'web.doctorStatusOk': 'tamam',
+    'web.doctorStatusWarn': 'uyarı',
+    'web.doctorStatusFail': 'başarısız',
     'addWorker.noRunSelected': 'Run seçilmedi',
     'addWorker.providerRequired': 'Sağlayıcı gerekli',
     'addWorker.tagline': '{{name}} için yeni bir agent yapılandır.',
@@ -51,6 +54,8 @@ export const tr = {
     'common.ready': 'Hazır',
     'common.settings': 'Ayarlar',
     'common.stop': 'Durdur',
+    'errorBoundary.quitHint': 'çıkmak için Ctrl-C\'ye bas',
+    'errorBoundary.title': 'HATA',
     'flow.attention.escalated': 'tur hakkı bitti',
     'flow.attention.review_timeout': 'inceleme zaman aşımı',
     'flow.attention.plan_waiting': 'plan: brif bekliyor',
@@ -86,6 +91,8 @@ export const tr = {
     'flow.work.holder_dev': 'geliştirici: {{agent}}',
     'flow.work.holder_reviewer': 'inceleyici: {{agent}}',
     'flow.status.reviewing': 'inceleme',
+    'frame.resizeMinimum': 'ReevesAgents: en az {{cols}}x{{rows}}.',
+    'frame.resizeCurrent': 'Şu an: {{cols}}x{{rows}}. Büyütün.',
     'history.deleteBody': 'Sadece bu arşivlenmiş geçmiş kaydını siler. Run zaten bitmiş durumda.',
     'history.deleteHint': 'arşivlenmiş run\'ı sil',
     'history.deleteSelected': 'Seçileni sil',
@@ -296,6 +303,9 @@ export const tr = {
     'web.effortXhigh': 'Çok yüksek',
     'web.error': 'hata',
     'web.exited': 'bitti',
+    'web.checkTerminal': 'Terminalleri denetle',
+    'web.openTerminal': 'Terminali aç',
+    'web.noIdentity': 'Bu çalıştırma için kayıtlı terminal kimliği yok.',
     'web.history': 'Geçmiş',
     'web.initialPrompt': 'Başlangıç prompt\'u',
     'web.initialPromptOpt': 'isteğe bağlı, başlangıçta yazılır',

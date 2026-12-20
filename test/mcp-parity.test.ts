@@ -161,6 +161,17 @@ describe('mcp parity tools', () => {
       expect(readAgent('slim-spawn-run', agent.id).task).toBe('write the whole brief here')
     })
 
+    it('accepts a provider alias that list_providers advertises', async () => {
+      const { writeRun, readAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('alias-spawn-run'))
+
+      const result = await call('spawn', { run_id: 'alias-spawn-run', provider: 'claude' })
+      expect(result.isError).toBeUndefined()
+      const agent = payload(result)
+      expect(agent.provider).toBe('cc')
+      expect(readAgent('alias-spawn-run', agent.id).provider).toBe('cc')
+    })
+
     it('falls back to the global default for an unknown permissions value', async () => {
       const { writeRun } = await import('../src/core/runs.js')
       writeRun(makeRun('bad-perm-run'))
@@ -379,6 +390,7 @@ describe('mcp parity tools', () => {
       expect(guide.mimeType).toBe('text/markdown')
       expect(guide.text).toMatch(/list_providers/)
       expect(guide.text).toMatch(/send_key/)
+      expect(guide.text).toMatch(/peek_lines/)
     })
 
     it('rejects an unknown resource uri', async () => {

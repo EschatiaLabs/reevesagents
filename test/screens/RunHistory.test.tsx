@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'ink-testing-library'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Router } from '../../src/surfaces/tui/router.js'
@@ -61,8 +61,34 @@ describe('RunHistory screen', () => {
   })
 
   afterEach(() => {
+    vi.unstubAllEnvs()
     delete process.env.REEVES_REGISTRY
     rmSync(registry, { recursive: true, force: true })
+  })
+
+  it('uses the singular for an archived run with one agent', () => {
+    const { lastFrame, unmount } = render(<Router initialScreen="RunHistory" />)
+    const frame = lastFrame() ?? ''
+    expect(frame).toMatch(/\b1 agent\b/)
+    expect(frame).not.toContain('1 agents')
+    unmount()
+  })
+
+  it('localizes the agent counts and page range in German', () => {
+    const config = join(registry, 'config.json')
+    vi.stubEnv('REEVES_CONFIG', config)
+    writeFileSync(config, JSON.stringify({ global: { language: 'de' } }))
+    for (let i = 1; i < 20; i++) {
+      const id = 'old-' + i
+      writeRun({ ...makeRun(), id })
+      writeAgent({ ...makeAgent(), run_id: id })
+      archiveAndRemoveRun(id, 'ended')
+    }
+    const { lastFrame, unmount } = render(<Router initialScreen="RunHistory" />)
+    const frame = lastFrame() ?? ''
+    expect(frame).toMatch(/\b1 Agent\b/)
+    expect(frame).toMatch(/1-\d+ von 20\b/)
+    unmount()
   })
 
   it('deletes an archived run after confirmation', async () => {

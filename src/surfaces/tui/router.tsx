@@ -13,7 +13,7 @@ import { WizardProvider } from './contexts/WizardContext.js'
 import { WorkerDraftProvider } from './contexts/WorkerDraftContext.js'
 import { LanguageProvider } from './contexts/LanguageContext.js'
 import { configExists } from '../../core/config.js'
-import { ErrorBoundary } from './components/ErrorBoundary.js'
+import { LocalizedErrorBoundary } from './components/ErrorBoundary.js'
 import { LanguageSelect } from './screens/LanguageSelect.js'
 import { Welcome } from './screens/Welcome.js'
 import { Runs } from './screens/Runs.js'
@@ -208,9 +208,9 @@ export function Router({ initialScreen }: RouterProps = {}) {
         <WizardProvider>
           <WorkerDraftProvider>
             <ToastProvider>
-              <ErrorBoundary>
+              <LocalizedErrorBoundary>
                 {renderScreen(current)}
-              </ErrorBoundary>
+              </LocalizedErrorBoundary>
             </ToastProvider>
           </WorkerDraftProvider>
         </WizardProvider>
