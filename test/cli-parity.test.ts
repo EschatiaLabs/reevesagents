@@ -569,6 +569,62 @@ describe('cli parity', () => {
     })
   })
 
+  describe('runs filters', () => {
+    function mockRunSessions(sessions: string[]): void {
+      execFileSync.mockImplementation((file: string, args: string[]) => {
+        if (file === 'tmux' && args[0] === 'list-sessions') return sessions.join('\n')
+        return ''
+      })
+    }
+
+    async function seedRuns(): Promise<void> {
+      const { writeRun } = await import('../src/core/runs.js')
+      writeRun(makeRun('live1', { name: 'Live Alpha' }))
+      writeRun(makeRun('stale1', { name: 'Stale Beta' }))
+    }
+
+    it('filters running and stale runs by --status', async () => {
+      mockRunSessions(['reeves-live1'])
+      await seedRuns()
+      const running = JSON.parse((await runCli(['runs', '--json', '--status', 'running'])).out) as Array<{ id: string, view_status: string }>
+      expect(running.map(run => run.id)).toEqual(['live1'])
+      expect(running[0]?.view_status).toBe('running')
+      const stale = JSON.parse((await runCli(['runs', '--json', '--status', 'stale'])).out) as Array<{ id: string, view_status: string }>
+      expect(stale.map(run => run.id)).toEqual(['stale1'])
+      expect(stale[0]?.view_status).toBe('stale')
+    })
+
+    it('filters by a case-insensitive --name substring alone and with --status', async () => {
+      mockRunSessions(['reeves-live1'])
+      await seedRuns()
+      const byName = JSON.parse((await runCli(['runs', '--json', '--name', 'ALPHA'])).out) as Array<{ id: string }>
+      expect(byName.map(run => run.id)).toEqual(['live1'])
+      const both = JSON.parse((await runCli(['runs', '--json', '--status', 'stale', '--name', 'beta'])).out) as Array<{ id: string }>
+      expect(both.map(run => run.id)).toEqual(['stale1'])
+      const none = JSON.parse((await runCli(['runs', '--json', '--status', 'running', '--name', 'beta'])).out) as Array<{ id: string }>
+      expect(none).toEqual([])
+    })
+
+    it('applies the same filters to text and JSON output', async () => {
+      mockRunSessions(['reeves-live1'])
+      await seedRuns()
+      const json = JSON.parse((await runCli(['runs', '--json', '--status', 'stale', '--name', 'beta'])).out) as Array<{ id: string }>
+      const text = (await runCli(['runs', '--status', 'stale', '--name', 'beta'])).out
+      expect(json.map(run => run.id)).toEqual(['stale1'])
+      expect(text).toContain('Stale Beta')
+      expect(text).toContain('stale1')
+      expect(text).not.toContain('Live Alpha')
+    })
+
+    it('rejects an unknown --status with a usage error', async () => {
+      await expect(runCli(['runs', '--status', 'paused'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: 'invalid --status: paused (allowed: running, stale)',
+        cliOut: '',
+      })
+    })
+  })
+
   describe('providers', () => {
     it('lists providers with availability as JSON', async () => {
       execFileSync.mockImplementation(() => { throw new Error('which: not found') })
