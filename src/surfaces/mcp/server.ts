@@ -341,7 +341,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'stop',
-    description: 'Stop a whole run: end every agent in it and tear down its tmux session. Pass a run_id from spawn or list. Once ended, remove it with delete_run.',
+    description: 'Stop a whole run: end every agent, tear down its tmux session, and move it to history (list_history shows it; delete_history removes it). Pass run_id from spawn or list.',
     inputSchema: {
       type: 'object',
       properties: { run_id: { type: 'string' } },

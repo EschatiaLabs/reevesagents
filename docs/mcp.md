@@ -57,8 +57,8 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
-`send_text`, `send_key`, `list`, `kill` and `stop` (4,457 characters of
-definitions instead of 20,763). The default is the full list, so nothing changes
+`send_text`, `send_key`, `list`, `kill` and `stop` (4,482 characters of
+definitions instead of 20,788). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
