@@ -631,6 +631,19 @@ what is left. The design is `docs/plan-model-design.md`; two rules matter when y
   rewriting history.
 
 
+## Inspecting a saved preset
+
+Before starting a saved team, inspect the configuration each agent will receive:
+
+```sh
+reevesagents show-preset my-team
+reevesagents show-preset my-team --json
+```
+
+The text output shows the description, then the root and worker slots with their nickname,
+provider, model, effort, auth mode, permissions and working directory. The JSON form returns
+the single saved preset object, including its prompts, rather than every preset.
+
 ## Keeping cost down
 
 - Put a cheap or free model in front as the router, and let it wake the

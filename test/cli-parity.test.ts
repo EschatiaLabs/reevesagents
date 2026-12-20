@@ -939,6 +939,41 @@ describe('cli parity', () => {
   })
 
   describe('presets', () => {
+    it('shows the root and worker slots of one preset, and returns the stored object as JSON', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      const { listPresets } = await import('../src/core/store.js')
+      writeRun(makeRun('show'))
+      writeAgent(makeAgent('show-root', 'show', {
+        role: 'root', nickname: 'lead', provider: 'cc', model: 'sonnet',
+        effort: 'high', auth_mode: 'default', permissions: 'skip', working_dir: '/work/lead',
+      }))
+      writeAgent(makeAgent('show-worker', 'show', {
+        nickname: 'review', provider: 'codex', model: 'gpt',
+        effort: 'medium', auth_mode: 'api-key', permissions: 'ask', working_dir: '/work/review',
+      }))
+      await runCli(['save-preset', 'show', 'my-team', 'Review changes'])
+      await runCli(['save-preset', 'show', 'my-team-extra'])
+
+      const { out, err } = await runCli(['show-preset', 'my-team'])
+      expect(err).toBe('')
+      expect(out.split('\n')).toEqual([
+        'my-team',
+        'Review changes',
+        'root    lead  cc  sonnet  effort high  auth default  permissions skip  cwd /work/lead',
+        'worker  review  codex  gpt  effort medium  auth api-key  permissions ask  cwd /work/review',
+      ])
+      const { out: json } = await runCli(['show-preset', 'my-team', '--json'])
+      expect(JSON.parse(json)).toEqual(listPresets().find(preset => preset.name === 'my-team'))
+    })
+
+    it('rejects an unknown preset without printing a record', async () => {
+      await expect(runCli(['show-preset', 'ghost', '--json'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: 'preset not found: ghost',
+        cliOut: '',
+      })
+    })
+
     it('saves a run as a preset, lists, starts, and deletes it', async () => {
       wireTmux()
       const { writeRun, writeAgent } = await import('../src/core/runs.js')
