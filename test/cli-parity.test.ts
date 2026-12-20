@@ -1252,3 +1252,80 @@ describe('CLI entry routing', () => {
     expect(errors.join('')).toContain("error: unknown command 'definitely-not-a-command'")
   })
 })
+
+describe('wait --json failure reasons (issue #592)', () => {
+  async function seedAgent(id: string, overrides: Partial<AgentRecord> = {}) {
+    wireTmux()
+    const { writeRun, writeAgent } = await import('../src/core/runs.js')
+    writeRun(makeRun('rr'))
+    writeAgent(makeAgent(id, 'rr', overrides))
+  }
+
+  async function failedJson(args: string[]) {
+    let caught: (Error & { cliOut?: string, cliErr?: string }) | null = null
+    try {
+      await runCli(args)
+    } catch (error) {
+      caught = error as Error & { cliOut?: string, cliErr?: string }
+    }
+    expect(caught, `expected ${args.join(' ')} to exit non-zero`).not.toBeNull()
+    return { error: caught!, json: JSON.parse(caught!.cliOut ?? '') as Record<string, unknown> }
+  }
+
+  it('includes the core reason for a gone agent and exits 3', async () => {
+    const { error, json } = await failedJson(['wait', 'ghost', '--json', '--timeout', '5'])
+    expect(error.message).toContain('process.exit(3)')
+    expect(json).toMatchObject({ state: 'gone', lines: [] })
+    expect(json.reason).toBe(error.cliErr)
+    expect(String(json.reason)).toContain('ghost')
+  })
+
+  it('includes the core reason for a provider with no detector and exits 2', async () => {
+    await seedAgent('rr-qwen', { provider: 'qwen' })
+    const { waitForAgentIdle } = await import('../src/core/runtime.js')
+    const core = waitForAgentIdle('rr-qwen', { timeoutSeconds: 5 })
+    expect(core.state).toBe('no_detector')
+    const { error, json } = await failedJson(['wait', 'rr-qwen', '--json', '--timeout', '5'])
+    expect(error.message).toContain('process.exit(2)')
+    expect(json.state).toBe('no_detector')
+    expect(json.reason).toBe(core.reason)
+  })
+
+  it('includes the timeout explanation and the last captured lines and exits 1', async () => {
+    await seedAgent('rr-codex', { provider: 'codex' })
+    const tmux = execFileSync.getMockImplementation()!
+    const busy = ['  ◦ Working (8s • esc to interrupt)', '', '› Ask Codex to do anything'].join('\n')
+    execFileSync.mockImplementation((file: string, args: string[]) =>
+      args.includes('capture-pane') ? busy : tmux(file, args))
+    const { error, json } = await failedJson(['wait', 'rr-codex', '--json', '--timeout', '1'])
+    expect(error.message).toContain('process.exit(1)')
+    expect(json.state).toBe('timeout')
+    expect(json.reason).toBe('timed out after 1s waiting for rr-codex to go idle')
+    expect(json.reason).toBe(error.cliErr)
+    expect((json.lines as string[]).some((l) => l.includes('Working (8s'))).toBe(true)
+  })
+
+  it('keeps the idle JSON shape without a reason field', async () => {
+    await seedAgent('rr-codex', { provider: 'codex' })
+    const tmux = execFileSync.getMockImplementation()!
+    const idle = ['› Ask Codex to do anything', '', '  GPT-6-Luna high · ~/projects/reevesagents-flow'].join('\n')
+    execFileSync.mockImplementation((file: string, args: string[]) =>
+      args.includes('capture-pane') ? idle : tmux(file, args))
+    const { out } = await runCli(['wait', 'rr-codex', '--json', '--timeout', '5'])
+    const json = JSON.parse(out) as Record<string, unknown>
+    expect(json.state).toBe('idle')
+    expect(Object.keys(json).sort()).toEqual(['agent_id', 'lines', 'state'])
+  })
+
+  it('leaves text output unchanged for a gone agent', async () => {
+    let caught: (Error & { cliOut?: string, cliErr?: string }) | null = null
+    try {
+      await runCli(['wait', 'ghost', '--timeout', '5'])
+    } catch (error) {
+      caught = error as Error & { cliOut?: string, cliErr?: string }
+    }
+    expect(caught!.message).toContain('process.exit(3)')
+    expect(caught!.cliOut).toBe('')
+    expect(caught!.cliErr).toContain('ghost')
+  })
+})

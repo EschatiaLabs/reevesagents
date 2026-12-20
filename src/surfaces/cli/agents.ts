@@ -77,10 +77,16 @@ export function registerWait(program: Command): void {
         ? { state: 'gone', reason: missing, output: '' }
         : waitForAgentIdle(agentId, { timeoutSeconds, lines })
       if (opts.json) {
+        // Non-idle results carry the same explanation that text mode writes to stderr, so a script reading the
+        // JSON can report why the wait failed (issue #592). Idle output keeps its shape.
+        const failure = result.state === 'idle'
+          ? {}
+          : { reason: result.reason ?? `timed out after ${timeoutSeconds}s waiting for ${agentId} to go idle` }
         console.log(JSON.stringify({
           agent_id: agentId,
           state: result.state,
           lines: result.output ? result.output.split('\n') : [],
+          ...failure,
         }, null, 2))
       } else if (result.state === 'idle' && result.output) {
         console.log(result.output)
