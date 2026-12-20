@@ -13,12 +13,14 @@ export function registerProviders(program: Command): void {
     .description('list providers with availability and known models')
     .option('--json', 'output JSON array')
     .option('--models', "also print each provider's known models")
-    .action(async (opts) => {
+    .option('--available', 'only list available providers')
+    .action(async (opts: { json?: boolean, models?: boolean, available?: boolean }) => {
       const available = detectAvailable()
+      const ids = opts.available ? PROVIDERS.filter(id => available[id]) : PROVIDERS
       if (opts.json || opts.models) {
-        await Promise.all(PROVIDERS.filter(id => available[id]).map(id => modelDiscovery.discover(id)))
+        await Promise.all(ids.filter(id => available[id]).map(id => modelDiscovery.discover(id)))
       }
-      const providers = PROVIDERS.map(id => ({
+      const providers = ids.map(id => ({
         id,
         name: providerDisplayName(id),
         available: available[id],

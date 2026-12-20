@@ -595,6 +595,27 @@ describe('cli parity', () => {
       const hermesLine = out.match(/^\S+\s+hermes\s.*$/m)![0]
       expect(hermesLine).not.toContain('aliases:')
     })
+
+    it('filters to available providers in text, JSON, and with --models', async () => {
+      execFileSync.mockImplementation((file: string, args: string[]) => {
+        if (file === 'which' && args[0] === 'claude') return '/usr/bin/claude'
+        throw new Error('which: not found')
+      })
+      const { out: json } = await runCli(['providers', '--available', '--json'])
+      const providers = JSON.parse(json) as Array<{ id: string; available: boolean }>
+      expect(providers.map(provider => provider.id)).toEqual(['cc'])
+      expect(providers[0]?.available).toBe(true)
+
+      const { out: text } = await runCli(['providers', '--available'])
+      expect(text).toMatch(/^ok\s+cc\s/m)
+      expect(text).not.toMatch(/^--\s/m)
+      expect((await runCli(['providers'])).out).toMatch(/^--\s+codex\s/m)
+
+      const { out: withModels } = await runCli(['providers', '--available', '--models'])
+      expect(withModels).toMatch(/^ok\s+cc\s/m)
+      expect(withModels).not.toMatch(/^--\s/m)
+      expect(withModels.split('\n').some(line => line.startsWith('      '))).toBe(true)
+    })
   })
 
   describe('tools', () => {
