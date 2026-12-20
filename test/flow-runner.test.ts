@@ -1,4 +1,4 @@
-import { pauseFlow } from '../src/core/flow-control.js'
+import { pauseFlow, resumeFlow } from '../src/core/flow-control.js'
 import { setConfigValues } from '../src/core/config.js'
 import { readNotifications } from '../src/core/notifications.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1411,7 +1411,7 @@ describe('Codex dispatch reserve', () => {
     return makePorts()
   }
 
-  function heldReview(timeout: number) {
+  function heldReview(timeout: number, awaiting = false) {
     seedApprovalRun()
     setConfigValues({ codex_reserve_percent: 10 })
     seed(makeState({
@@ -1421,11 +1421,40 @@ describe('Codex dispatch reserve', () => {
     }))
     const ports = makePorts({ peek: () => verdictCapture(1, 'ACCEPT') })
     const options = { head: 'aaa111', verdict_evidence: undefined, readUsage: () => null }
+    if (awaiting) expect(step(makePorts(), options).decision.reason).toBe('awaiting_verdict')
     const first = step(ports, options)
     expect(first.state.pending?.kind).toBe('request_review')
     expect(first.state.pending?.usage_hold).toBeDefined()
     return { ports, options }
   }
+
+  it('clears a usage hold on returning to the same awaiting_verdict and eventually times out', () => {
+    const { options } = heldReview(30, true)
+    const now = NOW + 60_000
+    const ports = makePorts()
+    const tick = (time: number) => step(ports, {
+      ...options, now: time, readUsage: () => ({ readAt: time, primary: { usedPercent: 5 } }),
+    })
+    expect(tick(now).decision.reason).toBe('awaiting_verdict')
+    const saved = readFlow('run-1')
+    expect(saved.pending).toBeNull()
+    expect(saved.review_started_at).toBe(now - 1000)
+    expect(tick(now + 28_999).decision.reason).toBe('awaiting_verdict')
+    expect(tick(now + 29_000).decision.reason).toBe('review_timeout')
+    expect(ports.send).not.toHaveBeenCalled()
+  })
+
+  it('excludes held time from review evidence after manual pause and resume', () => {
+    const { ports, options } = heldReview(30)
+    const now = NOW + 60_000
+    pauseFlow('run-1', { now })
+    expect(readFlow('run-1').pending).toBeNull()
+    resumeFlow('run-1', { now })
+    const result = step(ports, { ...options, now, readUsage: () => ({ readAt: now, primary: { usedPercent: 5 } }) })
+    expect(result.observations.verdict_evidence?.elapsed_ms).toBe(1000)
+    expect(result.decision.reason).toBe('review_unsubstantiated')
+    expect(ports.send).toHaveBeenCalledOnce()
+  })
 
   it('does not count a held re-ask as evidence for a premature ACCEPT', () => {
     const { ports, options } = heldReview(300)

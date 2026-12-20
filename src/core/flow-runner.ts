@@ -1103,7 +1103,8 @@ export function stepFlow(runId: string, options: StepFlowOptions = {}): FlowStep
       const repeated = sameHold(state.hold, nextHold)
       // A pane that has been unreadable for minutes gets one line of its own, even while the hold itself repeats silently.
       const paneNote = paneStateUnknownNote(state, decision, observations, at)
-      if (repeated && journalled && !paneNote) {
+      // Returning to the same hold still has to clear the unsent claim and save the adjusted review clock.
+      if (repeated && journalled && !paneNote && !saved.pending?.usage_hold) {
         return { state, decision, dispatch: null, settled: null }
       }
       // A detailed hold (the plan is waiting for a brief) keeps the journal line it always had; a silent one gets the
