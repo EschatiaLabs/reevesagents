@@ -1,21 +1,40 @@
 // Approval workflow commands: approvals, approve, deny.
 
 import type { Command } from 'commander'
-import { listRunApprovals, resolveRunApproval } from '../../core/approvals.js'
+import { listRunApprovals, resolveRunApproval, type ApprovalStatus } from '../../core/approvals.js'
+import { resolveRun } from './helpers.js'
+
+const APPROVAL_STATUSES: readonly ApprovalStatus[] = ['pending', 'approved', 'denied', 'expired']
 
 export function registerApprovals(program: Command): void {
   program
     .command('approvals')
-    .description('list pending approvals')
+    .description('list approvals (pending by default)')
+    .option('--run <run-id>', 'only approvals of this run (id, prefix or name)')
+    .option('--status <status>', `filter by status (${APPROVAL_STATUSES.join(', ')})`, 'pending')
     .option('--json', 'output JSON array')
-    .action((opts) => {
-      const approvals = listRunApprovals(undefined, 'pending')
+    .action((opts: { run?: string, status?: string, json?: boolean }) => {
+      const status = opts.status ?? 'pending'
+      if (!APPROVAL_STATUSES.includes(status as ApprovalStatus)) {
+        console.error(`--status must be one of ${APPROVAL_STATUSES.join(', ')}, got "${status}"`)
+        process.exit(1)
+      }
+      let runId: string | undefined
+      if (opts.run !== undefined) {
+        try {
+          runId = resolveRun(opts.run).id
+        } catch (err) {
+          console.error(err instanceof Error ? err.message : String(err))
+          process.exit(1)
+        }
+      }
+      const approvals = listRunApprovals(runId, status as ApprovalStatus)
       if (opts.json) {
         console.log(JSON.stringify(approvals, null, 2))
         return
       }
       if (approvals.length === 0) {
-        console.log('no pending approvals')
+        console.log(`no ${status} approvals`)
         return
       }
       for (const approval of approvals) {

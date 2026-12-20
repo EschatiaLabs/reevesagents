@@ -686,6 +686,55 @@ describe('cli parity', () => {
       expect(items.map(i => i.id)).toContain(approval.id)
     })
 
+    it('filters by run and status, and names the status when empty', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      const { createRunApproval, resolveRunApproval } = await import('../src/core/approvals.js')
+      // Ids share a prefix so `ap5` resolves by prefix, not exact id.
+      writeRun(makeRun('ap5deadbeef'))
+      writeAgent(makeAgent('ap5-a', 'ap5deadbeef'))
+      writeRun(makeRun('ap6deadbeef'))
+      writeAgent(makeAgent('ap6-a', 'ap6deadbeef'))
+      const pending = createRunApproval({ agent_id: 'ap5-a', action: 'deploy', summary: 'ship it' })
+      const denied = createRunApproval({ agent_id: 'ap5-a', action: 'rollback', summary: 'revert it' })
+      resolveRunApproval(denied.id, 'denied')
+      const other = createRunApproval({ agent_id: 'ap6-a', action: 'deploy', summary: 'other run' })
+
+      const byRun = await runCli(['approvals', '--run', 'ap5dead'])
+      expect(byRun.out).toContain(pending.id.slice(0, 8))
+      expect(byRun.out).not.toContain(other.id.slice(0, 8))
+
+      const byStatus = await runCli(['approvals', '--status', 'denied'])
+      expect(byStatus.out).toContain(denied.id.slice(0, 8))
+      expect(byStatus.out).not.toContain(pending.id.slice(0, 8))
+
+      const runJson = JSON.parse((await runCli(['approvals', '--run', 'ap5dead', '--json'])).out) as Array<{ id: string }>
+      expect(runJson.map(item => item.id)).toEqual([pending.id])
+
+      // A run name with the denied status: the other run's denied approval
+      // must not leak through the intersection of the two filters.
+      const otherRun = JSON.parse(
+        (await runCli(['approvals', '--run', 'run-ap6deadbeef', '--status', 'denied', '--json'])).out,
+      ) as Array<{ id: string }>
+      expect(otherRun).toEqual([])
+
+      const empty = await runCli(['approvals', '--status', 'expired'])
+      expect(empty.out).toBe('no expired approvals')
+    })
+
+    it('rejects an unknown status or run', async () => {
+      await expect(runCli(['approvals', '--status', 'nope'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringContaining('--status must be one of pending, approved, denied, expired'),
+        cliOut: '',
+      })
+
+      await expect(runCli(['approvals', '--run', 'no-such-run'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringContaining('run not found: no-such-run'),
+        cliOut: '',
+      })
+    })
+
     it('approve resolves a pending approval', async () => {
       const { writeRun, writeAgent } = await import('../src/core/runs.js')
       const { createRunApproval, readRunApproval } = await import('../src/core/approvals.js')
