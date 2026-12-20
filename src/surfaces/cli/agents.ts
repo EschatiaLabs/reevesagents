@@ -118,10 +118,15 @@ export function registerSend(program: Command): void {
   program
     .command('send <agent-id> <text...>')
     .description('paste text into an agent')
-    .action((id, textParts: string[]) => {
+    .option('--json', 'output JSON with agent_id and nickname')
+    .action((id, textParts: string[], opts: { json?: boolean }) => {
       try {
         const agent = resolveAgent(id)
         sendText(agent.id, textParts.join(' '))
+        if (opts.json) {
+          console.log(JSON.stringify({ agent_id: agent.id, nickname: agent.nickname }, null, 2))
+          return
+        }
         console.log(`sent to ${agent.id.slice(0, 8)}  ${agent.nickname}`)
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))
@@ -134,13 +139,18 @@ export function registerKey(program: Command): void {
   program
     .command('key <agent-id> <key>')
     .description(`send a single keypress to an agent (${ALLOWED_KEYS.join(', ')})`)
-    .action((id, key: string) => {
+    .option('--json', 'output JSON with agent_id, nickname and key')
+    .action((id, key: string, opts: { json?: boolean }) => {
       try {
         const agent = resolveAgent(id)
         if (!ALLOWED_KEYS.includes(key as AllowedKey)) {
           throw new Error(`unsupported key: ${key} (allowed: ${ALLOWED_KEYS.join(', ')})`)
         }
         sendKey(agent.id, key as AllowedKey)
+        if (opts.json) {
+          console.log(JSON.stringify({ agent_id: agent.id, nickname: agent.nickname, key }, null, 2))
+          return
+        }
         console.log(`sent ${key} to ${agent.id.slice(0, 8)}  ${agent.nickname}`)
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))
@@ -153,10 +163,15 @@ export function registerInterrupt(program: Command): void {
   program
     .command('interrupt <agent-id>')
     .description('send an interrupt (ctrl-c) to an agent')
-    .action((id) => {
+    .option('--json', 'output JSON with agent_id and nickname')
+    .action((id, opts: { json?: boolean }) => {
       try {
         const agent = resolveAgent(id)
         interrupt(agent.id)
+        if (opts.json) {
+          console.log(JSON.stringify({ agent_id: agent.id, nickname: agent.nickname }, null, 2))
+          return
+        }
         console.log(`interrupted ${agent.id.slice(0, 8)}  ${agent.nickname}`)
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))

@@ -399,6 +399,40 @@ describe('cli parity', () => {
       const sent = execFileSync.mock.calls.find(c => tmuxCmdName(c) === 'send-keys')
       expect(sent && tmuxCallArgs(sent)).toEqual(['send-keys', '-t', '%1', 'C-c'])
     })
+
+    it('send --json prints resolved agent_id and nickname without echoing submitted text', async () => {
+      wireTmux()
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('sj-run'))
+      writeAgent(makeAgent('sj-agent-full-id-1234', 'sj-run', { nickname: 'scout' }))
+
+      const { out } = await runCli(['send', 'sj-agent', 'super-secret-payload', '--json'])
+      const parsed = JSON.parse(out) as Record<string, unknown>
+      expect(parsed).toEqual({ agent_id: 'sj-agent-full-id-1234', nickname: 'scout' })
+      expect(out).not.toContain('super-secret-payload')
+    })
+
+    it('key --json prints resolved agent_id, nickname, and accepted key', async () => {
+      wireTmux()
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('kj-run'))
+      writeAgent(makeAgent('kj-agent-full-id-5678', 'kj-run', { nickname: 'pilot' }))
+
+      const { out } = await runCli(['key', 'kj-agent', 'enter', '--json'])
+      const parsed = JSON.parse(out) as Record<string, unknown>
+      expect(parsed).toEqual({ agent_id: 'kj-agent-full-id-5678', nickname: 'pilot', key: 'enter' })
+    })
+
+    it('interrupt --json prints resolved agent_id and nickname', async () => {
+      wireTmux()
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('ij-run'))
+      writeAgent(makeAgent('ij-agent-full-id-9012', 'ij-run', { nickname: 'anchor' }))
+
+      const { out } = await runCli(['interrupt', 'ij-agent', '--json'])
+      const parsed = JSON.parse(out) as Record<string, unknown>
+      expect(parsed).toEqual({ agent_id: 'ij-agent-full-id-9012', nickname: 'anchor' })
+    })
   })
 
   describe('stop and kill --json', () => {
