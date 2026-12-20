@@ -73,7 +73,7 @@ import {
   readRun,
   withRunsLock,
 } from '../../core/runs.js'
-import { detectAvailable, isProvider, coerceExtraArgs } from '../../core/providers.js'
+import { detectAvailable, normalizeProvider, coerceExtraArgs } from '../../core/providers.js'
 import { PROVIDER_DEFS } from '../../core/provider-registry.js'
 import { modelDiscovery } from '../../core/model-discovery.js'
 import { detectToolStatuses } from '../../core/tool-registry.js'
@@ -155,7 +155,8 @@ function asPositiveIntField(value: unknown, field: string): number | undefined {
 }
 
 function parseProvider(value: unknown): Provider {
-  if (isProvider(value)) return value
+  const provider = normalizeProvider(value)
+  if (provider) return provider
   throw new Error(`Unsupported provider: ${String(value)}`)
 }
 
