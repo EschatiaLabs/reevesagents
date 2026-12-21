@@ -539,6 +539,55 @@ describe('cli parity', () => {
       })
       expect(listRuns()).toHaveLength(1)
     })
+
+    it('deletes the same ended run by its full id or a unique 8-character prefix', async () => {
+      const { writeRun, listRunHistory } = await import('../src/core/runs.js')
+      writeRun(makeRun('runpre-a-full', { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
+      writeRun(makeRun('runpre-b-full', { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
+
+      const { out } = await runCli(['delete-run', 'runpre-a', '--yes'])
+      expect(out).toMatch(/deleted runpre-a/)
+      expect(listRunHistory().map(r => r.id)).toEqual(['runpre-a-full'])
+
+      await runCli(['delete-run', 'runpre-b-full', '--yes'])
+      expect(listRunHistory().map(r => r.id).sort()).toEqual(['runpre-a-full', 'runpre-b-full'])
+    })
+
+    it('rejects an ambiguous run prefix and deletes nothing', async () => {
+      const { writeRun, readRun, listRunHistory } = await import('../src/core/runs.js')
+      for (const id of ['ambrun-aaaa', 'ambrun-bbbb']) {
+        writeRun(makeRun(id, { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
+      }
+
+      await expect(runCli(['delete-run', 'ambrun', '--yes'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/ambiguous run id: ambrun-(aaaa|bbbb), ambrun-(aaaa|bbbb)/),
+        cliOut: '',
+      })
+      expect(readRun('ambrun-aaaa').id).toBe('ambrun-aaaa')
+      expect(readRun('ambrun-bbbb').id).toBe('ambrun-bbbb')
+      expect(listRunHistory()).toHaveLength(0)
+    })
+
+    it('refuses a still-running run named by its prefix', async () => {
+      const { writeRun, listRuns } = await import('../src/core/runs.js')
+      writeRun(makeRun('liverun-1234'))
+
+      await expect(runCli(['delete-run', 'liverun', '--yes'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/Stop run before deleting/),
+        cliOut: '',
+      })
+      expect(listRuns()).toHaveLength(1)
+    })
+
+    it('reports an unknown run id', async () => {
+      await expect(runCli(['delete-run', 'no-such-run', '--yes'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/Run not found: no-such-run/),
+        cliOut: '',
+      })
+    })
   })
 
   describe('history', () => {
