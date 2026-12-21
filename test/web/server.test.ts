@@ -174,6 +174,11 @@ describe('startWebServer', () => {
 
     const state = await raw(handle.port, { path: '/api/state' })
     expect(JSON.parse(state.body).language.current).toBe('tr')
+
+    // The same payload on its own, for a client whose state request failed.
+    const language = await raw(handle.port, { path: '/api/language' })
+    expect(language.status).toBe(200)
+    expect(JSON.parse(language.body)).toEqual(JSON.parse(state.body).language)
   })
 
   it('falls back to the next free port when the preferred one is taken', async () => {

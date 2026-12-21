@@ -10,6 +10,7 @@ import { useRouter } from '../../router.js'
 import { colors } from '../../utils/tokens.js'
 import { listAgents, readRun } from '../../../../core/runs.js'
 import { useToast } from '../../contexts/ToastContext.js'
+import { useLanguage } from '../../contexts/LanguageContext.js'
 import { openRunTabs } from '../../../../core/runtime.js'
 import type { RunRecord } from '../../../../core/types.js'
 
@@ -42,6 +43,7 @@ interface SelectableItem {
 export function Run() {
   const { selectedRunId, push, pop } = useRouter()
   const { toast } = useToast()
+  const { t } = useLanguage()
   const { rows: termRows } = useWindowSize()
   const bodyRows = frameBodyRows(termRows, true, true)
   const compactBody = bodyRows <= 8
@@ -178,7 +180,7 @@ export function Run() {
         statusContext="Run not found"
       >
         <Box flexDirection="column">
-          <Text color={colors.text.dim}>Run not found.</Text>
+          <Text color={colors.text.dim}>{t('run.notFound')}</Text>
           <Box marginTop={1}>
             <Row
               selected={selectedIdx === 0}

@@ -6,6 +6,9 @@ import { Router } from '../../src/surfaces/tui/router.js'
 import * as runsState from '../../src/core/runs.js'
 import * as runtime from '../../src/core/runtime.js'
 import type { RunRecord, AgentRecord } from '../../src/core/types.js'
+import { loadConfig, saveConfig } from '../../src/core/config.js'
+import { translate } from '../../src/i18n/catalog.js'
+import { LANGUAGE_OPTIONS } from '../../src/i18n/languages.js'
 
 const waitForInput = () => new Promise(resolve => setTimeout(resolve, 75))
 
@@ -227,5 +230,27 @@ describe('Run hub screen', () => {
       <Router initialScreen="Runs" />
     )
     unmount()
+  })
+
+  it.each(LANGUAGE_OPTIONS.map(option => option.code))('renders the missing-run message in %s', language => {
+    const config = loadConfig()
+    config.global.language = language
+    saveConfig(config)
+    vi.mocked(runsState.readRun).mockImplementation(() => {
+      throw new Error('not found')
+    })
+
+    const { lastFrame, unmount } = render(
+      <Router initialScreen="Run" />
+    )
+
+    try {
+      const frame = lastFrame() ?? ''
+      expect(frame).toContain(translate(language, 'run.notFound'))
+      if (language === 'en') expect(frame).toContain('Run not found.')
+      else expect(frame).not.toContain('Run not found.')
+    } finally {
+      unmount()
+    }
   })
 })

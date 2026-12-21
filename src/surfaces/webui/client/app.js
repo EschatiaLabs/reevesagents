@@ -176,6 +176,7 @@
     'web.mcpDetachError': 'Could not detach {{name}}: {{message}}',
     'web.mcpAttachAllError': 'Could not attach all: {{message}}',
     'web.mcpLoadError': 'Could not load MCP hosts: {{message}}',
+    'web.stateLoadErrorPrefix': 'Could not load state: ',
     'web.config': 'Config',
     'web.themeDark': 'Dark',
     'web.themeLight': 'Light',
@@ -3192,9 +3193,13 @@
   })
 
   initBrandDuck()
-  loadState().catch((err) => {
+  loadState().catch(async (err) => {
+    // The catalog travels with the state, so a failed first load has to ask for it separately.
+    try { applyLanguage(await api('GET', '/api/language')) } catch { /* the English fallback stays */ }
+    // The stream may have re-read the state in the meantime; a loaded sidebar is not replaced by an old error.
+    if (welcomeChecked) return
     el.sidebarEmpty.hidden = false
-    el.sidebarEmpty.querySelector('.empty-body').textContent = `Could not load state: ${err.message}`
+    el.sidebarEmpty.querySelector('.empty-body').textContent = `${t('web.stateLoadErrorPrefix')}${err.message}`
   })
   subscribe()
 })()
