@@ -134,9 +134,9 @@ Ein Agent mit angehängtem MCP bekommt dieselbe Liste über `list_tools`.
 <details>
 <summary><strong>Installation</strong></summary>
 
-ReevesAgents braucht Node.js `22.12+`, tmux `3.0+` und mindestens eine
-unterstützte Anbieter-CLI, die installiert und eingeloggt ist. Es läuft auf
-macOS, Linux und WSL.
+ReevesAgents braucht Node.js `22.12+`, tmux `3.0+` auf macOS, Linux und WSL sowie mindestens eine
+unterstützte Anbieter-CLI, die installiert und eingeloggt ist. Nativ unter Windows 10 1809 oder neuer
+läuft es über den eingebauten Multiplexer winmux, ohne tmux.
 
 ```sh
 # Homebrew

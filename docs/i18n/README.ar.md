@@ -135,8 +135,8 @@ Ollama نماذج محلية أو سحابية من الطرفية. يستدعي
 <details>
 <summary><strong>التثبيت</strong></summary>
 
-يحتاج ReevesAgents إلى Node.js `22.12+` وtmux `3.0+`، وأداة CLI مدعومة واحدة على
-الأقل من أحد المزوّدين، مثبّتة ومسجَّل الدخول فيها. ويعمل على macOS وLinux وWSL.
+يحتاج ReevesAgents إلى Node.js `22.12+` وtmux `3.0+` على macOS وLinux وWSL، وأداة CLI مدعومة واحدة على
+الأقل من أحد المزوّدين، مثبّتة ومسجَّل الدخول فيها. ويعمل Windows 10 الإصدار 1809 أو أحدث أصلًا عبر أداة winmux المدمجة، ولا يحتاج إلى tmux.
 
 ```sh
 # Homebrew

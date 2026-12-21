@@ -135,8 +135,9 @@ para scripts. Um agente com o MCP associado obtém a mesma lista com
 <details>
 <summary><strong>Instalação</strong></summary>
 
-O ReevesAgents precisa de Node.js `22.12+`, tmux `3.0+` e pelo menos uma CLI de
-fornecedor suportada, instalada e autenticada. Funciona em macOS, Linux e WSL.
+O ReevesAgents precisa de Node.js `22.12+`, tmux `3.0+` em macOS, Linux e WSL, e pelo menos uma CLI de
+fornecedor suportada, instalada e autenticada. No Windows 10 1809 ou posterior funciona nativamente
+com o multiplexador integrado winmux, sem tmux.
 
 ```sh
 # Homebrew

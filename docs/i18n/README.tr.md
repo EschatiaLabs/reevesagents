@@ -134,8 +134,8 @@ durumu listeler: kurulu mu, giriş yapılmış mı (Ollama için: erişilebilir 
 <details>
 <summary><strong>Kurulum</strong></summary>
 
-ReevesAgents için Node.js `22.12+`, tmux `3.0+` ve kurulu, girişi yapılmış en az bir
-desteklenen sağlayıcı CLI'si gerekir. macOS, Linux ve WSL üzerinde çalışır.
+ReevesAgents için Node.js `22.12+`, macOS, Linux ve WSL üzerinde tmux `3.0+` ve kurulu, girişi yapılmış en az bir
+desteklenen sağlayıcı CLI'si gerekir. Windows 10 1809 ve sonrası, yerleşik winmux çoklayıcısı ile yerel olarak çalışır; tmux gerekmez.
 
 ```sh
 # Homebrew

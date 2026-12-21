@@ -135,9 +135,9 @@ liste avec `list_tools`.
 <details>
 <summary><strong>Installation</strong></summary>
 
-ReevesAgents nécessite Node.js `22.12+`, tmux `3.0+` et au moins une CLI de
-fournisseur prise en charge, installée et authentifiée. Il fonctionne sous macOS,
-Linux et WSL.
+ReevesAgents nécessite Node.js `22.12+`, tmux `3.0+` sous macOS, Linux et WSL, et au moins une CLI de
+fournisseur prise en charge, installée et authentifiée. Sous Windows 10 1809 ou version ultérieure,
+il fonctionne nativement avec le multiplexeur intégré winmux, sans tmux.
 
 ```sh
 # Homebrew

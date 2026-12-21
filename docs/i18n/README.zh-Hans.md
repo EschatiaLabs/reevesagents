@@ -118,7 +118,7 @@ ReevesAgents 从设计上就是纯本地的。状态是 `~/.reeves` 下的纯 JS
 <details>
 <summary><strong>安装</strong></summary>
 
-ReevesAgents 需要 Node.js `22.12+`、tmux `3.0+`，以及至少一个装好并完成认证的受支持提供方 CLI。支持 macOS、Linux 和 WSL。
+ReevesAgents 需要 Node.js `22.12+`，以及至少一个装好并完成认证的受支持提供方 CLI。在 macOS、Linux 和 WSL 上还需要 tmux `3.0+`。原生 Windows 10 1809 及更高版本使用内置的 winmux 多路复用器，无需 tmux。
 
 ```sh
 # Homebrew
