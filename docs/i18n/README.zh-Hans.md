@@ -182,6 +182,7 @@ TUI 和 Web UI 驱动的是同一批本地运行：
 | `agents [run-id]` | 列出所有运行里的智能体，或某一次运行里的智能体。 |
 | `open <id>` | 跳到某次运行或某个智能体的 tmux 窗口。 |
 | `peek <agent-id>` | 打印某个智能体最近的输出。 |
+| `wait <agent-id>` | 等待某个智能体空闲，然后打印它最近的输出。 |
 | `send <agent-id> <text...>` | 把文本粘贴给智能体，但不提交。 |
 | `key <agent-id> <key>` | 发送 `enter`、`escape`、方向键、`tab`、`space`、`backspace` 或 `ctrl-c`。 |
 | `interrupt <agent-id>` | 给某个智能体发送 Ctrl-C。 |
@@ -201,9 +202,12 @@ TUI 和 Web UI 驱动的是同一批本地运行：
 | `mcp` | 通过 stdio 启动 MCP 服务器，由宿主 CLI 调用。 |
 | `config [key] [value]` | 查看或修改可编辑的设置。 |
 | `presets` | 列出已保存的运行预设。 |
+| `show-preset <name>` | 显示某个已保存预设中配置的智能体。 |
 | `save-preset` | 把一次正在进行的运行保存为预设。 |
 | `start-preset` | 从预设启动一次运行。 |
 | `delete-preset` | 删除一个预设。 |
+| `flow` | 为一次运行执行开发、审查、修复流程（`start`、`status`、`tick`）。 |
+| `notifications` | 查看通知日志：最近的事件，最新的在前（`list`、`read`）。 |
 | `delete` | 删除一条已结束的智能体记录。需要确认。 |
 | `delete-run` | 删除一次已结束的运行并将其归档。需要确认。 |
 | `history` | 列出已归档的运行。 |

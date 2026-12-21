@@ -199,6 +199,7 @@ Senza argomenti si apre la TUI.
 | `agents [run-id]` | Elenca gli agenti di tutti i run o di un singolo run. |
 | `open <id>` | Porta alla finestra tmux di un run o di un agente. |
 | `peek <agent-id>` | Stampa l'output recente di un agente. |
+| `wait <agent-id>` | Attende che un agente sia inattivo, poi stampa il suo output recente. |
 | `send <agent-id> <text...>` | Incolla testo in un agente senza inviarlo. |
 | `key <agent-id> <key>` | Invia `enter`, `escape`, le frecce, `tab`, `space`, `backspace` o `ctrl-c`. |
 | `interrupt <agent-id>` | Invia Ctrl-C a un agente. |
@@ -218,9 +219,12 @@ Senza argomenti si apre la TUI.
 | `mcp` | Avvia il server MCP su stdio. Lo eseguono le CLI host. |
 | `config [key] [value]` | Mostra o modifica le impostazioni. |
 | `presets` | Elenca i preset di run salvati. |
+| `show-preset <name>` | Mostra gli agenti configurati in un preset salvato. |
 | `save-preset` | Salva un run attivo come preset. |
 | `start-preset` | Avvia un run da un preset. |
 | `delete-preset` | Elimina un preset. |
+| `flow` | Esegue la pipeline di sviluppo, revisione e correzione di un run (`start`, `status`, `tick`). |
+| `notifications` | Mostra il registro delle notifiche: gli eventi recenti, prima i più nuovi (`list`, `read`). |
 | `delete` | Elimina il record di un agente terminato. Chiede conferma. |
 | `delete-run` | Elimina un run terminato e lo archivia. Chiede conferma. |
 | `history` | Elenca i run archiviati. |

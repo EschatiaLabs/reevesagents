@@ -199,6 +199,7 @@ Argümansız çalıştırıldığında TUI açılır.
 | `agents [run-id]` | Tüm run'lardaki ya da tek bir run'daki agent'ları listeler. |
 | `open <id>` | Bir run'ın ya da agent'ın tmux penceresine geçer. |
 | `peek <agent-id>` | Bir agent'ın son çıktısını yazdırır. |
+| `wait <agent-id>` | Bir agent boşta kalana kadar bekler, ardından son çıktısını yazdırır. |
 | `send <agent-id> <text...>` | Bir agent'a metni göndermeden yapıştırır. |
 | `key <agent-id> <key>` | `enter`, `escape`, ok tuşları, `tab`, `space`, `backspace` ya da `ctrl-c` gönderir. |
 | `interrupt <agent-id>` | Bir agent'a Ctrl-C gönderir. |
@@ -218,9 +219,12 @@ Argümansız çalıştırıldığında TUI açılır.
 | `mcp` | MCP sunucusunu stdio üzerinden başlatır. Bunu host CLI'ler çalıştırır. |
 | `config [key] [value]` | Düzenlenebilir ayarları gösterir ya da günceller. |
 | `presets` | Kayıtlı run ön ayarlarını listeler. |
+| `show-preset <name>` | Kayıtlı bir ön ayarda yapılandırılmış agent'ları gösterir. |
 | `save-preset` | Canlı bir run'ı ön ayar olarak kaydeder. |
 | `start-preset` | Bir ön ayardan run başlatır. |
 | `delete-preset` | Bir ön ayarı siler. |
+| `flow` | Bir run için geliştirme, inceleme ve düzeltme akışını yürütür (`start`, `status`, `tick`). |
+| `notifications` | Bildirim günlüğünü gösterir: son olaylar, en yenisi önce (`list`, `read`). |
 | `delete` | Sonlanmış bir agent kaydını siler. Onay ister. |
 | `delete-run` | Sonlanmış bir run'ı siler ve arşivler. Onay ister. |
 | `history` | Arşivlenmiş run'ları listeler. |
