@@ -905,6 +905,48 @@ describe('cli parity', () => {
       })
     })
 
+    it('filters by risk and composes with run, status, and JSON', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      const { createRunApproval, resolveRunApproval } = await import('../src/core/approvals.js')
+      writeRun(makeRun('ap7deadbeef'))
+      writeAgent(makeAgent('ap7-a', 'ap7deadbeef'))
+      writeRun(makeRun('ap8deadbeef'))
+      writeAgent(makeAgent('ap8-a', 'ap8deadbeef'))
+      const high = createRunApproval({ agent_id: 'ap7-a', action: 'deploy', summary: 'ship it', risk: 'high' })
+      const medium = createRunApproval({ agent_id: 'ap7-a', action: 'rollback', summary: 'revert it', risk: 'medium' })
+      const low = createRunApproval({ agent_id: 'ap8-a', action: 'lint', summary: 'format it', risk: 'low' })
+      const deniedHigh = createRunApproval({ agent_id: 'ap7-a', action: 'drop', summary: 'drop it', risk: 'high' })
+      resolveRunApproval(deniedHigh.id, 'denied')
+
+      const byRisk = await runCli(['approvals', '--risk', 'high'])
+      expect(byRisk.out).toContain(high.id.slice(0, 8))
+      expect(byRisk.out).not.toContain(medium.id.slice(0, 8))
+      expect(byRisk.out).not.toContain(low.id.slice(0, 8))
+      expect(byRisk.out).not.toContain(deniedHigh.id.slice(0, 8))
+
+      const omitted = JSON.parse((await runCli(['approvals', '--json'])).out) as Array<{ id: string }>
+      expect(omitted.map(item => item.id).sort()).toEqual([high.id, medium.id, low.id].sort())
+
+      const composed = JSON.parse(
+        (await runCli(['approvals', '--run', 'ap7dead', '--status', 'pending', '--risk', 'high', '--json'])).out,
+      ) as Array<{ id: string; risk: string }>
+      expect(composed.map(item => item.id)).toEqual([high.id])
+      expect(composed.every(item => item.risk === 'high')).toBe(true)
+
+      const deniedByRisk = JSON.parse(
+        (await runCli(['approvals', '--status', 'denied', '--risk', 'high', '--json'])).out,
+      ) as Array<{ id: string }>
+      expect(deniedByRisk.map(item => item.id)).toEqual([deniedHigh.id])
+    })
+
+    it('rejects an unknown risk and lists the allowed values', async () => {
+      await expect(runCli(['approvals', '--risk', 'severe'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringContaining('--risk must be one of low, medium, high'),
+        cliOut: '',
+      })
+    })
+
     it('approve resolves a pending approval', async () => {
       const { writeRun, writeAgent } = await import('../src/core/runs.js')
       const { createRunApproval, readRunApproval } = await import('../src/core/approvals.js')
