@@ -4,10 +4,14 @@
 // Inputs: process.argv. Outputs: the MCP server over stdio, or stdout text/JSON.
 
 import { Command } from 'commander'
+import { realpathSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { runDoctor } from './core/doctor.js'
 import { attach, attachAll, detach, hostStatus, restartHint, verifyServerLaunch } from './mcp/installer.js'
 import { startWinMcpServer } from './mcp/server.js'
 import { REEVESAGENTS_WIN_VERSION } from './version.js'
+
+const ATTACHABLE_HOST_KEYS = 'cc, codex, kimi, qwen, agy, hermes, grok'
 
 const program = new Command()
 
@@ -18,7 +22,7 @@ program
   .addHelpText('after', `
 First steps:
   reevesagents-win doctor       check Node, the ConPTY binding, and which provider CLIs are installed
-  reevesagents-win attach <cli> give a host CLI (cc, codex, kimi, qwen, hermes, grok) the agent-control tools over MCP
+  reevesagents-win attach <cli> give a host CLI (${ATTACHABLE_HOST_KEYS}; opencode requires manual MCP configuration) the agent-control tools over MCP
   reevesagents-win mcp          run the MCP server over stdio (host CLIs launch this for you)`)
 
 function printChecks(checks: ReturnType<typeof runDoctor>['checks']): void {
@@ -64,7 +68,7 @@ program
 
 program
   .command('attach')
-  .argument('[cli]', 'host key (cc, codex, kimi, qwen, hermes, grok); omit to attach all installed hosts')
+  .argument('[cli]', `host key (${ATTACHABLE_HOST_KEYS}; opencode requires manual MCP configuration); omit to attach all installed automatic hosts`)
   .description('attach the reevesagents-win MCP to a host CLI, then verify it can launch')
   .option('--force', 'update an existing Grok user registration in place')
   .action(async (cli: string | undefined, opts: { force?: boolean }) => {
@@ -84,7 +88,7 @@ program
 
 program
   .command('detach')
-  .argument('<cli>', 'host key (cc, codex, kimi, qwen, hermes, grok)')
+  .argument('<cli>', `host key (${ATTACHABLE_HOST_KEYS}; opencode must be removed manually)`)
   .description('detach the reevesagents-win MCP from a host CLI')
   .action((cli: string) => {
     const result = detach(cli)
@@ -129,4 +133,17 @@ program
     await startWinMcpServer()
   })
 
-program.parseAsync()
+// Only auto-run when invoked as the binary, not when imported (e.g. by tests).
+function isEntrypoint(): boolean {
+  const entry = process.argv[1]
+  if (!entry) return false
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(entry)
+  } catch {
+    return false
+  }
+}
+
+export { program }
+
+if (isEntrypoint()) void program.parseAsync()
