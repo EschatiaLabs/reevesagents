@@ -481,6 +481,75 @@ describe('cli parity', () => {
     })
   })
 
+  describe('delete commands --json', () => {
+    it('prints the deleted agent record for delete --yes --json', async () => {
+      const { writeRun, writeAgent, listAgents } = await import('../src/core/runs.js')
+      writeRun(makeRun('dj1'))
+      writeAgent(makeAgent('dj1-a', 'dj1', { ended_at: '2026-01-01T01:00:00.000Z', task_status: 'done' }))
+      const [agent] = listAgents('dj1')
+
+      const { out } = await runCli(['delete', 'dj1-a', '--yes', '--json'])
+      expect(JSON.parse(out)).toEqual(agent)
+      expect(listAgents('dj1')).toHaveLength(0)
+    })
+
+    it('prints the archived history record for delete-run --yes --json', async () => {
+      const { writeRun, listRunHistory } = await import('../src/core/runs.js')
+      writeRun(makeRun('drj1', { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
+
+      const { out } = await runCli(['delete-run', 'drj1', '--yes', '--json'])
+      expect(JSON.parse(out)).toEqual(listRunHistory().find(record => record.id === 'drj1'))
+    })
+
+    it('prints the deleted history record for delete-history --yes --json', async () => {
+      const { writeRun, archiveAndRemoveRun, listRunHistory } = await import('../src/core/runs.js')
+      writeRun(makeRun('dhj1', { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
+      const record = archiveAndRemoveRun('dhj1', 'ended')
+
+      const { out } = await runCli(['delete-history', 'dhj1', '--yes', '--json'])
+      expect(JSON.parse(out)).toEqual(record)
+      expect(listRunHistory()).toHaveLength(0)
+    })
+
+    it('prints the deleted preset for delete-preset --yes --json', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      const { listPresets } = await import('../src/core/store.js')
+      writeRun(makeRun('dpj1'))
+      writeAgent(makeAgent('dpj1-root', 'dpj1', { role: 'root', nickname: 'lead', provider: 'cc', task: '' }))
+      await runCli(['save-preset', 'dpj1', 'json-team'])
+      const preset = listPresets().find(preset => preset.name === 'json-team')
+
+      const { out } = await runCli(['delete-preset', 'json-team', '--yes', '--json'])
+      expect(JSON.parse(out)).toEqual(preset)
+      expect(listPresets()).toHaveLength(0)
+    })
+
+    it('refuses without --yes and prints no JSON on failure', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('dnj1'))
+      writeAgent(makeAgent('dnj1-a', 'dnj1', { ended_at: '2026-01-01T01:00:00.000Z', task_status: 'done' }))
+
+      for (const [args, command] of [
+        [['delete', 'dnj1-a'], 'delete agent'],
+        [['delete-run', 'dnj1'], 'delete run'],
+        [['delete-history', 'dnj1'], 'delete history record'],
+        [['delete-preset', 'dnj1'], 'delete preset'],
+      ] as const) {
+        await expect(runCli([...args, '--json'])).rejects.toMatchObject({
+          message: 'process.exit(1)',
+          cliErr: `refusing to ${command} without --yes or ALLOW_DESTRUCTIVE=1`,
+          cliOut: '',
+        })
+      }
+
+      await expect(runCli(['delete-run', 'dnj1', '--yes', '--json'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/Stop run before deleting/),
+        cliOut: '',
+      })
+    })
+  })
+
   describe('delete agent', () => {
     it('deletes an ended agent with --yes', async () => {
       const { writeRun, writeAgent, listAgents } = await import('../src/core/runs.js')

@@ -193,11 +193,16 @@ export function registerDelete(program: Command): void {
     .command('delete <agent-id>')
     .description('delete an ended agent')
     .option('-y, --yes', 'confirm delete')
+    .option('--json', 'output JSON')
     .action((id, opts) => {
       try {
         requireDestructiveConfirmation(opts, 'delete agent')
         const agent = resolveAgent(id)
         const deleted = deleteAgent(agent.id)
+        if (opts.json) {
+          console.log(JSON.stringify(deleted, null, 2))
+          return
+        }
         console.log(`deleted ${deleted.id.slice(0, 8)}  ${deleted.nickname}`)
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))
