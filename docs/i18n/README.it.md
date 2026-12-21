@@ -58,7 +58,7 @@
 [English](../../README.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md) · **Italiano** · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [简体中文](README.zh-Hans.md) · [العربية](README.ar.md)
 
 ReevesAgents è uno spazio di lavoro locale per le CLI di coding AI. Fa girare
-Claude Code, Codex, OpenCode, Hermes, Kimi, DeepSeek, Qwen, Pi, Aider,
+Claude Code, Codex, OpenCode, Hermes, Oh My Hermes (`omh`), Kimi, DeepSeek, Qwen, Pi, Aider,
 Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe,
 Grok Build, Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI,
 GitHub Copilot CLI, Cursor CLI, Rovo Dev CLI e altre CLI di provider fianco a
@@ -68,6 +68,12 @@ altri.
 
 L'accesso di ogni provider resta nella sua CLI. ReevesAgents tiene il proprio stato in pochi
 file JSON sotto `~/.reeves` e resta attivo solo mentre lo usi tu o una CLI collegata.
+
+Oh My Hermes (`omh`) apre una propria TUI. Il modello e la politica di
+approvazione si impostano dentro OMH. Con OMH, ReevesAgents non incolla alcun
+task iniziale e non preme Invio all'avvio: scrivi tu il task nel pane, oppure
+invialo in modo esplicito con `reevesagents send <agent-id> "text"` e poi
+`reevesagents key <agent-id> enter`.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="Un pannello guida con cornice dorata collegato da sottili fili d'oro a otto pannelli di vetro illuminati, uno per ogni strumento del run">
 

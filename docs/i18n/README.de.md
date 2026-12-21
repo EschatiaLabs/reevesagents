@@ -58,7 +58,7 @@
 [English](../../README.md) · **Deutsch** · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [简体中文](README.zh-Hans.md) · [العربية](README.ar.md)
 
 ReevesAgents ist ein lokaler Workspace für KI-Coding-CLIs. Es lässt Claude Code,
-Codex, OpenCode, Hermes, Kimi, DeepSeek, Qwen, Pi, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
+Codex, OpenCode, Hermes, Oh My Hermes (`omh`), Kimi, DeepSeek, Qwen, Pi, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
 Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
 Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
 Rovo Dev CLI und weitere Anbieter-CLIs nebeneinander in tmux laufen. Du kannst
@@ -68,6 +68,12 @@ ein Agent die übrigen starten, auslesen, lenken und stoppen kann.
 Das Login bleibt in der jeweiligen Anbieter-CLI. ReevesAgents legt seinen eigenen Zustand
 in ein paar einfachen JSON-Dateien unter `~/.reeves` ab und läuft nur, solange du oder eine
 angehängte CLI es nutzt.
+
+Oh My Hermes (`omh`) öffnet seine eigene TUI. Modell und Freigaberegeln stellst
+du direkt in OMH ein. Für OMH fügt ReevesAgents beim Start keine erste Aufgabe ein
+und drückt auch kein Enter: Gib die Aufgabe selbst im Pane ein oder schicke sie
+ausdrücklich mit `reevesagents send <agent-id> "text"` und danach
+`reevesagents key <agent-id> enter`.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="Eine goldgerahmte Leitscheibe, über feine Goldfäden mit acht leuchtenden Glasscheiben verbunden, eine für jedes Tool im Run">
 

@@ -58,7 +58,7 @@
 [English](../../README.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [简体中文](README.zh-Hans.md) · **العربية**
 
 ReevesAgents مساحة عمل محلية لأدوات CLI للبرمجة بالذكاء الاصطناعي. يشغّل
-Claude Code وCodex وOpenCode وHermes وKimi وDeepSeek وQwen وPi وAider
+Claude Code وCodex وOpenCode وHermes وOh My Hermes (`omh`) وKimi وDeepSeek وQwen وPi وAider
 وGemini CLI وAntigravity CLI وCline CLI وCrush وGoose وKilo Code وLetta Code وMistral Vibe
 وGrok Build وKiro CLI وFactory Droid وQoder CLI وWarp وJunie CLI
 وGitHub Copilot CLI وCursor CLI وRovo Dev CLI وغيرها من أدوات CLI للمزوّدين
@@ -69,6 +69,11 @@ MCP الاختياري الخاص به حتى يتمكن وكيل واحد من 
 يبقى تسجيل الدخول إلى كل مزوّد داخل أداة CLI الخاصة به. ويحفظ ReevesAgents حالته
 في بضعة ملفات JSON صِرفة تحت `~/.reeves`، ولا يعمل إلا حين تستخدمه أنت أو أداة CLI
 مربوطة به.
+
+يفتح Oh My Hermes (`omh`) واجهة TUI خاصة به، ويُضبط النموذج وسياسة الموافقات
+من داخل OMH نفسه. ولا يلصق ReevesAgents أي مهمة أولية لـ OMH ولا يضغط Enter عند
+التشغيل: اكتب المهمة بنفسك في اللوحة، أو أرسلها صراحةً بالأمر
+`reevesagents send <agent-id> "text"` ثم `reevesagents key <agent-id> enter`.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="لوحة قائدة بإطار ذهبي تتصل بخيوط ذهبية رفيعة بثماني لوحات زجاجية مضيئة، لوحة لكل أداة في التشغيلة">
 
