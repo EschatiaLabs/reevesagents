@@ -73,7 +73,7 @@ GitHub Copilot CLI, Cursor CLI, Rovo Dev CLI и CLI других провайд�
 Oh My Hermes (`omh`) открывает собственный TUI. Модель и политику
 подтверждений настраивают внутри OMH. Для OMH ReevesAgents не вставляет
 начальную задачу и не нажимает Enter при запуске: введите задачу сами в панели
-или явно отправьте её командой `reevesagents send <agent-id> "text"`, а затем
+или отправьте её явно: сначала `reevesagents send <agent-id> "text"`, затем
 `reevesagents key <agent-id> enter`.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="Ведущая панель в золотой рамке, соединённая тонкими золотыми нитями с восемью светящимися стеклянными панелями, по одной на каждый инструмент запуска">

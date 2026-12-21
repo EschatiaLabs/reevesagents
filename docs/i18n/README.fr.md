@@ -73,7 +73,7 @@ attachée l'utilisez.
 Oh My Hermes (`omh`) ouvre sa propre TUI. Le modèle et la politique
 d'approbation se règlent dans OMH. Pour OMH, ReevesAgents ne colle aucune tâche
 initiale et n'appuie pas sur Entrée au démarrage : saisissez la tâche vous-même
-dans le pane, ou envoyez-la explicitement avec `reevesagents send <agent-id> "text"`
+dans le panneau, ou envoyez-la explicitement avec `reevesagents send <agent-id> "text"`
 puis `reevesagents key <agent-id> enter`.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="Une vitre principale cerclée d'or reliée par de fins fils dorés à huit vitres lumineuses, une par outil du run">

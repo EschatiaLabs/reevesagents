@@ -71,7 +71,7 @@ adjunta.
 
 Oh My Hermes (`omh`) abre su propia TUI. El modelo y la política de aprobaciones
 se configuran dentro de OMH. Con OMH, ReevesAgents no pega ninguna tarea inicial
-ni pulsa Enter al arrancar: escribe tú la tarea en el pane, o envíala de forma
+ni pulsa Enter al arrancar: escribe tú la tarea en el panel, o envíala de forma
 explícita con `reevesagents send <agent-id> "text"` y después
 `reevesagents key <agent-id> enter`.
 

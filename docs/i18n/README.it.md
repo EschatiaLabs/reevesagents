@@ -70,9 +70,9 @@ L'accesso di ogni provider resta nella sua CLI. ReevesAgents tiene il proprio st
 file JSON sotto `~/.reeves` e resta attivo solo mentre lo usi tu o una CLI collegata.
 
 Oh My Hermes (`omh`) apre una propria TUI. Il modello e la politica di
-approvazione si impostano dentro OMH. Con OMH, ReevesAgents non incolla alcun
-task iniziale e non preme Invio all'avvio: scrivi tu il task nel pane, oppure
-invialo in modo esplicito con `reevesagents send <agent-id> "text"` e poi
+approvazione si impostano dentro OMH. Con OMH, ReevesAgents non incolla alcuna
+attività iniziale e non preme Invio all'avvio: scrivi tu l'attività nel pannello,
+oppure inviala in modo esplicito con `reevesagents send <agent-id> "text"` e poi
 `reevesagents key <agent-id> enter`.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="Un pannello guida con cornice dorata collegato da sottili fili d'oro a otto pannelli di vetro illuminati, uno per ogni strumento del run">
