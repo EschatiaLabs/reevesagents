@@ -57,9 +57,11 @@
 
 [English](../../README.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · **简体中文** · [العربية](README.ar.md)
 
-ReevesAgents 是一个面向 AI 编码 CLI 的本地工作区。它把 Claude Code、Codex、OpenCode、Hermes、Kimi、DeepSeek、Qwen、Pi、Aider、Gemini CLI、Antigravity CLI、Cline CLI、Crush、Goose、Kilo Code、Letta Code、Mistral Vibe、Grok Build、Kiro CLI、Factory Droid、Qoder CLI、Warp、Junie CLI、GitHub Copilot CLI、Cursor CLI、Rovo Dev CLI 等提供方 CLI 并排放在 tmux 里运行。你可以把它当作普通的 CLI、TUI 或 Web UI 来用，也可以附加它那个需要手动开启的 MCP，让一个智能体去生成、读取、操控和停止其余的智能体。
+ReevesAgents 是一个面向 AI 编码 CLI 的本地工作区。它把 Claude Code、Codex、OpenCode、Hermes、Oh My Hermes（`omh`）、Kimi、DeepSeek、Qwen、Pi、Aider、Gemini CLI、Antigravity CLI、Cline CLI、Crush、Goose、Kilo Code、Letta Code、Mistral Vibe、Grok Build、Kiro CLI、Factory Droid、Qoder CLI、Warp、Junie CLI、GitHub Copilot CLI、Cursor CLI、Rovo Dev CLI 等提供方 CLI 并排放在 tmux 里运行。你可以把它当作普通的 CLI、TUI 或 Web UI 来用，也可以附加它那个需要手动开启的 MCP，让一个智能体去生成、读取、操控和停止其余的智能体。
 
 提供方的登录始终留在各自的 CLI 里。ReevesAgents 把自己的状态存成 `~/.reeves` 下几个普通的 JSON 文件，只在你或已附加的 CLI 使用它时运行。
+
+**Oh My Hermes（`omh`）。** Oh My Hermes 会打开自己的交互式 TUI。请在 OMH 内部配置模型和审批策略；ReevesAgents 不会把模型、认证、effort 或权限选择转换成 OMH 不支持的参数。初始任务需要手动交付：任务会保持 `queued` 并附带说明，ReevesAgents 不会为 OMH 安排启动时粘贴、按下 Enter 或轮询屏幕。请打开窗格，完成可能出现的会话选择，然后自行输入任务，或明确使用 `reevesagents send <agent-id> "text"`，再执行 `reevesagents key <agent-id> enter`。
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="一块金框主面板通过细金线连接八块发光的玻璃面板，每块代表运行中的一个工具">
 

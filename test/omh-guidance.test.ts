@@ -1,4 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { Command } from 'commander'
 import type { AgentLaunchConfig, SpawnWorkerRequest, StartRunRequest } from '../src/core/runtime.js'
 
@@ -78,5 +80,19 @@ describe('OMH launch guidance', () => {
   it('keeps JSON output free of human guidance', async () => {
     const output = await run(['spawn', 'omh', '--prompt', 'task', '--json'])
     expect(JSON.parse(output)).toMatchObject({ run: { id: fixture.run.id }, agents: [{ provider: 'omh' }] })
+  })
+})
+
+// The English README documents OMH, but the nine translated introductions are separate pages and
+// drifted once already. Keep the provider name, its id and the manual-delivery controls in each one.
+describe('translated README OMH coverage', () => {
+  it.each(['ar', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'tr', 'zh-Hans'])('documents OMH and manual task delivery in README.%s.md', language => {
+    const readme = readFileSync(join(process.cwd(), 'docs', 'i18n', `README.${language}.md`), 'utf-8')
+    expect(readme).toContain('Oh My Hermes')
+    expect(readme).toContain('`omh`')
+    // The task stays queued with a note instead of a scheduled startup paste or keypress.
+    expect(readme).toContain('`queued`')
+    expect(readme).toContain('`reevesagents send <agent-id> "text"`')
+    expect(readme).toContain('`reevesagents key <agent-id> enter`')
   })
 })
