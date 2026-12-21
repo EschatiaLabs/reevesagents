@@ -71,6 +71,7 @@ program
     const results = cli ? [attach(cli, opts.force)] : attachAll(opts.force)
     if (results.length === 0) {
       console.log('no drivable host CLIs are installed')
+      process.exitCode = 1
       return
     }
     for (const result of results) {
@@ -111,6 +112,7 @@ program
     printChecks(checks)
     if (results.length === 0) {
       console.log('no drivable host CLIs are installed; install one and re-run setup')
+      process.exitCode = 1
       return
     }
     for (const result of results) {
