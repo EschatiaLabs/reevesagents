@@ -1151,7 +1151,7 @@ changes a written contract, so the change is deliberate and recorded:
 | `flow_start` | attach a flow to an existing run (`run_id`, `dev`, `review`, `repo`, `review_prompt`) | **shipped**; validates like the CLI; refuses a second flow on the same run (D6) |
 | `flow_add_spec` | queue a block spec file | **shipped**; same validator as §3.2, takes a JSON or markdown path |
 | `flow_step` | one engine step (the `flow tick` equivalent) | **shipped** (block 07); shares the claim protocol, so an MCP step and a cron tick cannot paste twice |
-| `flow_control` | `action: pause \| resume \| stop \| add_spec \| drop_spec` | **shipped** (block 07, `drop_spec` block 65); one tool, five intents, so the surface does not grow five near-identical entries. `stop` needs `confirm: true`, and only a block the engine never dispatched can be dropped — `drop_spec` takes `spec_id`, an optional `reason`, and `confirm: true`, and refuses a dispatched block with `already_dispatched` |
+| `flow_control` | `action: pause \| resume \| stop \| add_spec \| drop_spec \| release_round` | **shipped** (block 07, `drop_spec` block 65); one tool, six intents, so the surface does not grow six near-identical entries. `stop` needs `confirm: true`, and only a block the engine never dispatched can be dropped — `drop_spec` takes `spec_id`, an optional `reason`, and `confirm: true`, and refuses a dispatched block with `already_dispatched`. `release_round` frees a held round and requires a `reason` and `confirm: true` |
 
 - Guardrails, because a host holding these tools can spend money: `flow_step` answers
   `{changed: false, events: []}` when nothing happened, so an agent polling it in a loop is cheap
@@ -1278,7 +1278,7 @@ so two concurrent resolves move the flow once), and only when the flow is still 
 | Web run-card badge + attention | **shipped** (`src/surfaces/webui/state.ts` `WebRun.flow`, `client/app.js`, `client/app.css`) |
 | MCP `flow_status`, `flow_add_spec`, `flow_start` | **shipped** (`src/surfaces/mcp/server.ts`); no tool here ticks a flow on its own |
 | MCP `flow_step` | **shipped** (block 07) — one explicit step per call, same claim protocol as `flow tick`, answers `{changed:false, reason}` on a hold |
-| MCP `flow_control` | **shipped** (block 07) — `pause` / `resume` / `stop` (needs `confirm`) / `add_spec` / `drop_spec` (needs `confirm`; only a block that was never dispatched), answers the status payload |
+| MCP `flow_control` | **shipped** (block 07) — `pause` / `resume` / `stop` (needs `confirm`) / `add_spec` / `drop_spec` (needs `confirm`; only a block that was never dispatched) / `release_round` (needs `reason` and `confirm`), answers the status payload |
 | CLI `flow add-spec` / `drop-spec` / `pause` / `resume` / `stop` / `logs` | **shipped** (block 07; `drop-spec` block 65) |
 | TUI Flow section on the run page (§4.2) | **shipped** (block 17) — `flowSectionLines()` (`src/core/flow-view.ts`) renders state and round budget, the item in flight, queue depth, the waiting item, the attention line and the driver's receipt (`tick last 12s ago · driver …`); every line is capped at 78 columns |
 | `flow-escalated` approval pickup (§4.5) | **shipped** (block 17) — the tick raises one `flow_escalation` approval per episode, approve resumes the flow and re-queues the item, deny closes it with `close_reason`; the decision is only applied on the transition out of `pending` and only to the episode it belongs to |
