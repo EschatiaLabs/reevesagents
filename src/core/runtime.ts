@@ -512,8 +512,10 @@ function createAgentWindow(
         .trim().split(/\s+/).filter(id => /^@\d+$/.test(id) && !previousWindows.has(id))
       // A partial metadata response can still identify our window. With no id,
       // only use a single new window; do not choose between concurrent launches.
-      windowId ??= output.trim().split(/\s+/)[0]
-      const target = created.includes(windowId ?? '') ? windowId : created.length === 1 ? created[0] : undefined
+      windowId ??= output.trim().match(/^@\d+\b/)?.[0]
+      const target = windowId
+        ? created.includes(windowId) ? windowId : undefined
+        : created.length === 1 ? created[0] : undefined
       if (target) driver.tmux(['kill-window', '-t', target])
     } catch { /* preserve the launch error if the server has disappeared */ }
     try { removeAgent(runId, id) } catch { /* preserve the launch error */ }
