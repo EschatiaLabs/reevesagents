@@ -7,7 +7,7 @@ import { accessSync, constants, existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import type { CheckResult, Provider } from '../shared/types.js'
 import { PROVIDER_REGISTRY } from '../shared/provider-registry.js'
-import { detectAvailable } from './availability.js'
+import { detectAvailable, inspectProviderCompatibility, type CompatibilityProbeOptions } from './availability.js'
 import { runsDir, stateRoot } from './registry.js'
 import { resolveLaunchCmd } from '../mcp/installer.js'
 
@@ -71,6 +71,26 @@ function checkProviders(): CheckResult {
   return { name: 'providers', status: noneAvail ? 'fail' : 'ok', detail: statuses }
 }
 
+export function checkProviderCompatibility(options?: CompatibilityProbeOptions): CheckResult {
+  const compatibility = inspectProviderCompatibility(options)
+  const installed = Object.values(compatibility).filter(provider => provider.available)
+  if (installed.length === 0) {
+    return { name: 'provider compat', status: 'warn', detail: 'no installed providers to inspect' }
+  }
+
+  const problems = installed
+    .filter(provider => !provider.ok)
+    .map(provider => `${PROVIDER_REGISTRY[provider.provider].displayName}: ${provider.detail}`)
+  if (problems.length === 0) {
+    return {
+      name: 'provider compat',
+      status: 'ok',
+      detail: `${installed.map(provider => PROVIDER_REGISTRY[provider.provider].displayName).join(', ')} compatible`,
+    }
+  }
+  return { name: 'provider compat', status: 'warn', detail: problems.join('; ') }
+}
+
 function checkPathAccess(name: string, path: string): CheckResult {
   if (!existsSync(path)) return { name, status: 'warn', detail: `${path} (will be created on first use)` }
   try {
@@ -96,13 +116,14 @@ function checkMcpServerCommand(): CheckResult {
   return { name: 'mcp server', status: 'ok', detail: `${cmd.command} ${cmd.args.join(' ')}` }
 }
 
-export function runDoctor(): DoctorResult {
+export function runDoctor(options: { compatibility?: CompatibilityProbeOptions } = {}): DoctorResult {
   return {
     checks: [
       platformSupportCheck(),
       nodeVersionCheck(),
       nodePtyCheck(),
       checkProviders(),
+      checkProviderCompatibility(options.compatibility),
       checkPathAccess('state dir', stateRoot()),
       checkPathAccess('runs dir', runsDir()),
       checkMcpServerCommand(),
