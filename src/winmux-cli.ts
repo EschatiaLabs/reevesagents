@@ -145,9 +145,12 @@ async function runStreaming(socket: Socket): Promise<void> {
       process.exit(f.code ?? 0)
     }
     if (f.t === 'o') {
-      // the pane's ConPTY reports its own size (8;rows;cols t), one row short of
-      // the real terminal; passing that on would shrink it and lose the status row
+      // the pane's ConPTY asks for win32-input-mode (?9001h); passing that on
+      // makes the terminal encode keys so Ctrl-b never arrives as \x02.
+      // It also reports its own size (8;rows;cols t), one row short of the real
+      // terminal; passing that on would shrink the terminal and lose the status row
       const data = Buffer.from(f.d ?? '', 'base64').toString('utf8')
+        .replaceAll('\x1b[?9001h', '')
         // eslint-disable-next-line no-control-regex
         .replace(/\x1b\[8;\d+;\d+t/g, '')
       stdout.write(data)
@@ -193,6 +196,8 @@ async function runStreaming(socket: Socket): Promise<void> {
   }
   stdin.resume()
   process.on('exit', restore)
+  // stay attached: detach, session end and errors all leave via process.exit
+  await new Promise<void>(() => {})
 }
 
 async function main(): Promise<number> {
