@@ -11,6 +11,7 @@ import { colors } from '../../utils/tokens.js'
 import { listAgents, readRun } from '../../../../core/runs.js'
 import { useToast } from '../../contexts/ToastContext.js'
 import { openRunTabs } from '../../../../core/runtime.js'
+import { multiplexerText } from '../../../../utils/display.js'
 import type { RunRecord } from '../../../../core/types.js'
 
 import { flowSectionLines, planAttentionOf } from '../../../../core/flow-view.js'
@@ -29,8 +30,8 @@ const LABELS: Record<RowItem, string> = {
   Back: 'Back',
   '__section__': '',
 }
-const ACTION_LABEL_WIDTH = Math.max(
-  ...Object.values(LABELS).map(label => label.length),
+const actionLabelWidth = (): number => Math.max(
+  ...Object.values(LABELS).map(label => multiplexerText(label).length),
   'Delete Run'.length,
 )
 
@@ -204,7 +205,7 @@ export function Run() {
     const actionLabels: Record<string, string> = {
       Agents: 'view agents',
       Output: 'peek across agents',
-      OpenTabs: isRunEnded ? 'run is ended' : 'switch to this run tmux session',
+      OpenTabs: isRunEnded ? 'run is ended' : multiplexerText('switch to this run tmux session'),
       AddWorker: isRunEnded ? 'run is ended' : 'add an agent to this run',
       StopRun: isRunEnded ? 'delete stopped run' : 'stop the run and move it to history',
       Back: 'return to runs',
@@ -240,11 +241,11 @@ export function Run() {
           <Section label={selectedIdx < 4 ? 'Actions' : 'Lifecycle'} />
           {visibleCompactItems.map(({ item, itemIdx }) => {
             const isDisabledAddWorker = item.action === 'AddWorker' && isRunEnded
-            const primary = item.action === 'StopRun' && isRunEnded ? 'Delete Run' : LABELS[item.action]
+            const primary = item.action === 'StopRun' && isRunEnded ? 'Delete Run' : multiplexerText(LABELS[item.action])
             const hints: Record<RowItem, string> = {
               Agents: `${agents.length} agents`,
               Output: 'peek across all agents',
-              OpenTabs: isRunEnded ? 'run is ended' : 'switch to tmux tabs for this run',
+              OpenTabs: isRunEnded ? 'run is ended' : multiplexerText('switch to tmux tabs for this run'),
               AddWorker: isRunEnded ? 'run is ended' : 'add an agent to this run',
               StopRun: isRunEnded ? 'delete stopped run' : 'stop the run and move it to history',
               Back: 'return to all runs',
@@ -256,7 +257,7 @@ export function Run() {
                 key={item.action}
                 selected={selectedIdx === itemIdx}
                 primary={primary}
-                primaryWidth={ACTION_LABEL_WIDTH}
+                primaryWidth={actionLabelWidth()}
                 hint={hints[item.action]}
                 disabled={isDisabledAddWorker || isDisabledOpenTabs}
                 danger={item.action === 'StopRun'}
@@ -284,12 +285,12 @@ export function Run() {
             }
 
             const isDisabledAddWorker = item.action === 'AddWorker' && isRunEnded
-            const primary = item.action === 'StopRun' && isRunEnded ? 'Delete Run' : LABELS[item.action]
+            const primary = item.action === 'StopRun' && isRunEnded ? 'Delete Run' : multiplexerText(LABELS[item.action])
 
             const hints: Record<RowItem, string> = {
               Agents: `${agents.length} agents`,
               Output: 'peek across all agents',
-              OpenTabs: isRunEnded ? 'run is ended' : 'switch to tmux tabs for this run',
+              OpenTabs: isRunEnded ? 'run is ended' : multiplexerText('switch to tmux tabs for this run'),
               AddWorker: isRunEnded ? 'run is ended' : 'add an agent to this run',
               StopRun: isRunEnded ? 'delete stopped run' : 'stop the run and move it to history',
               Back: 'return to all runs',
@@ -302,7 +303,7 @@ export function Run() {
                 key={item.action}
                 selected={isSelected}
                 primary={primary}
-                primaryWidth={ACTION_LABEL_WIDTH}
+                primaryWidth={actionLabelWidth()}
                 hint={hints[item.action]}
                 disabled={isDisabledAddWorker || isDisabledOpenTabs}
                 danger={item.action === 'StopRun'}

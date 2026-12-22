@@ -15,6 +15,7 @@ import { ru } from '../src/i18n/locales/ru.js'
 import { zhHans } from '../src/i18n/locales/zh-Hans.js'
 import { ar } from '../src/i18n/locales/ar.js'
 import { CONFIG_FIELDS } from '../src/core/config.js'
+import { multiplexerText } from '../src/utils/display.js'
 
 // Every non-English locale, keyed by language code. Imported directly (not through the catalog) so
 // a missing translation cannot hide behind the English fallback.
@@ -270,6 +271,28 @@ describe('TUI phrase parity', () => {
         expect(phrases[phrase], `${code} is missing "${phrase}"`).toBeTruthy()
       }
     }
+  })
+
+  it('translates every multiplexer phrase for tmux and for winmux in every translated locale', () => {
+    const phrases = [
+      'Planned Tmux Windows',
+      'Switch to tmux tabs',
+      'switch to this run tmux session',
+      'switch to tmux tabs for this run',
+      'switch tmux to this agent window',
+      'no tmux window',
+      'live peek of the tmux pane',
+      'tmux window name; letters, digits, dashes',
+    ]
+    for (const { code } of LANGUAGE_OPTIONS.filter(option => option.code !== 'en')) {
+      for (const phrase of phrases) {
+        const translated = LOCALE_PHRASES[code]![phrase]
+        expect(translated, `${code} is missing "${phrase}"`).toContain('tmux')
+        expect(translatePhrase(code, multiplexerText(phrase, 'linux'))).toBe(translated)
+        expect(translatePhrase(code, multiplexerText(phrase, 'win32'))).toBe(translated!.replaceAll('tmux', 'winmux'))
+      }
+    }
+    expect(translatePhrase('en', multiplexerText('Planned Tmux Windows', 'win32'))).toBe('Planned Winmux Windows')
   })
 
   it('defines every Config field label, theme value and hint in every translated locale', () => {

@@ -4,7 +4,7 @@ import type { Command } from 'commander'
 import { runDoctor } from '../../core/doctor.js'
 import { installSkills, skillsStatus, removeSkills } from '../../core/skills.js'
 import { buildOnboardingState, runOnboarding, suggestedAgentPrompt } from '../../core/onboard.js'
-import { providerDisplayName } from '../../utils/display.js'
+import { multiplexerName, providerDisplayName } from '../../utils/display.js'
 
 export function registerSetup(program: Command): void {
   program
@@ -24,7 +24,7 @@ export function registerSetup(program: Command): void {
         const multiplexerMissing = isNativeWindows
           ? 'missing (required; reinstall reevesagents so the optional @lydell/node-pty and @xterm/headless packages install)'
           : 'missing (required; install tmux 3.0+)'
-        console.log(`${(isNativeWindows ? 'winmux' : 'tmux').padEnd(11)}${state.tmuxOk ? 'ok' : multiplexerMissing}`)
+        console.log(`${multiplexerName().padEnd(11)}${state.tmuxOk ? 'ok' : multiplexerMissing}`)
         console.log(`node       ${state.nodeOk ? 'ok' : 'too old (need >=22.12)'}`)
         console.log(`providers  ${state.installedProviders.length > 0 ? state.installedProviders.map(providerDisplayName).join(', ') : 'none installed'}`)
 

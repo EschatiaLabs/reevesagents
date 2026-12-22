@@ -12,7 +12,7 @@ import { useToast } from '../../contexts/ToastContext.js'
 import { translatePhrase } from '../../../../i18n/catalog.js'
 import { useLanguage } from '../../contexts/LanguageContext.js'
 import { colors, space } from '../../utils/tokens.js'
-import { modelBadgeLabel, modelColor, providerColor, providerDisplayName } from '../../../../utils/display.js'
+import { modelBadgeLabel, modelColor, multiplexerText, providerColor, providerDisplayName } from '../../../../utils/display.js'
 import { loadConfig } from '../../../../core/config.js'
 import { findAgent, readRun } from '../../../../core/runs.js'
 import { peekAgent, openAgent } from '../../../../core/runtime.js'
@@ -167,14 +167,14 @@ export function AgentOutput() {
   const isHeadless = !!agent.headless
   const isAgentEnded = agent.ended_at !== null
   const canOpenAgent = !isAgentEnded && !isHeadless && !!agent.tmux_window_id
-  const openDisabledHint = isAgentEnded ? 'agent has ended' : 'no tmux window'
+  const openDisabledHint = isAgentEnded ? 'agent has ended' : multiplexerText('no tmux window')
   let statusContext = `${agent.nickname} · ${t('runtime.output')}`
   if (selected?.type === 'pagination') {
     statusContext = t('runtime.outputPageNav', { page: activePage, total: totalPages })
   } else if (selected?.type === 'action') {
     const actionLabels: Record<RowItem, string> = {
       RefreshNow: 'fetch output now',
-      OpenCLI: canOpenAgent ? 'switch tmux to this agent window' : openDisabledHint,
+      OpenCLI: canOpenAgent ? multiplexerText('switch tmux to this agent window') : openDisabledHint,
       Back: 'return to agent detail',
     }
     statusContext = actionLabels[selected.action]
@@ -249,7 +249,7 @@ export function AgentOutput() {
 
           const hints: Record<RowItem, string> = {
             RefreshNow: 'fetch output now',
-            OpenCLI: canOpenAgent ? 'switch tmux to this agent window' : openDisabledHint,
+            OpenCLI: canOpenAgent ? multiplexerText('switch tmux to this agent window') : openDisabledHint,
             Back: 'return to agent detail',
           }
 
