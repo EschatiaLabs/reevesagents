@@ -403,6 +403,11 @@ export function deleteAgent(agentId: string): AgentRecord {
   })
 }
 
+// Launch rollback only: the caller has already removed this agent's window.
+export function removeAgent(runId: string, agentId: string): void {
+  withRunsLock(() => rmSync(agentPath(runId, agentId), { force: true }))
+}
+
 export function deleteRunHistory(runId: string): void {
   withRunsLock(() => {
     rmSync(runHistoryPath(runId), { force: true })

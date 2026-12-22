@@ -203,6 +203,41 @@ function wireTmuxWithMissing(missingBins: string[]): void {
 }
 
 describe('cli parity', () => {
+  it.each([
+    ['add', false], ['add', true], ['spawn', false], ['spawn', true],
+  ] as const)('rolls back a failed %s batch (json=%s) without partial output', async (command, json) => {
+    wireTmux()
+    const original = execFileSync.getMockImplementation()!
+    const windows = new Set(['@0', '@1'])
+    let launches = 0
+    execFileSync.mockImplementation((file: string, args: string[]) => {
+      const normalized = tmuxCallArgs([file, args])
+      const cmd = tmuxCmdName([file, args])
+      if (cmd === 'new-window') {
+        if (++launches === 2) throw new Error('second launch failed')
+        windows.add('@2')
+        return '@2 %2'
+      }
+      if (cmd === 'list-windows') return [...windows].join('\n')
+      if (cmd === 'kill-window') {
+        windows.delete(normalized[normalized.indexOf('-t') + 1]!)
+        return ''
+      }
+      return original(file, args)
+    })
+    const { writeRun, writeAgent, listAgents, readRun } = await import('../src/core/runs.js')
+    writeRun(makeRun('rr', { working_dir: tmpDir }))
+    writeAgent(makeAgent('rr-root', 'rr', { role: 'root', working_dir: tmpDir }))
+    const beforeRun = readRun('rr')
+    const beforeAgents = listAgents('rr')
+    await expect(runCli([command, 'cc:first', 'cc:second', '--run', 'rr', ...(json ? ['--json'] : [])])).rejects.toMatchObject({
+      message: 'process.exit(1)', cliErr: 'second launch failed', cliOut: '',
+    })
+    expect(windows).toEqual(new Set(['@0', '@1']))
+    expect(readRun('rr')).toEqual(beforeRun)
+    expect(listAgents('rr')).toEqual(beforeAgents)
+  })
+
   describe('spawn options', () => {
     it('describes the provider checks in spawn help', async () => {
       const program = await loadCli()
