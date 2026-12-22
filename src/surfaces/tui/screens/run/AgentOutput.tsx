@@ -16,7 +16,7 @@ import { modelBadgeLabel, modelColor, providerColor, providerDisplayName } from 
 import { loadConfig } from '../../../../core/config.js'
 import { findAgent, readRun } from '../../../../core/runs.js'
 import { peekAgent, openAgent } from '../../../../core/runtime.js'
-import type { AgentRecord } from '../../../../core/types.js'
+import type { AgentRecord, RunRecord } from '../../../../core/types.js'
 const DETAIL_LINES = 50
 const ACTION_LABEL_WIDTH = Math.max('Refresh Now'.length, 'Open Agent'.length, 'Back'.length)
 
@@ -36,14 +36,14 @@ export function AgentOutput() {
   const visibleLineCount = compactBody
     ? Math.max(1, Math.min(DETAIL_LINES, bodyRows - 6))
     : Math.max(3, Math.min(DETAIL_LINES, bodyRows - 8))
-  const [agent] = useState<AgentRecord | null>(() =>
+  const [agent, setAgent] = useState<AgentRecord | null>(() =>
     selectedAgentId ? (() => { try { return findAgent(selectedAgentId) } catch { return null } })() : null
   )
-  const [run] = useState<any | null>(() =>
+  const [run, setRun] = useState<RunRecord | null>(() =>
     agent ? (() => { try { return readRun(agent.run_id) } catch { return null } })() : null
   )
   const [output, setOutput] = useState(() =>
-    agent ? (() => { try { return peekAgent(agent.id, DETAIL_LINES) } catch { return '(error fetching output)' } })() : ''
+    agent && run ? (() => { try { return peekAgent(agent.id, DETAIL_LINES) } catch { return '(error fetching output)' } })() : ''
   )
   const [selectedIdx, setSelectedIdx] = useState(0)
   const [page, setPage] = useState(Number.MAX_SAFE_INTEGER)
@@ -69,9 +69,27 @@ export function AgentOutput() {
   const actionItems = items.filter((item): item is Extract<SelectableItem, { type: 'action' }> => item.type === 'action')
 
   function refreshOutput(): void {
-    if (!agent) return
+    if (!selectedAgentId) {
+      setAgent(null)
+      setRun(null)
+      setOutput('')
+      return
+    }
+    let nextAgent: AgentRecord
+    let nextRun: RunRecord
     try {
-      const peek = peekAgent(agent.id, DETAIL_LINES)
+      nextAgent = findAgent(selectedAgentId)
+      nextRun = readRun(nextAgent.run_id)
+    } catch {
+      setAgent(null)
+      setRun(null)
+      setOutput('')
+      return
+    }
+    setAgent(nextAgent)
+    setRun(nextRun)
+    try {
+      const peek = peekAgent(nextAgent.id, DETAIL_LINES)
       setOutput(peek)
     } catch {
       setOutput('(error fetching output)')
@@ -80,9 +98,10 @@ export function AgentOutput() {
 
   useEffect(() => {
     refreshOutput()
+    if (!selectedAgentId) return
     const timer = setInterval(refreshOutput, loadConfig().global.peek_interval_ms)
     return () => clearInterval(timer)
-  }, [agent?.id])
+  }, [selectedAgentId])
 
   useEffect(() => {
     setPage(totalPages)

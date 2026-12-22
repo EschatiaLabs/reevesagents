@@ -1,6 +1,6 @@
 // Agent prompt/status: read-only view of the saved initial prompt and status.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Box, Text, useInput } from 'ink'
 import { Frame } from '../../components/Frame.js'
 import { Row } from '../../components/Row.js'
@@ -12,15 +12,39 @@ import { colors } from '../../utils/tokens.js'
 import { findAgent, readRun } from '../../../../core/runs.js'
 import type { AgentRecord } from '../../../../core/types.js'
 
+const REFRESH_INTERVAL_MS = 5000
+
 export function AgentTask() {
   const { selectedAgentId, pop } = useRouter()
   const { language, t } = useLanguage()
-  const [agent] = useState<AgentRecord | null>(() =>
+  const [agent, setAgent] = useState<AgentRecord | null>(() =>
     selectedAgentId ? (() => { try { return findAgent(selectedAgentId) } catch { return null } })() : null
   )
-  const [run] = useState<{ name: string } | null>(() =>
+  const [run, setRun] = useState<{ name: string } | null>(() =>
     agent ? (() => { try { return readRun(agent.run_id) } catch { return null } })() : null
   )
+
+  useEffect(() => {
+    if (!selectedAgentId) {
+      setAgent(null)
+      setRun(null)
+      return
+    }
+    const refresh = (): void => {
+      try {
+        const nextAgent = findAgent(selectedAgentId)
+        const nextRun = readRun(nextAgent.run_id)
+        setAgent(nextAgent)
+        setRun(nextRun)
+      } catch {
+        setAgent(null)
+        setRun(null)
+      }
+    }
+    refresh()
+    const timer = setInterval(refresh, REFRESH_INTERVAL_MS)
+    return () => clearInterval(timer)
+  }, [selectedAgentId])
 
   useInput((_input, key) => {
     if (key.return || key.escape || key.backspace) {
