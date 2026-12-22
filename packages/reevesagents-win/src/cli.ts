@@ -4,12 +4,13 @@
 // Inputs: process.argv. Outputs: the MCP server over stdio, or stdout text/JSON.
 
 import { Command } from 'commander'
+import { pathToFileURL } from 'node:url'
 import { runDoctor } from './core/doctor.js'
 import { attach, attachAll, detach, hostStatus, restartHint, verifyServerLaunch } from './mcp/installer.js'
 import { startWinMcpServer } from './mcp/server.js'
 import { REEVESAGENTS_WIN_VERSION } from './version.js'
 
-const program = new Command()
+export const program = new Command()
 
 program
   .name('reevesagents-win')
@@ -67,28 +68,58 @@ program
   .argument('[cli]', 'host key (cc, codex, kimi, qwen, hermes, grok); omit to attach all installed hosts')
   .description('attach the reevesagents-win MCP to a host CLI, then verify it can launch')
   .option('--force', 'update an existing Grok user registration in place')
-  .action(async (cli: string | undefined, opts: { force?: boolean }) => {
-    const results = cli ? [attach(cli, opts.force)] : attachAll(opts.force)
+  .option('--json', 'output raw JSON')
+  .action(async (cli: string | undefined, opts: { force?: boolean; json?: boolean }) => {
+    let results: ReturnType<typeof attachAll>
+    try {
+      results = cli ? [attach(cli, opts.force)] : attachAll(opts.force)
+    } catch (err) {
+      if (!opts.json) throw err
+      console.log(JSON.stringify({ ok: false, attached: [], verify: null, error: err instanceof Error ? err.message : String(err) }, null, 2))
+      process.exitCode = 1
+      return
+    }
     if (results.length === 0) {
-      console.log('no drivable host CLIs are installed')
+      // Nothing to attach: keep the existing success exit code and do not launch a
+      // verification that the text mode never attempted either.
+      if (opts.json) console.log(JSON.stringify({ ok: true, attached: [], verify: null }, null, 2))
+      else console.log('no drivable host CLIs are installed')
+      return
+    }
+    const verified = await verifyServerLaunch()
+    const ok = results.some(result => result.ok) && verified.ok
+    if (opts.json) {
+      // One document for a script: every attempt, the launch check, and the same
+      // overall result the exit code reports.
+      console.log(JSON.stringify({ ok, attached: results, verify: verified }, null, 2))
+      if (!ok) process.exitCode = 1
       return
     }
     for (const result of results) {
       console.log(`  ${result.ok ? 'ok' : 'FAIL'} ${result.label}: ${result.message}`)
       if (result.ok) console.log(`       ${restartHint(result.key)}`)
     }
-    const verified = await verifyServerLaunch()
     console.log(verified.ok ? `  server launch verified: ${verified.detail}` : `  server launch FAILED: ${verified.detail}`)
-    if (!results.some(result => result.ok) || !verified.ok) process.exitCode = 1
+    if (!ok) process.exitCode = 1
   })
 
 program
   .command('detach')
   .argument('<cli>', 'host key (cc, codex, kimi, qwen, hermes, grok)')
   .description('detach the reevesagents-win MCP from a host CLI')
-  .action((cli: string) => {
-    const result = detach(cli)
-    console.log(`  ${result.ok ? 'ok' : 'FAIL'} ${result.label}: ${result.message}`)
+  .option('--json', 'output raw JSON')
+  .action((cli: string, opts: { json?: boolean }) => {
+    let result: ReturnType<typeof detach>
+    try {
+      result = detach(cli)
+    } catch (err) {
+      if (!opts.json) throw err
+      console.log(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }, null, 2))
+      process.exitCode = 1
+      return
+    }
+    if (opts.json) console.log(JSON.stringify(result, null, 2))
+    else console.log(`  ${result.ok ? 'ok' : 'FAIL'} ${result.label}: ${result.message}`)
     if (!result.ok) process.exitCode = 1
   })
 
@@ -129,4 +160,9 @@ program
     await startWinMcpServer()
   })
 
-program.parseAsync()
+// Run only when this file is the process entry point. Tests import `program` and
+// drive it with parseAsync directly, so importing the module must not parse argv.
+const entry = process.argv[1]
+if (entry && import.meta.url === pathToFileURL(entry).href) {
+  await program.parseAsync()
+}
