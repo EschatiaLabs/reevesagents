@@ -15,7 +15,7 @@
 
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { join, relative, isAbsolute } from 'node:path'
+import { join, relative, isAbsolute, sep } from 'node:path'
 import type { ParsedItem, Plan, PlanDocument } from './plan.js'
 import { parsePlanDocument, planExists, readPlan } from './plan.js'
 import { readFlow, saveFlow } from './flow-store.js'
@@ -84,7 +84,7 @@ function probeDocument(repo: string, sourcePath: string): DocumentProbe {
   if (!wanted || isAbsolute(wanted)) return { ok: false, reason: `the plan document ${displayPath(sourcePath)} is not inside the project` }
   const target = join(repo, wanted)
   const inside = relative(repo, target)
-  if (inside === '' || inside.startsWith('..') || isAbsolute(inside)) {
+  if (inside === '' || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
     return { ok: false, reason: `the plan document ${displayPath(sourcePath)} is not inside the project` }
   }
   try {

@@ -240,6 +240,26 @@ describe('the mark is best effort, and retried when it could not be written (blo
     expect(result.status).toBe('applied')
   })
 
+  it('marks a plan whose filename starts with two dots but stays inside the project', () => {
+    writeFileSync(join(repo, '..plan.md'), DOC, 'utf-8')
+    git('add', '--', '..plan.md')
+    git('commit', '-qm', 'docs: add a dot-dot plan')
+    const created = createPlan({ run_id: 'run-1', source_path: '..plan.md', text: DOC, now: NOW, at: AT })
+    const plan: Plan = {
+      ...created.plan,
+      items: created.plan.items.map(item => (item.id === 'P1.1' ? { ...item, status: 'reviewing' as const } : item)),
+    }
+    seed(plan, reviewingState())
+
+    const outcome = markPlanItems({ repo, source_path: plan.source_path, ids: ['P1.1'], plan, tree_clean: true })
+
+    expect(outcome.failures).toEqual([])
+    expect(outcome.marked).toEqual([{ id: 'P1.1', line: 3 }])
+    expect(readFileSync(join(repo, '..plan.md'), 'utf-8')).toContain('- [x] **P1.1** — first item')
+    expect(git('log', '-1', '--format=%s')).toBe('chore(flow): mark P1.1 done in the plan')
+    expect(git('status', '--porcelain')).toBe('')
+  })
+
   it('refuses a document outside the project, and says so', () => {
     const outside = join(root, 'elsewhere.md')
     writeFileSync(outside, DOC, 'utf-8')
