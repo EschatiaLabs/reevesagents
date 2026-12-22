@@ -188,8 +188,10 @@ export function markPlanItems(options: MarkPlanOptions): MarkPlanOutcome {
     const sha = git(options.repo, ['rev-parse', 'HEAD']).trim()
     return { ...outcome, marked, sha, failures: outcome.failures }
   } catch (err) {
-    // Nothing was committed, so the file goes back to what it was: a mark that cannot be committed must not leave the
-    // repository dirty behind it.
+    // Nothing was committed, so the document and its index entry go back to what they were: a mark that cannot be
+    // committed must not leave the repository dirty behind it. Only this document is unstaged, so unrelated index state
+    // stays as it was.
+    try { git(options.repo, ['reset', '-q', 'HEAD', '--', target]) } catch { /* the tree is dirty either way; the journal says so */ }
     try { writeFileSync(target, raw, 'utf-8') } catch { /* the tree is dirty either way; the journal says so */ }
     const reason = err instanceof Error ? err.message.split('\n')[0]!.trim() : String(err)
     return {

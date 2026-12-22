@@ -7,7 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createFlowState } from '../src/core/flow.js'
@@ -262,6 +262,30 @@ describe('the mark is best effort, and retried when it could not be written (blo
     expect(again.marked).toEqual([])
     expect(again.already).toEqual(['P1.1'])
     expect(git('rev-parse', 'HEAD')).toBe(head)
+  })
+
+  it('restores the document and its index entry when the commit is rejected', () => {
+    seed(planWith(['P1.1', 'P1.2']), reviewingState())
+    // A hook that refuses every commit: `git add` has already staged the ticked document when the commit fails.
+    const hook = join(repo, '.git', 'hooks', 'pre-commit')
+    writeFileSync(hook, '#!/bin/sh\nexit 1\n', 'utf-8')
+    chmodSync(hook, 0o755)
+
+    const outcome = markPlanItems({
+      repo, source_path: DOC_PATH, ids: ['P1.1', 'P1.2'], plan: readPlan('run-1'), tree_clean: true,
+    })
+
+    // The ticked bytes are gone from the worktree and from the index, so a retry is not blocked by a dirty tree.
+    expect(document()).toBe(DOC)
+    expect(() => git('diff', '--exit-code')).not.toThrow()
+    expect(() => git('diff', '--cached', '--exit-code')).not.toThrow()
+    expect(git('status', '--porcelain')).toBe('')
+    expect(outcome.marked).toEqual([])
+    expect(outcome.sha).toBeNull()
+    expect(outcome.failures).toEqual([
+      { id: 'P1.1', reason: expect.stringContaining('git commit failed') },
+      { id: 'P1.2', reason: expect.stringContaining('git commit failed') },
+    ])
   })
 
   it('never ticks a line that belongs to another item', () => {
