@@ -96,15 +96,36 @@ function warnObsoleteSettings(raw: unknown): void {
   process.stderr.write(`${OBSOLETE_TICK_KEY} is ignored: the flow driver is the external ticker (reeves-flow-tick.timer / cron)\n`)
 }
 
+const warnedConfigFailures = new Set<string>()
+
+function warnIgnoredConfig(path: string, reason: string): void {
+  const warning = `Ignoring config ${path}: ${reason}. Using defaults.\n`
+  if (warnedConfigFailures.has(warning)) return
+  warnedConfigFailures.add(warning)
+  process.stderr.write(warning)
+}
+
 export function loadConfig(): Config {
+  const path = configPath()
+  let content: string
   try {
-    const content = readFileSync(configPath(), 'utf-8')
-    const raw: unknown = JSON.parse(content)
-    warnObsoleteSettings(raw)
-    return mergeDefaults(raw)
-  } catch {
+    content = readFileSync(path, 'utf-8')
+  } catch (error) {
+    const code = (error as { code?: string }).code
+    if (code !== 'ENOENT') warnIgnoredConfig(path, code ? `cannot read file (${code})` : 'cannot read file')
     return defaultConfig()
   }
+
+  let raw: unknown
+  try {
+    raw = JSON.parse(content)
+  } catch {
+    // Parser messages can quote secrets from the config.
+    warnIgnoredConfig(path, 'invalid JSON')
+    return defaultConfig()
+  }
+  warnObsoleteSettings(raw)
+  return mergeDefaults(raw)
 }
 
 export function saveConfig(cfg: Config): string {
