@@ -18,9 +18,9 @@ vi.mock('../src/core/runtime.js', async original => {
         nickname: config.nickname ?? config.provider, role: index === 0 ? 'root' : 'worker',
       })),
     })),
-    spawnWorker: vi.fn((config: SpawnWorkerRequest) => ({
+    spawnWorkers: vi.fn((configs: SpawnWorkerRequest[]) => configs.map(config => ({
       id: 'agent_guidance_added', provider: config.provider, nickname: config.nickname ?? config.provider, role: 'worker',
-    })),
+    }))),
   }
 })
 vi.mock('../src/surfaces/cli/helpers.js', async original => {
