@@ -359,3 +359,35 @@ export function paneCommandName(shellCommand: string | null): string {
   const norm = token.replace(/\\/g, '/')
   return norm.slice(norm.lastIndexOf('/') + 1).replace(/\.exe$/i, '') || 'cmd'
 }
+
+// ---------------------------------------------------------------- attach lifecycle
+
+export interface AttachSocketLike {
+  on(_event: 'error' | 'end' | 'close', _listener: () => void): unknown
+  destroy(): unknown
+}
+
+export interface AttachClientEntry<S extends AttachSocketLike = AttachSocketLike> {
+  socket: S
+  session: string
+}
+
+export function bindAttachSocketCleanup(socket: Pick<AttachSocketLike, 'on'>, onDetach: () => void): void {
+  socket.on('error', onDetach)
+  socket.on('end', onDetach)
+  socket.on('close', onDetach)
+}
+
+export function detachAttachClient<S extends AttachSocketLike>(
+  clients: AttachClientEntry<S>[],
+  sessions: WMSession[],
+  socket: S,
+): AttachClientEntry<S>[] {
+  const client = clients.find(x => x.socket === socket)
+  if (!client) return clients
+  const session = sessions.find(s => s.name === client.session)
+  if (session && session.attached > 0) session.attached--
+  const next = clients.filter(x => x !== client)
+  try { socket.destroy() } catch { /* gone */ }
+  return next
+}
