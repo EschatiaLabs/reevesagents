@@ -66,6 +66,9 @@
     'web.permissionMode': 'Permission mode',
     'web.askFirst': 'Ask first',
     'web.askFirstMeta': 'Keep provider approval prompts',
+    'web.shortcutPreviousNext': 'Previous/next agent',
+    'web.shortcutOpen': 'Open focused agent',
+    'web.shortcutExitTerminal': 'Focus agent card; first Esc is sent',
     'web.skipPrompts': 'Skip prompts',
     'web.skipPromptsMeta': 'Use only in trusted workspaces',
     'web.agentName': 'Agent name',
@@ -266,6 +269,7 @@
     brandDuck: document.getElementById('brand-duck'),
     languageLabel: document.getElementById('language-label'),
     languageSelect: document.getElementById('language-select'),
+    stage: document.getElementById('stage'),
     stageTitle: document.getElementById('stage-title'),
     stageSub: document.getElementById('stage-sub'),
     stageStatus: document.getElementById('stage-status'),
@@ -2030,6 +2034,7 @@
     const open = document.createElement('button')
     open.className = 'card-main'
     open.type = 'button'
+    open.dataset.agentId = agent.id
 
     const avatar = document.createElement('span')
     avatar.className = 'avatar'
@@ -2179,7 +2184,10 @@
   }
 
   function attach(id) {
-    if (session && session.id === id) return
+    if (session && session.id === id) {
+      session.term.focus()
+      return
+    }
     const found = findAgent(id)
     if (found && !found.terminal.canAttach) {
       showUnavailableAgent(id, found)
@@ -2567,6 +2575,9 @@
       [t('web.aboutInterface'), t('web.aboutInterfaceValue')],
       [t('web.aboutRuntime'), t('web.aboutRuntimeValue')],
       [t('web.aboutProviders'), providers.map(p => p.name).join(', ') || t('web.aboutProvidersNone')],
+      [t('web.shortcutPreviousNext'), 'Alt + Shift + ← / →'],
+      [t('web.shortcutOpen'), 'Enter'],
+      [t('web.shortcutExitTerminal'), 'Esc, Esc (≤ 500 ms)'],
       [t('web.aboutLicense'), 'Apache-2.0'],
     ]
     for (const [label, value] of rows) {
@@ -3054,6 +3065,81 @@
     }
   }
 
+  // --- keyboard shortcuts ---------------------------------------------------
+
+  const TERMINAL_ESCAPE_WINDOW_MS = 500
+  let lastTerminalEscape = null
+
+  function agentButtons() {
+    return [...el.sidebarList.querySelectorAll('.card-main:not(:disabled)')]
+  }
+
+  function handleAgentKeydown(ev) {
+    const target = ev.target
+    if (!target) return
+
+    if (el.termHost.contains(target)) {
+      const plainEscape = ev.key === 'Escape' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey
+        && !ev.repeat && !ev.isComposing
+      if (!plainEscape) {
+        lastTerminalEscape = null
+        return
+      }
+      const now = window.performance.now()
+      const elapsed = lastTerminalEscape === null ? Infinity : now - lastTerminalEscape
+      if (elapsed >= 0 && elapsed <= TERMINAL_ESCAPE_WINDOW_MS) {
+        lastTerminalEscape = null
+        ev.preventDefault()
+        ev.stopPropagation()
+        const activeId = session ? session.id : selectedId
+        const buttons = agentButtons()
+        const destination = buttons.find(button => button.dataset.agentId === activeId) || buttons[0]
+        if (destination) destination.focus()
+        else el.stage.focus()
+      } else {
+        lastTerminalEscape = now
+      }
+      return
+    }
+    lastTerminalEscape = null
+
+    if (ev.defaultPrevented || document.querySelector('dialog[open]')) return
+    if (typeof target.closest !== 'function') return
+    if (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+
+    const moving = ev.altKey && ev.shiftKey && !ev.ctrlKey && !ev.metaKey
+      && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')
+    if (moving) {
+      const buttons = agentButtons()
+      if (buttons.length === 0) return
+      ev.preventDefault()
+      ev.stopPropagation()
+      if (ev.repeat) return
+      const card = target.closest('.card')
+      const focused = target.closest('.card-main') || (card && card.querySelector('.card-main'))
+      const activeId = session ? session.id : selectedId
+      const selected = buttons.find(button => button.dataset.agentId === activeId)
+      const current = buttons.indexOf(focused)
+      const selectedIndex = current >= 0 ? current : buttons.indexOf(selected)
+      const delta = ev.key === 'ArrowRight' ? 1 : -1
+      const start = selectedIndex >= 0 ? selectedIndex : delta > 0 ? -1 : 0
+      const next = buttons[(start + delta + buttons.length) % buttons.length]
+      next.focus()
+      return
+    }
+
+    const activating = ev.key === 'Enter' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey
+    if (!activating) return
+    const card = target.closest('.card')
+    if (!card || target !== card) return
+    const open = card.querySelector('.card-main:not(:disabled)')
+    if (!open) return
+    ev.preventDefault()
+    ev.stopPropagation()
+    if (ev.repeat) return
+    open.click()
+  }
+
   // --- wire up --------------------------------------------------------------
 
   el.newAgentBtn.addEventListener('click', () => openAgentDialog(preferredRunId()))
@@ -3186,6 +3272,8 @@
   // A second of local clock for the driver line only. It touches `#plan-ticks` and nothing else: the cards are rebuilt
   // when the state changes, never because time passed (block 71).
   globalThis.setInterval(updatePlanTicksClock, 1000)
+  // Capture the double-Escape exit before xterm sees it; every other terminal key returns untouched above.
+  document.addEventListener('keydown', handleAgentKeydown, true)
   document.addEventListener('visibilitychange', () => {
     // A tab that slept comes back with a stale countdown; the marks and the corrected clock fix it without a request.
     if (!document.hidden) updatePlanTicksClock()
