@@ -264,6 +264,22 @@ describe('TUI phrase parity', () => {
     'Checks',
   ]
 
+  it('defines every fixed hint on the Agent Detail and Agent Output screens in every translated locale', () => {
+    const hints = [
+      'view recent output', 'view initial prompt and status', 'switch to this agent window',
+      'agent has ended', 'no tmux window', 'fetch output now',
+      'live peek of the tmux pane', 'no output', 'initial prompt and status', 'switch tmux to this agent window',
+      'stop this agent', 'stop workers first', 'delete stopped agent',
+      'return to agents list', 'return to agent detail',
+    ]
+    for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {
+      for (const hint of hints) {
+        expect(phrases[hint], `${code} is missing "${hint}"`).toBeTruthy()
+        expect(phrases[hint], `${code} "${hint}" still holds the English source`).not.toBe(hint)
+      }
+    }
+  })
+
   it('defines the launch flags field, status hints and section titles in every translated locale', () => {
     for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {
       for (const phrase of NEW_RUN_AND_STATUS_PHRASES) {
