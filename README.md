@@ -23,6 +23,7 @@
   <a href="https://github.com/EschatiaLabs/reevesagents/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22"><img alt="Help wanted issues" src="https://img.shields.io/github/issues/EschatiaLabs/reevesagents/help%20wanted?style=flat-square&label=help%20wanted&color=1A202C"></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img alt="ReevesAgents downloads on npm" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmertkayacs%2Fmertkayacs%2Fdata%2Ftotals.json&query=%24.projects.reevesagents.byPlatform.npm&label=downloads&style=flat-square&color=8A6D3B&logo=npm&logoColor=white"></a>
   <a href="https://glama.ai/mcp/servers/mertkayacs/reevesagents"><img alt="Listed on Glama" src="https://img.shields.io/badge/Glama-listed-1A202C?style=flat-square"></a>
+  <a href="https://hol.org/registry/plugins/EschatiaLabs%2Freevesagents"><img alt="Listed on HOL Registry" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fhol.org%2Fapi%2Fregistry%2Fbadges%2Fplugin%3Fslug%3DEschatiaLabs%252Freevesagents%26metric%3Dlisted&style=flat-square"></a>
 </p>
 
 <p align="center">

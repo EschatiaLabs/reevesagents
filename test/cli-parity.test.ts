@@ -1110,6 +1110,47 @@ describe('cli parity', () => {
       expect(text).toMatch(/^fb-cx\s+fb\s+worker\s+blocked\s+/)
     })
 
+    it('sweeps attention before listing and names what a waiting agent needs', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      const stored = { detail: 'old prompt', since: '2026-01-01T00:00:02.000Z' }
+      writeRun(makeRun('at'))
+      writeAgent(makeAgent('at-new', 'at', { provider: 'opencode', tmux_pane_id: '%1', task_note: 'my note' }))
+      writeAgent(makeAgent('at-old', 'at', { provider: 'opencode', tmux_pane_id: '%2', attention: { reason: 'approval', ...stored } }))
+      writeAgent(makeAgent('at-idle', 'at', { provider: 'opencode', tmux_pane_id: '%3' }))
+      const prompt = ['Permission required', '$ rm -rf build', 'Allow once  Allow always  Reject'].join('\n')
+      execFileSync.mockImplementation((_file: string, args: string[]) => {
+        if (args.includes('list-panes')) return '%1\n%2\n%3\n'
+        if (args.includes('capture-pane')) return args.includes('%1') ? prompt : 'idle'
+        return ''
+      })
+
+      const { out } = await runCli(['agents', 'at'])
+      const line = (id: string) => out.split('\n').find(text => text.startsWith(id.slice(0, 8)))
+      expect(line('at-new')).toMatch(/ {2}needs approval {2}my note$/)
+      // The prompt is gone from this pane, so the sweep cleared the stored state.
+      expect(line('at-old')).toMatch(/agent-at-old$/)
+      expect(line('at-idle')).toMatch(/agent-at-idle$/)
+
+      const { out: json } = await runCli(['agents', 'at', '--json'])
+      const agents = JSON.parse(json) as AgentRecord[]
+      expect(agents.find(agent => agent.id === 'at-new')?.attention).toMatchObject({ reason: 'approval', detail: '$ rm -rf build' })
+    })
+
+    it('shows the stored attention reason of an agent whose prompt is still open', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      const attention = { reason: 'approval' as const, detail: '$ rm -rf build', since: '2026-01-01T00:00:02.000Z' }
+      writeRun(makeRun('as'))
+      writeAgent(makeAgent('as-w', 'as', { provider: 'opencode', attention }))
+      execFileSync.mockImplementation((_file: string, args: string[]) => {
+        if (args.includes('list-panes')) return '%1\n'
+        if (args.includes('capture-pane')) return 'Permission required\n$ rm -rf build\nAllow once  Allow always  Reject'
+        return ''
+      })
+
+      const { out } = await runCli(['agents', 'as'])
+      expect(out).toBe('as-w  as  worker  working  OpenCode CLI    default           agent-as-w  needs approval')
+    })
+
     it('rejects an unknown --status or --provider', async () => {
       const badStatus = await runCli(['agents', '--status', 'stuck']).catch((err: unknown) => err)
       expect(badStatus).toBeInstanceOf(Error)

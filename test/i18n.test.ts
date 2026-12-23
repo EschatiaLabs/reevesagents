@@ -14,12 +14,18 @@ import { tr } from '../src/i18n/locales/tr.js'
 import { ru } from '../src/i18n/locales/ru.js'
 import { zhHans } from '../src/i18n/locales/zh-Hans.js'
 import { ar } from '../src/i18n/locales/ar.js'
+import { CONFIG_FIELDS } from '../src/core/config.js'
 
 // Every non-English locale, keyed by language code. Imported directly (not through the catalog) so
 // a missing translation cannot hide behind the English fallback.
 const LOCALE_KEYS: Record<string, Record<string, string>> = {
   de: de.keys, fr: fr.keys, es: es.keys, pt: pt.keys, it: itLocale.keys,
   tr: tr.keys, ru: ru.keys, 'zh-Hans': zhHans.keys, ar: ar.keys,
+}
+
+const LOCALE_PHRASES: Record<string, Record<string, string>> = {
+  de: de.phrases, fr: fr.phrases, es: es.phrases, pt: pt.phrases, it: itLocale.phrases,
+  tr: tr.phrases, ru: ru.phrases, 'zh-Hans': zhHans.phrases, ar: ar.phrases,
 }
 
 describe('i18n language catalog', () => {
@@ -264,6 +270,48 @@ describe('failure state key parity', () => {
   it('words the missing run like the phrase the other run screens use', () => {
     for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
       expect(keys['run.notFound']).toBe(translatePhrase(code as LanguageCode, 'Run not found.'))
+    }
+  })
+})
+
+// Phrases fall back to their English text silently, so these check the locale maps for an entry. Whether the entry
+// differs from English is not checked: German uses "Flow" as its own term.
+describe('TUI phrase parity', () => {
+  const NEW_RUN_AND_STATUS_PHRASES = [
+    'Extra Args',
+    'optional launch flags, e.g. --remote-control',
+    'Permissions / Effort',
+    'enter edit/select · ←→ quick cycle · esc done/back',
+    'enter choose model · ↑↓ move · esc close',
+    '↑↓ scroll · enter back · esc back',
+    'Flow',
+    'Checks',
+  ]
+
+  it('defines the launch flags field, status hints and section titles in every translated locale', () => {
+    for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {
+      for (const phrase of NEW_RUN_AND_STATUS_PHRASES) {
+        expect(phrases[phrase], `${code} is missing "${phrase}"`).toBeTruthy()
+      }
+    }
+  })
+
+  it('defines every Config field label, theme value and hint in every translated locale', () => {
+    const labels = CONFIG_FIELDS.map(field => field.label)
+    expect(labels).toContain('web theme')
+    for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {
+      for (const phrase of [...labels, 'dark', 'light', '← → cycle']) {
+        expect(phrases[phrase], `${code} is missing "${phrase}"`).toBeTruthy()
+      }
+    }
+  })
+
+  it('translates the web theme options in every translated locale', () => {
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      for (const key of ['web.themeDark', 'web.themeLight'] as const) {
+        expect(keys[key], `${code} is missing ${key}`).toBeTruthy()
+        expect(keys[key], `${code}.${key} still holds the English source`).not.toBe(en[key])
+      }
     }
   })
 })
