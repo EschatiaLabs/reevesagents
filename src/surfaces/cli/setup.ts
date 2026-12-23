@@ -89,17 +89,17 @@ export function registerSkills(program: Command): void {
       try {
         if (verb === 'install') {
           const results = installSkills()
+          if (results.some(r => !r.ok)) process.exitCode = 1
           if (opts.json) { console.log(JSON.stringify(results, null, 2)); return }
           for (const r of results) console.log(`${(r.ok ? 'ok' : '--').padEnd(3)} ${r.label.padEnd(24)} ${r.file}`)
           console.log('\nrestart your CLIs to pick up the skill.')
-          if (results.some(r => !r.ok)) process.exitCode = 1
           return
         }
         if (verb === 'remove') {
           const results = removeSkills()
+          if (results.some(r => !r.ok)) process.exitCode = 1
           if (opts.json) { console.log(JSON.stringify(results, null, 2)); return }
           for (const r of results) console.log(`${(r.ok ? 'ok' : '--').padEnd(3)} ${r.label.padEnd(24)} ${r.message}`)
-          if (results.some(r => !r.ok)) process.exitCode = 1
           return
         }
         if (verb === 'status') {
