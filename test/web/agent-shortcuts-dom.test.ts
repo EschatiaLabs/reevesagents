@@ -78,7 +78,11 @@ it('navigates agent cards without taking keys from the terminal', async () => {
     })
     const state = {
       providers: [],
-      language: { current: 'de', translations: localeCatalog('de') },
+      language: { current: 'de', translations: (() => {
+        const translations: Record<string, string> = { ...localeCatalog('de') }
+        delete translations['web.shortcutExitTerminal']
+        return translations
+      })() },
       runs: [{
         id: 'r1',
         name: 'run-r1',
@@ -137,15 +141,19 @@ it('navigates agent cards without taking keys from the terminal', async () => {
     const repeated = press(cards[0]!, 'ArrowRight', { ...nextKeys, repeat: true })
     expect(repeated.defaultPrevented).toBe(true)
     expect(document.activeElement).toBe(cards[0])
-    press(cards[0]!, 'ArrowRight', nextKeys)
+    const firstMove = press(cards[0]!, 'ArrowRight', nextKeys)
+    expect(firstMove.defaultPrevented).toBe(true)
     expect(document.activeElement).toBe(cards[1])
-    press(cards[1]!, 'ArrowLeft', nextKeys)
+    const previousMove = press(cards[1]!, 'ArrowLeft', nextKeys)
+    expect(previousMove.defaultPrevented).toBe(true)
     expect(document.activeElement).toBe(cards[0])
-    press(cards[0]!, 'ArrowRight', nextKeys)
+    const secondMove = press(cards[0]!, 'ArrowRight', nextKeys)
+    expect(secondMove.defaultPrevented).toBe(true)
     expect(document.activeElement).toBe(cards[1])
 
     const enter = press(cards[1]!, 'Enter')
     expect(enter.defaultPrevented).toBe(false)
+    expect(sockets).toHaveLength(0)
     // happy-dom does not synthesize a button's native Enter activation; it has been left untouched above.
     cards[1]!.click()
     expect(sockets).toHaveLength(1)
@@ -190,7 +198,20 @@ it('navigates agent cards without taking keys from the terminal', async () => {
     expect(document.activeElement).toBe(returnCard)
     const reopen = press(returnCard, 'Enter')
     expect(reopen.defaultPrevented).toBe(false)
+    expect(sockets).toHaveLength(1)
+    expect(document.activeElement).toBe(returnCard)
     returnCard.click()
+    expect(sockets).toHaveLength(1)
+    expect(document.activeElement).toBe(terminalInput)
+
+    const returnWrapper = returnCard.closest('.card') as HTMLElement
+    returnWrapper.focus()
+    const repeatedWrapperEnter = press(returnWrapper, 'Enter', { repeat: true })
+    expect(repeatedWrapperEnter.defaultPrevented).toBe(true)
+    expect(sockets).toHaveLength(1)
+    expect(document.activeElement).toBe(returnWrapper)
+    const wrapperEnter = press(returnWrapper, 'Enter')
+    expect(wrapperEnter.defaultPrevented).toBe(true)
     expect(sockets).toHaveLength(1)
     expect(document.activeElement).toBe(terminalInput)
 
@@ -198,7 +219,8 @@ it('navigates agent cards without taking keys from the terminal', async () => {
     const shortcuts = document.querySelector('#about-list')!.textContent!
     expect(shortcuts).toContain('Vorheriger/nächster Agent')
     expect(shortcuts).toContain('Fokussierten Agenten öffnen')
-    expect(shortcuts).toContain('Agentenkarte fokussieren; erstes Esc geht an den Agenten')
+    expect(shortcuts).toContain('Focus agent card; first Esc is sent')
+    expect(shortcuts).not.toContain('web.shortcutExitTerminal')
     expect(shortcuts).toContain('Alt + Shift + ← / →')
     expect(shortcuts).toContain('Esc, Esc (≤ 500 ms)')
 
@@ -208,6 +230,13 @@ it('navigates agent cards without taking keys from the terminal', async () => {
     expect(dialogArrow.defaultPrevented).toBe(false)
     expect(document.activeElement).toBe(aboutClose)
     aboutClose.click()
+
+    const aboutButton = document.querySelector<HTMLButtonElement>('#about-btn')!
+    aboutButton.focus()
+    for (const button of document.querySelectorAll<HTMLButtonElement>('.card-main')) button.disabled = true
+    const noCardMove = press(aboutButton, 'ArrowRight', nextKeys)
+    expect(noCardMove.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(aboutButton)
   } finally {
     window.close()
   }

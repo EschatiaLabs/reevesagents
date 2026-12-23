@@ -3111,10 +3111,9 @@
       && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')
     if (moving) {
       const buttons = agentButtons()
-      if (buttons.length === 0) return
       ev.preventDefault()
       ev.stopPropagation()
-      if (ev.repeat) return
+      if (buttons.length === 0 || ev.repeat) return
       const card = target.closest('.card')
       const focused = target.closest('.card-main') || (card && card.querySelector('.card-main'))
       const activeId = session ? session.id : selectedId
