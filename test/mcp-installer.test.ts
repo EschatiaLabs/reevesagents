@@ -670,6 +670,20 @@ describe('mcp installer', () => {
       expect(execFileSync).not.toHaveBeenCalledWith('kimi', expect.arrayContaining(['mcp', 'remove']), expect.anything())
     })
 
+    it('leaves an mcp.json it cannot parse untouched and says so', async () => {
+      const path = join(kimiHome(), 'mcp.json')
+      const broken = '{ "mcpServers": { "github": { "command": "gh-mcp", "env": { "TOKEN": "s3cret" }, } } }\n'
+      mkdirSync(kimiHome(), { recursive: true })
+      writeFileSync(path, broken)
+      wireEnv({ installed: new Set(['kimi']), listOutput: {}, kimiCode: true })
+      const { attach, detach, hostStatus } = await loadInstaller()
+
+      expect(attach('kimi')).toMatchObject({ ok: false, message: `could not edit config (add it manually): ${path} is not valid JSON` })
+      expect(detach('kimi')).toMatchObject({ ok: false, message: `${path} is not valid JSON` })
+      expect(hostStatus().find(h => h.key === 'kimi')!.attached).toBe(false)
+      expect(readFileSync(path, 'utf-8')).toBe(broken)
+    })
+
     it('still uses the legacy CLI path for the legacy Kimi CLI', async () => {
       wireEnv({ installed: new Set(['kimi']), listOutput: {}, kimiCode: false })
       const { attach } = await loadInstaller()

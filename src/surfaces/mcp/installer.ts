@@ -42,14 +42,19 @@ function opencodeConfigPath(): string {
   return json
 }
 
-// Read OpenCode's config as an object. Returns {} when the file is missing.
+// Read a host's JSON config as an object. Returns {} when the file is missing.
 // Throws (caught by callers) when the file exists but is not strict JSON, e.g. it
 // carries JSONC comments; we refuse to rewrite what we cannot parse safely.
-function readOpencodeConfig(path: string): Record<string, unknown> {
+function readJsonConfig(path: string): Record<string, unknown> {
   if (!existsSync(path)) return {}
   const raw = readFileSync(path, 'utf-8').trim()
   if (!raw) return {}
-  return JSON.parse(raw) as Record<string, unknown>
+  try {
+    return JSON.parse(raw) as Record<string, unknown>
+  } catch {
+    // Parser messages can quote secrets from the config.
+    throw new Error(`${path} is not valid JSON`)
+  }
 }
 
 function opencodeMcpEntry(cmd: LaunchCmd): Record<string, unknown> {
@@ -58,7 +63,7 @@ function opencodeMcpEntry(cmd: LaunchCmd): Record<string, unknown> {
 
 function opencodeAttached(): boolean {
   try {
-    const cfg = readOpencodeConfig(opencodeConfigPath())
+    const cfg = readJsonConfig(opencodeConfigPath())
     const mcp = cfg.mcp as Record<string, unknown> | undefined
     if (!mcp || typeof mcp !== 'object' || !(SERVER_NAME in mcp)) return false
     // OpenCode does not load an entry with `enabled: false`, so it is not attached.
@@ -71,7 +76,7 @@ function opencodeAttached(): boolean {
 
 function opencodeAttach(cmd: LaunchCmd): void {
   const path = opencodeConfigPath()
-  const cfg = readOpencodeConfig(path)
+  const cfg = readJsonConfig(path)
   if (!cfg.$schema) cfg.$schema = 'https://opencode.ai/config.json'
   const mcp = (typeof cfg.mcp === 'object' && cfg.mcp !== null ? cfg.mcp : {}) as Record<string, unknown>
   mcp[SERVER_NAME] = opencodeMcpEntry(cmd)
@@ -83,7 +88,7 @@ function opencodeAttach(cmd: LaunchCmd): void {
 function opencodeDetach(): void {
   const path = opencodeConfigPath()
   if (!existsSync(path)) return
-  const cfg = readOpencodeConfig(path)
+  const cfg = readJsonConfig(path)
   const mcp = cfg.mcp as Record<string, unknown> | undefined
   if (mcp && SERVER_NAME in mcp) {
     delete mcp[SERVER_NAME]
@@ -135,18 +140,17 @@ function kimiCodePluginAttached(): boolean {
   }
 }
 
-function kimiCodeMcpConfig(): Record<string, unknown> {
-  try {
-    const raw = readFileSync(join(kimiCodeHome(), 'mcp.json'), 'utf-8').trim()
-    return raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
+function kimiCodeMcpPath(): string {
+  return join(kimiCodeHome(), 'mcp.json')
 }
 
 function kimiCodeMcpAttached(): boolean {
-  const servers = kimiCodeMcpConfig().mcpServers as Record<string, unknown> | undefined
-  return !!servers && typeof servers === 'object' && SERVER_NAME in servers
+  try {
+    const servers = readJsonConfig(kimiCodeMcpPath()).mcpServers as Record<string, unknown> | undefined
+    return !!servers && typeof servers === 'object' && SERVER_NAME in servers
+  } catch {
+    return false
+  }
 }
 
 const KIMI_CODE_FILE_OPS: HostFileOps = {
@@ -155,8 +159,8 @@ const KIMI_CODE_FILE_OPS: HostFileOps = {
     // The reevesagents plugin already provides the server; do not also add it to
     // mcp.json or Kimi Code would load two servers named reevesagents.
     if (kimiCodePluginAttached()) return
-    const path = join(kimiCodeHome(), 'mcp.json')
-    const cfg = kimiCodeMcpConfig()
+    const path = kimiCodeMcpPath()
+    const cfg = readJsonConfig(path)
     const servers = (typeof cfg.mcpServers === 'object' && cfg.mcpServers !== null ? cfg.mcpServers : {}) as Record<string, unknown>
     servers[SERVER_NAME] = { command: cmd.command, args: cmd.args }
     cfg.mcpServers = servers
@@ -164,9 +168,9 @@ const KIMI_CODE_FILE_OPS: HostFileOps = {
     writeFileSync(path, `${JSON.stringify(cfg, null, 2)}\n`, 'utf-8')
   },
   detach: () => {
-    const path = join(kimiCodeHome(), 'mcp.json')
+    const path = kimiCodeMcpPath()
     if (!existsSync(path)) return
-    const cfg = kimiCodeMcpConfig()
+    const cfg = readJsonConfig(path)
     const servers = cfg.mcpServers as Record<string, unknown> | undefined
     if (servers && SERVER_NAME in servers) {
       delete servers[SERVER_NAME]
