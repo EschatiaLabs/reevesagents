@@ -133,6 +133,24 @@ describe('insights dialog key parity', () => {
   })
 })
 
+describe('shortcut help key parity', () => {
+  const SHORTCUT_KEYS = [
+    'web.shortcutHelpTitle', 'web.shortcutPreviousNext', 'web.shortcutOpen', 'web.shortcutExitTerminal',
+  ] as const
+
+  it('defines every shortcut help key in all nine translated locales', () => {
+    for (const key of SHORTCUT_KEYS) {
+      expect((en as Record<string, string>)[key], `en is missing ${key}`).toBeTruthy()
+    }
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      for (const key of SHORTCUT_KEYS) {
+        expect(keys[key], `${code} is missing ${key}`).toBeTruthy()
+        expect(keys[key], `${code}.${key} still holds the English source`).not.toBe((en as Record<string, string>)[key])
+      }
+    }
+  })
+})
+
 describe('i18n key parity', () => {
   // A locale may legitimately spell a word exactly as English does; it is listed here with the
   // reason instead of weakening the rule for every key.

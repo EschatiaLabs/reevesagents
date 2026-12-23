@@ -66,9 +66,6 @@
     'web.permissionMode': 'Permission mode',
     'web.askFirst': 'Ask first',
     'web.askFirstMeta': 'Keep provider approval prompts',
-    'web.shortcutPreviousNext': 'Previous/next agent',
-    'web.shortcutOpen': 'Open focused agent',
-    'web.shortcutExitTerminal': 'Focus agent card; first Esc is sent',
     'web.skipPrompts': 'Skip prompts',
     'web.skipPromptsMeta': 'Use only in trusted workspaces',
     'web.agentName': 'Agent name',
@@ -200,6 +197,10 @@
     'web.aboutProvidersNone': 'none detected',
     'web.aboutLicense': 'License',
     'web.aboutRepository': 'Repository',
+    'web.shortcutHelpTitle': 'Keyboard shortcuts',
+    'web.shortcutPreviousNext': 'Previous/next agent',
+    'web.shortcutOpen': 'Open focused agent',
+    'web.shortcutExitTerminal': 'Exit the terminal and focus the agent card; the first Esc is sent to the agent',
     'web.doctorSubtitle': 'Environment health checks for this machine.',
     'web.refresh': 'Refresh',
     'web.aboutSubtitle': 'Local tmux-first workspace manager for AI CLI agents.',
@@ -1145,6 +1146,11 @@
       document.querySelector('.empty-title').textContent = history.length > 0 ? t('web.noActiveAgents') : t('web.noAgents')
       document.querySelector('.empty-body').textContent = history.length > 0 ? t('web.noActiveAgentsBody') : t('web.noAgentsBody')
     }
+    const active = document.activeElement
+    const focusedCard = active && el.sidebarList.contains(active) ? active.closest('.card') : null
+    const focusedAgentId = focusedCard ? focusedCard.querySelector('.card-main')?.dataset.agentId : null
+    const focusCardWrapper = focusedCard && active === focusedCard
+    const focusedActionKind = focusedCard ? active.closest('.card-agent-action')?.dataset.kind || null : null
     el.sidebarList.innerHTML = ''
 
     if (approvals.length > 0) {
@@ -1299,6 +1305,17 @@
 
     updateStageActions()
     updateCreateActions()
+    if (focusedAgentId) {
+      const open = [...el.sidebarList.querySelectorAll('.card-main')]
+        .find(button => button.dataset.agentId === focusedAgentId)
+      const card = open ? open.closest('.card') : null
+      const action = focusedActionKind && card
+        ? card.querySelector(`.card-agent-action[data-kind="${focusedActionKind}"]`)
+        : null
+      if (action && !action.disabled) action.focus()
+      else if (card && (focusCardWrapper || open.disabled)) card.focus()
+      else if (open) open.focus()
+    }
   }
 
   function renderApproval(approval) {
@@ -2170,6 +2187,7 @@
   // --- agent attach ---------------------------------------------------------
 
   function disposeSession() {
+    lastTerminalEscape = null
     if (!session) return
     try { session.observer.disconnect() } catch { /* not observing */ }
     try { session.ws.close() } catch { /* already closed */ }
@@ -2575,9 +2593,6 @@
       [t('web.aboutInterface'), t('web.aboutInterfaceValue')],
       [t('web.aboutRuntime'), t('web.aboutRuntimeValue')],
       [t('web.aboutProviders'), providers.map(p => p.name).join(', ') || t('web.aboutProvidersNone')],
-      [t('web.shortcutPreviousNext'), 'Alt + Shift + ← / →'],
-      [t('web.shortcutOpen'), 'Enter'],
-      [t('web.shortcutExitTerminal'), 'Esc, Esc (≤ 500 ms)'],
       [t('web.aboutLicense'), 'Apache-2.0'],
     ]
     for (const [label, value] of rows) {
@@ -2607,6 +2622,36 @@
     repoRow.appendChild(repoKey)
     repoRow.appendChild(link)
     el.aboutList.appendChild(repoRow)
+
+    const section = document.createElement('section')
+    section.className = 'about-shortcuts'
+    section.setAttribute('aria-labelledby', 'about-shortcuts-title')
+    const heading = document.createElement('h2')
+    heading.id = 'about-shortcuts-title'
+    heading.className = 'about-shortcuts-title'
+    heading.textContent = t('web.shortcutHelpTitle')
+    section.appendChild(heading)
+    const list = document.createElement('div')
+    list.className = 'about-shortcut-list'
+    const shortcuts = [
+      [t('web.shortcutPreviousNext'), 'Alt + Shift + ↑ / ↓ / ← / →'],
+      [t('web.shortcutOpen'), 'Enter'],
+      [t('web.shortcutExitTerminal'), 'Esc, Esc (≤ 500 ms)'],
+    ]
+    for (const [label, keys] of shortcuts) {
+      const row = document.createElement('div')
+      row.className = 'about-shortcut-row'
+      const description = document.createElement('span')
+      description.className = 'about-shortcut-description'
+      description.textContent = label
+      const keycap = document.createElement('kbd')
+      keycap.dir = 'ltr'
+      keycap.textContent = keys
+      row.append(description, keycap)
+      list.appendChild(row)
+    }
+    section.appendChild(list)
+    el.aboutList.appendChild(section)
     el.aboutDialog.showModal()
   }
 
@@ -3074,53 +3119,59 @@
     return [...el.sidebarList.querySelectorAll('.card-main:not(:disabled)')]
   }
 
-  function handleAgentKeydown(ev) {
+  function handleTerminalEscape(ev) {
     const target = ev.target
-    if (!target) return
-
-    if (el.termHost.contains(target)) {
-      const plainEscape = ev.key === 'Escape' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey
-        && !ev.repeat && !ev.isComposing
-      if (!plainEscape) {
-        lastTerminalEscape = null
-        return
-      }
-      const now = window.performance.now()
-      const elapsed = lastTerminalEscape === null ? Infinity : now - lastTerminalEscape
-      if (elapsed >= 0 && elapsed <= TERMINAL_ESCAPE_WINDOW_MS) {
-        lastTerminalEscape = null
-        ev.preventDefault()
-        ev.stopPropagation()
-        const activeId = session ? session.id : selectedId
-        const buttons = agentButtons()
-        const destination = buttons.find(button => button.dataset.agentId === activeId) || buttons[0]
-        if (destination) destination.focus()
-        else el.stage.focus()
-      } else {
-        lastTerminalEscape = now
-      }
+    if (!target || !el.termHost.contains(target)) return
+    if (ev.defaultPrevented || document.querySelector('dialog[open]')) {
+      lastTerminalEscape = null
       return
     }
+    const plainEscape = ev.key === 'Escape' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey
+      && !ev.repeat && !ev.isComposing
+    if (!plainEscape) {
+      lastTerminalEscape = null
+      return
+    }
+    const now = window.performance.now()
+    const elapsed = lastTerminalEscape === null ? Infinity : now - lastTerminalEscape
+    if (elapsed >= 0 && elapsed <= TERMINAL_ESCAPE_WINDOW_MS) {
+      lastTerminalEscape = null
+      ev.preventDefault()
+      ev.stopPropagation()
+      const activeId = session ? session.id : selectedId
+      const buttons = agentButtons()
+      const destination = buttons.find(button => button.dataset.agentId === activeId) || buttons[0]
+      if (destination) destination.focus()
+      else el.stage.focus()
+    } else {
+      lastTerminalEscape = now
+    }
+  }
+
+  function handleAgentKeydown(ev) {
+    const target = ev.target
+    if (!target || el.termHost.contains(target)) return
     lastTerminalEscape = null
 
-    if (ev.defaultPrevented || document.querySelector('dialog[open]')) return
+    if (ev.defaultPrevented || ev.isComposing || document.querySelector('dialog[open]')) return
     if (typeof target.closest !== 'function') return
     if (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
 
     const moving = ev.altKey && ev.shiftKey && !ev.ctrlKey && !ev.metaKey
-      && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')
+      && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(ev.key)
     if (moving) {
       const buttons = agentButtons()
+      if (buttons.length === 0) return
       ev.preventDefault()
       ev.stopPropagation()
-      if (buttons.length === 0 || ev.repeat) return
+      if (ev.repeat) return
       const card = target.closest('.card')
       const focused = target.closest('.card-main') || (card && card.querySelector('.card-main'))
       const activeId = session ? session.id : selectedId
       const selected = buttons.find(button => button.dataset.agentId === activeId)
       const current = buttons.indexOf(focused)
       const selectedIndex = current >= 0 ? current : buttons.indexOf(selected)
-      const delta = ev.key === 'ArrowRight' ? 1 : -1
+      const delta = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : -1
       const start = selectedIndex >= 0 ? selectedIndex : delta > 0 ? -1 : 0
       const next = buttons[(start + delta + buttons.length) % buttons.length]
       next.focus()
@@ -3129,9 +3180,8 @@
 
     const activating = ev.key === 'Enter' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey
     if (!activating) return
-    const card = target.closest('.card')
-    if (!card || target !== card) return
-    const open = card.querySelector('.card-main:not(:disabled)')
+    if (!target.classList || !target.classList.contains('card')) return
+    const open = target.querySelector('.card-main:not(:disabled)')
     if (!open) return
     ev.preventDefault()
     ev.stopPropagation()
@@ -3271,8 +3321,13 @@
   // A second of local clock for the driver line only. It touches `#plan-ticks` and nothing else: the cards are rebuilt
   // when the state changes, never because time passed (block 71).
   globalThis.setInterval(updatePlanTicksClock, 1000)
-  // Capture the double-Escape exit before xterm sees it; every other terminal key returns untouched above.
-  document.addEventListener('keydown', handleAgentKeydown, true)
+  // Only the second terminal Escape is captured, before xterm sees it. Card shortcuts run after element handlers,
+  // so a control that handled its own key can prevent the global navigation or activation.
+  el.termHost.addEventListener('keydown', handleTerminalEscape, true)
+  el.termHost.addEventListener('focusout', (ev) => {
+    if (!ev.relatedTarget || !el.termHost.contains(ev.relatedTarget)) lastTerminalEscape = null
+  })
+  document.addEventListener('keydown', handleAgentKeydown)
   document.addEventListener('visibilitychange', () => {
     // A tab that slept comes back with a stale countdown; the marks and the corrected clock fix it without a request.
     if (!document.hidden) updatePlanTicksClock()
