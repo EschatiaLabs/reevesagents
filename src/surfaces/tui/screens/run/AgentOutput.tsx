@@ -142,6 +142,8 @@ export function AgentOutput() {
       setSelectedIdx(idx => Math.min(items.length - 1, idx + 1))
       return
     }
+    // The focused footer handles ← → itself.
+    if (selected?.type === 'pagination' && (key.leftArrow || key.rightArrow)) return
     if (key.leftArrow && totalPages > 1) {
       setPage(Math.max(1, activePage - 1))
       setSelectedIdx(0)

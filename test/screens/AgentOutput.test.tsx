@@ -13,6 +13,13 @@ import type { RouterContextValue } from '../../src/surfaces/tui/types.js'
 
 const waitForInput = () => vi.advanceTimersByTimeAsync(75)
 
+const viewport = vi.hoisted(() => ({ current: { columns: 100, rows: 24 } }))
+
+vi.mock('ink', async () => {
+  const actual = await vi.importActual<typeof import('ink')>('ink')
+  return { ...actual, useWindowSize: () => viewport.current }
+})
+
 vi.mock('../../src/core/runs.js', async () => {
   const actual = await vi.importActual('../../src/core/runs.js')
   return {
@@ -139,6 +146,102 @@ describe('AgentOutput screen', () => {
     expect(frame).toBeTruthy()
     expect(frame.length > 0).toBe(true)
     unmount()
+  })
+
+  describe('paging', () => {
+    const DOWN = '\u001B[B'
+    const RIGHT = '\u001B[C'
+    const LEFT = '\u001B[D'
+    // A 100x24 terminal shows seven output lines, so this makes four pages.
+    const fourPages = Array.from({ length: 28 }, (_, idx) => `line ${idx + 1}`).join('\n')
+
+    function openAgentOutput(firstPeek: string) {
+      vi.mocked(runsState.findAgent).mockReturnValue({
+        id: 'agent-1', run_id: 'run-1', nickname: 'root', provider: 'cc', model: 'claude-3-5-sonnet',
+        tmux_window_id: '1', ended_at: null,
+      } as AgentRecord)
+      vi.mocked(runsState.readRun).mockReturnValue({ id: 'run-1', name: 'test-run' } as RunRecord)
+      vi.mocked(runtime.peekAgent).mockReturnValue(firstPeek)
+      const router = { screen: 'AgentOutput', selectedAgentId: 'agent-1' } as RouterContextValue
+      const { stdin, lastFrame, unmount } = render(
+        <RouterContext.Provider value={router}>
+          <ToastProvider>
+            <AgentOutput />
+          </ToastProvider>
+        </RouterContext.Provider>,
+      )
+      return {
+        unmount,
+        frame: () => lastFrame() ?? '',
+        press: async (...keys: string[]) => {
+          for (const key of keys) {
+            stdin.write(key)
+            await waitForInput()
+          }
+        },
+      }
+    }
+
+    afterEach(() => {
+      viewport.current = { columns: 100, rows: 24 }
+    })
+
+    it('moves one page per key press from the focused footer', async () => {
+      const { frame, press, unmount } = openAgentOutput(fourPages)
+
+      await press(LEFT)
+      expect(frame()).toContain('output page 3 of 4 · ← → turn page')
+      await press(LEFT)
+      expect(frame()).toContain('output page 2 of 4 · ← → turn page')
+      await press(RIGHT)
+      expect(frame()).toContain('output page 3 of 4 · ← → turn page')
+      unmount()
+    })
+
+    it('moves one page per key press when the footer appears after the screen opened', async () => {
+      const { frame, press, unmount } = openAgentOutput('line 1')
+      expect(frame()).not.toContain('page 1 of')
+
+      vi.mocked(runtime.peekAgent).mockReturnValue(fourPages)
+      await vi.advanceTimersByTimeAsync(5000)
+      await vi.waitFor(() => expect(frame()).toContain('output page 4 of 4 · ← → turn page'))
+
+      await press(LEFT)
+      expect(frame()).toContain('output page 3 of 4 · ← → turn page')
+      await press(LEFT)
+      expect(frame()).toContain('output page 2 of 4 · ← → turn page')
+      await press(RIGHT)
+      expect(frame()).toContain('output page 3 of 4 · ← → turn page')
+      unmount()
+    })
+
+    it('moves one page per key press from an action row', async () => {
+      const { frame, press, unmount } = openAgentOutput(fourPages)
+
+      await press(DOWN)
+      expect(frame()).toMatch(/❯.*Refresh Now/)
+      await press(LEFT)
+      expect(frame()).toContain('page 3 of 4')
+      await press(DOWN, LEFT)
+      expect(frame()).toContain('page 2 of 4')
+      await press(DOWN, RIGHT)
+      expect(frame()).toContain('page 3 of 4')
+      unmount()
+    })
+
+    it('moves one page per key press in the compact layout, which has no footer', async () => {
+      viewport.current = { columns: 100, rows: 16 }
+      const { frame, press, unmount } = openAgentOutput(fourPages)
+
+      expect(frame()).toContain('26-28/28')
+      await press(LEFT)
+      expect(frame()).toContain('25-27/28')
+      await press(LEFT)
+      expect(frame()).toContain('22-24/28')
+      await press(RIGHT)
+      expect(frame()).toContain('25-27/28')
+      unmount()
+    })
   })
 
   it('does not open an ended agent', async () => {
