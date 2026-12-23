@@ -57,10 +57,15 @@ export function registerSavePreset(program: Command): void {
   program
     .command('save-preset <run-id> <name> [description...]')
     .description('save a run as a reusable preset')
-    .action((runId: string, name: string, description: string[]) => {
+    .option('--json', 'output the saved preset as JSON')
+    .action((runId: string, name: string, description: string[], opts) => {
       try {
         const run = resolveRun(runId)
         const tree = savePresetFromRun(run.id, name, description.join(' '))
+        if (opts.json) {
+          console.log(JSON.stringify(tree, null, 2))
+          return
+        }
         console.log(`saved preset ${tree.name}  ${1 + tree.workers.length} agents`)
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))

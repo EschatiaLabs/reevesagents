@@ -1320,6 +1320,18 @@ describe('cli parity', () => {
         { nickname: 'hand', provider: 'codex', role: 'worker' },
       ])
     })
+
+    it('prints the saved preset as JSON under save-preset --json matching show-preset --json', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('pr-json'))
+      writeAgent(makeAgent('pr-json-root', 'pr-json', { role: 'root', nickname: 'lead', provider: 'cc', task: '' }))
+      writeAgent(makeAgent('pr-json-w', 'pr-json', { role: 'worker', nickname: 'hand', provider: 'codex', task: '' }))
+
+      const { out: savedJson } = await runCli(['save-preset', 'pr-json', 'json-saved', 'team', 'desc', '--json'])
+      const parsedSaved = JSON.parse(savedJson)
+      const { out: shownJson } = await runCli(['show-preset', 'json-saved', '--json'])
+      expect(parsedSaved).toEqual(JSON.parse(shownJson))
+    })
   })
 
   describe('reap and skills', () => {
