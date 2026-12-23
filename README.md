@@ -232,7 +232,7 @@ Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work the
 | Junie CLI | `junie` |  |
 | GitHub Copilot CLI | `copilot` |  |
 | Cursor CLI | `cursor` |  |
-| Rovo Dev CLI | `rovo` |  |
+| Rovo CLI | `rovo` |  |
 
 <sub>Antigravity CLI (`agy`) is the successor to Gemini CLI, and `gemini` is being superseded by it; `gemini` stays supported for now. Antigravity has no fixed model catalog: pick any id printed by `agy models` and it is forwarded with `--model`.</sub>
 
@@ -242,7 +242,9 @@ Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work the
 
 <sub>Oh My Hermes (`omh`) opens its own interactive TUI. Configure its model and approval policy inside OMH; ReevesAgents does not translate model, auth, effort, or permission selections into unsupported OMH flags. Profile and native resume options can be supplied with the existing extra launch flags (`-p work --resume <session-id>`). Initial task delivery is manual: the task stays `queued` with an explanatory note, and ReevesAgents schedules no startup paste, Enter, or screen polling for OMH. Open the pane, complete any session picker, inspect the current draft, then enter the task yourself or explicitly use `reevesagents send <agent-id> "text"` followed by `reevesagents key <agent-id> enter`. These explicit controls remain available; other providers retain their existing startup behavior. Guarded automation is unavailable because OMH has no verified busy detector.</sub>
 
-<sub>The binary on your PATH matches the id, except `claude` (cc), `kiro-cli` (kiro), `qodercli` (qoder), `cursor-agent` (cursor) and `acli` (rovo). `reevesagents providers` shows which of them it finds, with their aliases and suggested models.</sub>
+<sub>`rovo` launches Rovo CLI (`rovo run`), which replaces Rovo Dev CLI (`acli rovodev run`). A machine with only `acli` shows `rovo` as not installed; install Rovo CLI and sign in to it.</sub>
+
+<sub>The binary on your PATH matches the id, except `claude` (cc), `kiro-cli` (kiro), `qodercli` (qoder) and `cursor-agent` (cursor). `reevesagents providers` shows which of them it finds, with their aliases and suggested models.</sub>
 
 ## FAQ
 

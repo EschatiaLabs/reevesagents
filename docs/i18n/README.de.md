@@ -46,7 +46,7 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
@@ -61,7 +61,7 @@ ReevesAgents ist ein lokaler Workspace für KI-Coding-CLIs. Es lässt Claude Cod
 Codex, OpenCode, Hermes, Kimi, DeepSeek, Qwen, Pi, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
 Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
 Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-Rovo Dev CLI und weitere Anbieter-CLIs nebeneinander in tmux laufen. Du kannst
+Rovo CLI und weitere Anbieter-CLIs nebeneinander in tmux laufen. Du kannst
 es als ganz normale CLI/TUI/Web UI nutzen oder seinen Opt-in-MCP anhängen, damit
 ein Agent die übrigen starten, auslesen, lenken und stoppen kann.
 

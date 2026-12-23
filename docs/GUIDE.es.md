@@ -12,7 +12,7 @@ opción, eso vive en la [guía en línea](https://reevesagents.com/es/docs/).
   (Claude Code, Codex, Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush,
   Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-  Rovo Dev CLI y más) trabajan codo con codo en tu máquina.
+  Rovo CLI y más) trabajan codo con codo en tu máquina.
 - Un agente puede crear y dirigir a los demás por MCP. Por ejemplo, una sesión
   de Claude Code puede ejecutar agentes de Codex y Claude Code en tareas
   separadas.
@@ -34,7 +34,7 @@ opción, eso vive en la [guía en línea](https://reevesagents.com/es/docs/).
   OpenCode, Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI o
-  Rovo Dev CLI.
+  Rovo CLI.
 
 ## Herramientas
 

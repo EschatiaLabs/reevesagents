@@ -12,7 +12,7 @@
   кодом (Claude Code, Codex, Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-  Rovo Dev CLI и другие) работают бок о бок на вашей машине.
+  Rovo CLI и другие) работают бок о бок на вашей машине.
 - Один агент может создавать других и управлять ими через MCP. Например, сессия
   Claude Code может вести агентов Codex и Claude Code по отдельным задачам.
 - Можно использовать ReevesAgents и как обычное рабочее пространство. Запустите
@@ -34,7 +34,7 @@
   Claude Code, Codex, OpenCode, Hermes, Kimi, DeepSeek, Pi, Qwen, Aider,
   Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe,
   Grok Build, Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI,
-  GitHub Copilot CLI, Cursor CLI или Rovo Dev CLI.
+  GitHub Copilot CLI, Cursor CLI или Rovo CLI.
 
 ## Инструменты
 

@@ -12,7 +12,7 @@ Option brauchst: Das steht im [Online-Handbuch](https://reevesagents.com/de/docs
   (Claude Code, Codex, Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush,
   Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-  Rovo Dev CLI und weitere) Seite an Seite auf deiner Maschine arbeiten.
+  Rovo CLI und weitere) Seite an Seite auf deiner Maschine arbeiten.
 - Ein Agent kann die anderen per MCP erstellen und steuern. Eine
   Claude-Code-Sitzung kann zum Beispiel Codex- und Claude-Code-Agenten an
   getrennten Aufgaben betreiben.
@@ -36,7 +36,7 @@ Option brauchst: Das steht im [Online-Handbuch](https://reevesagents.com/de/docs
   OpenCode, Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI oder
-  Rovo Dev CLI.
+  Rovo CLI.
 
 ## Tools
 
