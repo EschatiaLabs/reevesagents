@@ -1243,6 +1243,64 @@ describe('cli parity', () => {
       const removeCall = execFileSync.mock.calls.find(c => c[0] === 'claude' && c[1]?.[1] === 'remove')
       expect(removeCall?.[1]).toEqual(['mcp', 'remove', 'reevesagents'])
     })
+
+    describe('--json', () => {
+      const claude = { key: 'cc', label: 'Claude Code' }
+
+      beforeEach(() => {
+        process.exitCode = undefined
+        execFileSync.mockImplementation((file: string, args: string[]) => {
+          if ((file === 'which' || file === 'where') && args[0] === 'claude') return Buffer.from('/usr/bin/claude\n')
+          if (file === 'claude') return ''
+          throw new Error(`absent: ${file}`)
+        })
+      })
+
+      afterEach(() => {
+        process.exitCode = undefined
+        vi.doUnmock('../src/surfaces/mcp/installer.js')
+      })
+
+      function mockVerify(verify: { ok: boolean; detail: string }) {
+        vi.doMock('../src/surfaces/mcp/installer.js', async importOriginal => ({
+          ...await importOriginal<typeof import('../src/surfaces/mcp/installer.js')>(),
+          verifyServerLaunch: async () => verify,
+        }))
+      }
+
+      it.each([['attach', 'cc', '--json'], ['attach', '--json']])('%s %s prints the host results and the server check', async (...args) => {
+        const verify = { ok: true, detail: 'server started, 8 tools', toolCount: 8 }
+        mockVerify(verify)
+        const { out } = await runCli(args.filter(Boolean))
+        expect(JSON.parse(out)).toEqual({ results: [{ ...claude, ok: true, message: 'attached' }], verify })
+        expect(process.exitCode).toBeUndefined()
+      })
+
+      it('attach exits 1 when the server does not start', async () => {
+        const verify = { ok: false, detail: 'timed out' }
+        mockVerify(verify)
+        const { out } = await runCli(['attach', 'cc', '--json'])
+        expect(JSON.parse(out).verify).toEqual(verify)
+        expect(process.exitCode).toBe(1)
+      })
+
+      it('attach exits 1 when no host is installed', async () => {
+        execFileSync.mockImplementation((file: string) => { throw new Error(`absent: ${file}`) })
+        const { out } = await runCli(['attach', '--json'])
+        expect(JSON.parse(out)).toEqual({ results: [], verify: null })
+        expect(process.exitCode).toBe(1)
+      })
+
+      it('detach prints its result and exits 1 on failure', async () => {
+        const { out } = await runCli(['detach', 'cc', '--json'])
+        expect(JSON.parse(out)).toEqual({ ...claude, ok: true, message: 'detached' })
+        expect(process.exitCode).toBeUndefined()
+
+        const { out: failed } = await runCli(['detach', 'codex', '--json'])
+        expect(JSON.parse(failed)).toMatchObject({ key: 'codex', ok: false })
+        expect(process.exitCode).toBe(1)
+      })
+    })
   })
 
   describe('spawn launch knobs', () => {
