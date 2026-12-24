@@ -138,6 +138,15 @@ describe('mcp installer', () => {
   })
 
   describe('isAttached regex coverage', () => {
+    it.each(['myreevesagents', 'other-reevesagents', '_reevesagents'])('does not count %s as attached', async name => {
+      wireEnv({
+        installed: new Set(['claude']),
+        listOutput: { claude: `${name}: some other server - ✓ Connected` },
+      })
+      const { hostStatus } = await loadInstaller()
+      expect(hostStatus().find(host => host.key === 'cc')!.attached).toBe(false)
+    })
+
     it('does NOT count a reevesagents-prefixed sibling as attached', async () => {
       // A differently-named sibling whose name only differs by a suffix (here
       // reevesagents-extras) must be rejected by the negative lookahead in the

@@ -357,7 +357,7 @@ function isAttached(host: HostCli): boolean {
     })
     // Match the reevesagents name as a whole token, so a differently-named
     // sibling (e.g. reevesagents-foo) is never miscounted as attached.
-    return /reevesagents(?![-\w])/i.test(out)
+    return /(?:^|[^-\w])reevesagents(?![-\w])/i.test(out)
   } catch {
     return false
   }
