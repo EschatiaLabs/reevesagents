@@ -58,7 +58,7 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
 `send_text`, `send_key`, `list`, `kill` and `stop` (4,482 characters of
-definitions instead of 20,756). The default is the full list, so nothing changes
+definitions instead of 20,789). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
@@ -120,7 +120,8 @@ own CLI only if you explicitly want that worker to spawn more agents.
   (`orphan_sweep_skipped: "foreign-registry"`) instead of treating that fleet as orphans.
   reevesagents reaps in the background too; call it to force a sweep, for example after a
   crash or before relying on `list`.
-- `list_history`: list archived run history.
+- `list_history`: list archived run history, newest first, with optional `status` (`ended` or `stale`) and
+  `limit` filters. The limit applies after the status filter.
 - `delete`: delete an ended agent record.
 - `delete_run`: delete an ended run record and archive it.
 - `delete_history`: delete one archived history record.

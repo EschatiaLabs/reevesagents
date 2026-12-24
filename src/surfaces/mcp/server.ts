@@ -567,9 +567,24 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'list_history',
-    description: 'List archived run history: runs that have ended or gone stale. Live runs are in list, not here.',
-    inputSchema: { type: 'object', properties: {} },
-    handler: () => ok(listRunHistory()),
+    description: 'Archived runs, newest first. Live runs are in list.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status: { type: 'string', enum: ['ended', 'stale'] },
+        limit: { type: 'number' },
+      },
+    },
+    handler: (a) => {
+      if (a.status !== undefined && a.status !== 'ended' && a.status !== 'stale') {
+        throw new Error(`Unsupported status: ${String(a.status)}. Allowed: ended, stale`)
+      }
+      if (a.limit !== undefined && (typeof a.limit !== 'number' || !Number.isInteger(a.limit) || a.limit <= 0)) {
+        throw new Error('limit must be a positive integer')
+      }
+      const records = listRunHistory().filter(record => a.status === undefined || record.status === a.status)
+      return ok(records.slice(0, a.limit))
+    },
   },
   {
     name: 'delete',
