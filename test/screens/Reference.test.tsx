@@ -1,11 +1,22 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'ink-testing-library'
 import { loadConfig, saveConfig } from '../../src/core/config.js'
 import { Router } from '../../src/surfaces/tui/router.js'
 
+const viewport = vi.hoisted(() => ({ current: { columns: 100, rows: 24 } }))
+
+vi.mock('ink', async () => {
+  const actual = await vi.importActual<typeof import('ink')>('ink')
+  return { ...actual, useWindowSize: () => viewport.current }
+})
+
 const waitForInput = () => new Promise(resolve => setTimeout(resolve, 50))
 
 describe('Reference screen', () => {
+  beforeEach(() => {
+    viewport.current = { columns: 100, rows: 24 }
+  })
+
   it('renders a scrollable reference with a Back action', async () => {
     const { lastFrame, stdin, unmount } = render(<Router initialScreen="Reference" />)
 
@@ -51,6 +62,27 @@ describe('Reference screen', () => {
       expect(rows).toMatch(/attach \/ hosts[^\n]*MCP bağla, CLI/)
       expect(rows).toMatch(/\bapprovals\b[^\n]*Bekleyen onayları/)
     } finally {
+      unmount()
+    }
+  })
+
+  it('localizes the short non-scrolling status label in German and Turkish and keeps English unchanged', () => {
+    viewport.current = { columns: 100, rows: 50 }
+    const cases = [
+      { language: 'en' as const, status: 'ReevesAgents reference' },
+      { language: 'de' as const, status: 'ReevesAgents-Referenz' },
+      { language: 'tr' as const, status: 'ReevesAgents referansı' },
+    ]
+    for (const testCase of cases) {
+      const config = loadConfig()
+      config.global.language = testCase.language
+      saveConfig(config)
+      const { lastFrame, unmount } = render(<Router initialScreen="Reference" />)
+      const frame = lastFrame() ?? ''
+      expect(frame).toContain(testCase.status)
+      if (testCase.language !== 'en') {
+        expect(frame).not.toContain('ReevesAgents reference')
+      }
       unmount()
     }
   })

@@ -6,6 +6,8 @@ import { stripVTControlCharacters } from 'node:util'
 import { render } from 'ink-testing-library'
 import { Router, RouterContext } from '../../src/surfaces/tui/router.js'
 import { AgentTask } from '../../src/surfaces/tui/screens/run/AgentTask.js'
+import { loadConfig, saveConfig } from '../../src/core/config.js'
+import { LanguageProvider } from '../../src/surfaces/tui/contexts/LanguageContext.js'
 import { ToastProvider } from '../../src/surfaces/tui/contexts/ToastContext.js'
 import * as runsState from '../../src/core/runs.js'
 import type { AgentRecord, RunRecord } from '../../src/core/types.js'
@@ -245,6 +247,59 @@ describe('AgentTask live refresh', () => {
     expect(lastFrame() ?? '').toContain('Agent not found.')
     await vi.advanceTimersByTimeAsync(15000)
     expect(runsState.findAgent).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('localizes empty prompt and note fallbacks in German and Turkish and keeps English unchanged', () => {
+    const emptyAgent: AgentRecord = { ...mockAgent, task: '', task_note: '' }
+    vi.mocked(runsState.findAgent).mockReturnValue(emptyAgent)
+
+    const cases = [
+      { language: 'en' as const, prompt: '(no prompt)', note: '(no note)' },
+      { language: 'de' as const, prompt: '(kein Prompt)', note: '(kein Hinweis)' },
+      { language: 'tr' as const, prompt: '(prompt yok)', note: '(not yok)' },
+    ]
+    for (const testCase of cases) {
+      const config = loadConfig()
+      config.global.language = testCase.language
+      saveConfig(config)
+      const { lastFrame, unmount } = render(
+        <LanguageProvider>
+          <RouterContext.Provider value={makeRouter()}>
+            <ToastProvider>
+              <AgentTask />
+            </ToastProvider>
+          </RouterContext.Provider>
+        </LanguageProvider>,
+      )
+      const frame = stripVTControlCharacters(lastFrame() ?? '')
+      expect(frame).toContain(testCase.prompt)
+      expect(frame).toContain(testCase.note)
+      if (testCase.language !== 'en') {
+        expect(frame).not.toContain('(no prompt)')
+        expect(frame).not.toContain('(no note)')
+      }
+      unmount()
+    }
+  })
+
+  it('keeps runtime prompt and note text untouched when localized', () => {
+    const config = loadConfig()
+    config.global.language = 'de'
+    saveConfig(config)
+    vi.mocked(runsState.findAgent).mockReturnValue(mockAgent)
+    const { lastFrame, unmount } = render(
+      <LanguageProvider>
+        <RouterContext.Provider value={makeRouter()}>
+          <ToastProvider>
+            <AgentTask />
+          </ToastProvider>
+        </RouterContext.Provider>
+      </LanguageProvider>,
+    )
+    const frame = stripVTControlCharacters(lastFrame() ?? '')
+    expect(frame).toContain('analyze code')
+    expect(frame).toContain('reviewing module.ts')
     unmount()
   })
 })

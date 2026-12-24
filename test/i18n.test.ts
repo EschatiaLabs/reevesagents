@@ -337,4 +337,22 @@ describe('TUI phrase parity', () => {
       }
     }
   })
+
+  it('defines the fallback TUI labels in every non-English locale and keeps English unchanged', () => {
+    const fallbackPhrases = [
+      'Provider default',
+      '(no prompt)',
+      '(no note)',
+      '(no prompt set)',
+      'ReevesAgents reference',
+    ] as const
+    for (const phrase of fallbackPhrases) {
+      expect(translatePhrase('en', phrase)).toBe(phrase)
+      for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {
+        expect(phrases[phrase], `${code} is missing "${phrase}"`).toBeTruthy()
+        expect(phrases[phrase], `${code} still holds English for "${phrase}"`).not.toBe(phrase)
+        expect(translatePhrase(code as LanguageCode, phrase)).toBe(phrases[phrase])
+      }
+    }
+  })
 })
