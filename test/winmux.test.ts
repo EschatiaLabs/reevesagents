@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   expandFormat,
+  formatWindowList,
   isStreamingCommand,
   nextWindowIndex,
   parseArgs,
@@ -117,6 +118,27 @@ describe('formats', () => {
     expect(expandFormat('#{window_id} #{pane_id} #{pane_pid}', ctx)).toBe('@5 %7 1234')
     expect(expandFormat('#S:#I #W #D #{nope}', ctx)).toBe('run:3 claude %7 ')
     expect(expandFormat('#{session_group_list}', ctx)).toBe('anchor,run')
+  })
+})
+
+describe('window list', () => {
+  const s = mkSession({
+    name: 'run',
+    windows: [{ id: '@1', name: 'claude', index: 1 }, { id: '@0', name: 'reeves', index: 0 }],
+    current: '@1',
+  })
+
+  it('lists windows by index and marks the current one', () => {
+    expect(formatWindowList(s, 80)).toBe('[run] 0:reeves 1:claude*')
+  })
+
+  it('moves the mark when the current window changes', () => {
+    expect(formatWindowList({ ...s, currentWindowId: '@0' }, 80)).toBe('[run] 0:reeves* 1:claude')
+  })
+
+  it('cuts the text to the terminal width', () => {
+    expect(formatWindowList(s, 12)).toBe('[run] 0:reev')
+    expect(formatWindowList(s, 0)).toBe('')
   })
 })
 

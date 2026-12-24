@@ -58,7 +58,7 @@
 [English](../../README.md) · [Deutsch](README.de.md) · **Français** · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [简体中文](README.zh-Hans.md) · [العربية](README.ar.md)
 
 ReevesAgents est un espace de travail local pour les CLI de code IA. Il fait
-tourner Claude Code, Codex, OpenCode, Hermes, Kimi, DeepSeek, Qwen, Pi, Aider,
+tourner Claude Code, Codex, OpenCode, Hermes, Oh My Hermes (`omh`), Kimi, DeepSeek, Qwen, Pi, Aider,
 Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe,
 Grok Build, Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI,
 GitHub Copilot CLI, Cursor CLI, Rovo CLI et d'autres CLI de fournisseurs
@@ -69,6 +69,12 @@ lire, diriger et arrêter les autres.
 La connexion au fournisseur reste dans chaque CLI. ReevesAgents garde son propre état dans
 quelques fichiers JSON sous `~/.reeves`, et il tourne seulement pendant que vous ou une CLI
 attachée l'utilisez.
+
+Oh My Hermes (`omh`) ouvre sa propre TUI. Le modèle et la politique
+d'approbation se règlent dans OMH. Pour OMH, ReevesAgents ne colle aucune tâche
+initiale et n'appuie pas sur Entrée au démarrage : saisissez la tâche vous-même
+dans le panneau, ou envoyez-la explicitement avec `reevesagents send <agent-id> "text"`
+puis `reevesagents key <agent-id> enter`.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="Une vitre principale cerclée d'or reliée par de fins fils dorés à huit vitres lumineuses, une par outil du run">
 
@@ -135,9 +141,9 @@ liste avec `list_tools`.
 <details>
 <summary><strong>Installation</strong></summary>
 
-ReevesAgents nécessite Node.js `22.12+`, tmux `3.0+` et au moins une CLI de
-fournisseur prise en charge, installée et authentifiée. Il fonctionne sous macOS,
-Linux et WSL.
+ReevesAgents nécessite Node.js `22.12+`, tmux `3.0+` sous macOS, Linux et WSL, et au moins une CLI de
+fournisseur prise en charge, installée et authentifiée. Sous Windows 10 1809 ou version ultérieure,
+il fonctionne nativement avec le multiplexeur intégré winmux, sans tmux.
 
 ```sh
 # Homebrew
@@ -201,6 +207,7 @@ Sans argument, la commande lance la TUI.
 | `agents [run-id]` | Liste les agents de tous les runs, ou d'un seul. |
 | `open <id>` | Ouvre la fenêtre tmux d'un run ou d'un agent. |
 | `peek <agent-id>` | Affiche la sortie récente d'un agent. |
+| `wait <agent-id>` | Attend qu'un agent soit inactif, puis affiche sa sortie récente. |
 | `send <agent-id> <text...>` | Colle du texte dans un agent sans le soumettre. |
 | `key <agent-id> <key>` | Envoie `enter`, `escape`, une flèche, `tab`, `space`, `backspace` ou `ctrl-c`. |
 | `interrupt <agent-id>` | Envoie Ctrl-C à un agent. |
@@ -220,9 +227,12 @@ Sans argument, la commande lance la TUI.
 | `mcp` | Démarre le serveur MCP sur stdio. Ce sont les CLI hôtes qui l'exécutent. |
 | `config [key] [value]` | Affiche ou modifie les réglages. |
 | `presets` | Liste les presets de run enregistrés. |
+| `show-preset <name>` | Affiche les agents configurés dans un preset enregistré. |
 | `save-preset` | Enregistre un run en cours comme preset. |
 | `start-preset` | Démarre un run à partir d'un preset. |
 | `delete-preset` | Supprime un preset. |
+| `flow` | Exécute le pipeline développement, revue et correction d'un run (`start`, `status`, `tick`). |
+| `notifications` | Affiche le journal des notifications : les événements récents, les plus récents en premier (`list`, `read`). |
 | `delete` | Supprime l'enregistrement d'un agent terminé. Demande confirmation. |
 | `delete-run` | Supprime un run terminé et l'archive. Demande confirmation. |
 | `history` | Liste les runs archivés. |

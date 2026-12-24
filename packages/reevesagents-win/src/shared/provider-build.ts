@@ -21,18 +21,19 @@ export interface BuildCommandOptions {
 }
 
 // Normalize user-supplied extra launch flags into an argv array. Accepts a raw
-// string (whitespace-split, the shape the CLI and UI text inputs produce) or an
-// already-split array (the shape MCP passes). Blank tokens are dropped, so an
-// empty value yields no flags. Splitting is whitespace-only; a flag value that
-// itself contains spaces is not a launch-flag case we support.
+// string (the shape the CLI and UI text inputs produce) or an already-split
+// array (the shape MCP passes). A string splits on whitespace, except inside
+// single or double quotes; an unmatched quote throws. No shell is involved, so
+// backslashes and variables stay as typed. An empty value yields no flags.
 export function coerceExtraArgs(value: unknown): string[] {
   if (Array.isArray(value)) {
     return value.filter((item): item is string => typeof item === 'string').map(item => item.trim()).filter(Boolean)
   }
-  if (typeof value === 'string') {
-    return value.trim().split(/\s+/).filter(Boolean)
-  }
-  return []
+  if (typeof value !== 'string') return []
+  const unquoted = value.replace(/"[^"]*"|'[^']*'/g, '')
+  if (/["']/.test(unquoted)) throw new Error('unmatched quote in extra launch flags')
+  const tokens = value.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? []
+  return tokens.map(token => token.replace(/"([^"]*)"|'([^']*)'/g, (_, double, single) => double ?? single))
 }
 
 export const BIN = Object.fromEntries(

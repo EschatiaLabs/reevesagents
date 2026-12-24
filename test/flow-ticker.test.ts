@@ -18,10 +18,12 @@ import { readTickStatus, tickStatusPath, writeTickStatus } from '../src/core/tic
 import { planAttentionOf } from '../src/core/flow-view.js'
 import { readNotifications } from '../src/core/notifications.js'
 import { readFlowBadge } from '../src/core/flow-view.js'
-import { writeAgent, writeRun } from '../src/core/runs.js'
+import { setConfigValues } from '../src/core/config.js'
+import { readAgent, readRun, writeAgent, writeRun } from '../src/core/runs.js'
 
 const HEAD = vi.hoisted(() => ({ value: 'aaa111' }))
 const execFileSync = vi.hoisted(() => vi.fn((file: string, args: string[] = []) => {
+  if (file === 'ps' && args.includes('lstart=')) return 'stable test process'
   if (file === 'git' && args.includes('rev-parse')) return `${HEAD.value}\n`
   if (file === 'git' && args.includes('status')) return ''
   return ''
@@ -254,6 +256,29 @@ describe('the tick does not starve the sweep', () => {
 })
 
 describe('one interactive send per pass', () => {
+  it.each(['reserve', 'failed'])('shares one %s reading across guarded flows and still sends to Claude', mode => {
+    setConfigValues({ codex_reserve_percent: 10 })
+    for (let n = 1; n <= 5; n++) {
+      const id = 'run-' + n
+      writeRun({ ...readRun('run-1'), id, root_agent_id: 'dev-' + n })
+      for (const role of ['dev', 'rev']) {
+        writeAgent({ ...readAgent('run-1', role + '-1'), id: role + '-' + n, run_id: id, provider: n === 5 ? 'cc' : 'codex' })
+      }
+      saveFlow(createFlowState({
+        run_id: id, repo: root, roles: { dev: 'dev-' + n, review: 'rev-' + n }, head: 'bbb222', at: AT,
+      }))
+    }
+    const readUsage = vi.fn(() => mode === 'failed' ? null : { readAt: NOW, primary: { usedPercent: 95 } })
+    const send = vi.fn(() => ({ sent: true as const }))
+    const pass = () => tickAllFlows({ root, now: NOW, at: AT, ports: { ...ports(''), send }, readUsage })
+    expect(pass().held.filter(row => row.reason === 'usage_hold')).toHaveLength(4)
+    expect(readUsage).toHaveBeenCalledOnce()
+    expect(send).toHaveBeenCalledOnce()
+    expect(send.mock.calls[0]).toContain('rev-5')
+    pass()
+    expect(readUsage).toHaveBeenCalledTimes(2)
+  })
+
   it('observes later flows without dispatching a second prompt', () => {
     seed(planWith(['P1.1']))
     writeRun({

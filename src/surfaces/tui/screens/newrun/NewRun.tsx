@@ -4,10 +4,12 @@ import { useEffect } from 'react'
 import { Text } from 'ink'
 import { Frame } from '../../components/Frame.js'
 import { WizardProvider } from '../../contexts/WizardContext.js'
+import { useLanguage } from '../../contexts/LanguageContext.js'
 import { useRouter } from '../../router.js'
 
 function NewRunInner() {
   const { replace } = useRouter()
+  const { t } = useLanguage()
 
   useEffect(() => {
     replace('NewRunBasics')
@@ -15,7 +17,7 @@ function NewRunInner() {
 
   return (
     <Frame breadcrumb={['ReevesAgents', 'New Run']}>
-      <Text>Starting wizard...</Text>
+      <Text>{t('newRun.startingWizard')}</Text>
     </Frame>
   )
 }

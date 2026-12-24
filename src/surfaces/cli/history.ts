@@ -1,26 +1,42 @@
 // Ended-run cleanup commands: delete-run, history, delete-history.
 
 import type { Command } from 'commander'
-import { readRun, archiveAndRemoveRun, listRunHistory, deleteRunHistory } from '../../core/runs.js'
-import type { RunHistoryStatus } from '../../core/types.js'
+import { archiveAndRemoveRun, listRunHistory, listStoredRuns, deleteRunHistory } from '../../core/runs.js'
+import type { RunHistoryStatus, RunRecord } from '../../core/types.js'
 import { providerDisplayName } from '../../utils/display.js'
 import { parseIntegerOption, requireDestructiveConfirmation } from './helpers.js'
 
 const HISTORY_STATUSES: readonly RunHistoryStatus[] = ['ended', 'stale']
+
+// Text mode prints the first eight characters of a run id, so accept an exact id or
+// a unique prefix of one. Resolve against every stored run, since listRuns leaves
+// out the ended runs this command deletes.
+function resolveStoredRun(id: string): RunRecord {
+  const runs = listStoredRuns()
+  const exact = runs.find(run => run.id === id)
+  if (exact) return exact
+  const matches = runs.filter(run => run.id.startsWith(id))
+  if (matches.length > 1) throw new Error(`ambiguous run id: ${matches.map(run => run.id).join(', ')}`)
+  if (matches.length === 1) return matches[0]!
+  throw new Error(`Run not found: ${id}`)
+}
 
 export function registerDeleteRun(program: Command): void {
   program
     .command('delete-run <run-id>')
     .description('delete an ended run')
     .option('-y, --yes', 'confirm delete')
+    .option('--json', 'output JSON')
     .action((id, opts) => {
       try {
         requireDestructiveConfirmation(opts, 'delete run')
-        // Read by id directly: ended runs are filtered out of listRuns, so the web
-        // delete path reads them straight from disk and guards on the ended state.
-        const run = readRun(id)
+        const run = resolveStoredRun(id)
         if (run.status !== 'ended' && run.ended_at === null) throw new Error('Stop run before deleting it')
-        archiveAndRemoveRun(run.id, 'ended')
+        const record = archiveAndRemoveRun(run.id, 'ended')
+        if (opts.json) {
+          console.log(JSON.stringify(record, null, 2))
+          return
+        }
         console.log(`deleted ${run.id.slice(0, 8)}  ${run.name}`)
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))
@@ -65,6 +81,7 @@ export function registerDeleteHistory(program: Command): void {
     .command('delete-history <id>')
     .description('delete one run history record')
     .option('-y, --yes', 'confirm delete')
+    .option('--json', 'output JSON')
     .action((id, opts) => {
       try {
         requireDestructiveConfirmation(opts, 'delete history record')
@@ -81,6 +98,10 @@ export function registerDeleteHistory(program: Command): void {
         }
         if (!target) throw new Error(`history record not found: ${id}`)
         deleteRunHistory(target.id)
+        if (opts.json) {
+          console.log(JSON.stringify(target, null, 2))
+          return
+        }
         console.log(`deleted history ${target.id.slice(0, 8)}`)
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))

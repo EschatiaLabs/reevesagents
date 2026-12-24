@@ -24,12 +24,13 @@ import { redactSecrets } from './redact.js'
 import { displayPath } from '../utils/paths.js'
 
 export type NotificationSource = 'product' | 'external'
-export type NotificationSeverity = 'info' | 'warn' | 'error'
+export const NOTIFICATION_SEVERITIES = ['info', 'warn', 'error'] as const
+export type NotificationSeverity = typeof NOTIFICATION_SEVERITIES[number]
 
 export const NOTIFICATION_KINDS = [
   'run.created', 'run.stopped', 'run.archived',
   'agent.needs_human', 'agent.failed', 'agent.finished',
-  'probe.failed', 'flow.escalated', 'flow.review_timeout',
+  'probe.failed', 'flow.escalated', 'flow.review_timeout', 'flow.usage_hold',
   // The plan kinds: an item closing is the progress the owner asked to see, a blocked item is the one thing a plan cannot
   // move by itself, and a mark is the engine writing that close back into the document (block 72). All produced by the
   // engine only.
@@ -41,7 +42,7 @@ export type NotificationKind = typeof NOTIFICATION_KINDS[number]
 // The flow kinds are the engine's own attention. An ingest caller that could write them would be able to fake a
 // "a human is required" state, so they are refused at the HTTP boundary (§2.2).
 export const PRODUCT_ONLY_KINDS: readonly NotificationKind[] = [
-  'flow.escalated', 'flow.review_timeout', 'plan.item_done', 'plan.item_blocked', 'plan.item_needs_brief',
+  'flow.escalated', 'flow.review_timeout', 'flow.usage_hold', 'plan.item_done', 'plan.item_blocked', 'plan.item_needs_brief',
   'plan.item_marked',
 ]
 
@@ -55,6 +56,7 @@ export const DEFAULT_SEVERITY: Record<NotificationKind, NotificationSeverity> = 
   'probe.failed': 'warn',
   'flow.escalated': 'warn',
   'flow.review_timeout': 'warn',
+  'flow.usage_hold': 'warn',
   'plan.item_done': 'info',
   'plan.item_blocked': 'warn',
   'plan.item_needs_brief': 'warn',
@@ -305,6 +307,8 @@ export interface ReadOptions {
   /** Exclusive upper cursor: only events with `seq < before`, for walking backward page by page. */
   before?: number
   unread?: boolean
+  kind?: NotificationKind | readonly NotificationKind[]
+  severity?: NotificationSeverity | readonly NotificationSeverity[]
   root?: string
 }
 
@@ -316,6 +320,22 @@ export interface ReadResult {
   // Unread events in the whole filtered result, before the page limit is applied. `events` holds a page, so
   // counting its unread rows understates the journal whenever a limit is in play.
   unread: number
+}
+
+function normalizeFilter<T extends string>(
+  value: T | readonly T[] | undefined,
+  allowed: readonly T[],
+  label: string,
+): ReadonlySet<T> | undefined {
+  if (value === undefined) return undefined
+  const items = Array.isArray(value) ? value : [value]
+  if (items.length === 0) return undefined
+  for (const item of items) {
+    if (!allowed.includes(item)) {
+      throw new NotificationError(`unknown ${label} "${String(item)}"; expected one of: ${allowed.join(', ')}`)
+    }
+  }
+  return new Set(items)
 }
 
 // `notifications list` prints the run id or name, but people also copy the first
@@ -334,6 +354,8 @@ function resolveNotificationRun(events: readonly NotificationEvent[], value: str
 }
 
 export function readNotifications(options: ReadOptions = {}): ReadResult {
+  const kindSet = normalizeFilter(options.kind, NOTIFICATION_KINDS, 'kind')
+  const severitySet = normalizeFilter(options.severity, NOTIFICATION_SEVERITIES, 'severity')
   const root = options.root ?? stateRoot()
   const { events, latest } = scanLog(root)
   const readSeq = readWatermark(root)
@@ -342,6 +364,8 @@ export function readNotifications(options: ReadOptions = {}): ReadResult {
     if (options.run !== undefined && event.run_id !== runFilter) return false
     if (options.since !== undefined && event.seq <= options.since) return false
     if (options.unread === true && event.seq <= readSeq) return false
+    if (kindSet !== undefined && !kindSet.has(event.kind)) return false
+    if (severitySet !== undefined && !severitySet.has(event.severity)) return false
     return true
   })
   const limit = options.limit && options.limit > 0 ? Math.min(options.limit, NOTIFICATION_LIMITS.max_events) : 200

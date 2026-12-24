@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { render } from 'ink-testing-library'
 import { NewRunReview } from '../../../src/surfaces/tui/screens/newrun/NewRunReview.js'
 import * as RouterModule from '../../../src/surfaces/tui/router.js'
@@ -15,7 +15,15 @@ vi.mock('../../../src/surfaces/tui/contexts/WizardContext.js', async () => {
   }
 })
 
+const originalPlatform = process.platform
+
+function setPlatform(value: typeof originalPlatform): void {
+  Object.defineProperty(process, 'platform', { value, configurable: true })
+}
+
 describe('NewRunReview', () => {
+  afterEach(() => setPlatform(originalPlatform))
+
   beforeEach(() => {
     vi.spyOn(RouterModule, 'useRouter').mockReturnValue({
       push: vi.fn(),
@@ -71,5 +79,21 @@ describe('NewRunReview', () => {
 
     const output = lastFrame()
     expect(output).toContain('Review')
+  })
+
+  it.each([
+    ['win32', 'Planned Winmux Windows'],
+    ['darwin', 'Planned Tmux Windows'],
+    ['linux', 'Planned Tmux Windows'],
+  ] as const)('labels the planned windows with the multiplexer of the platform on %s', (platform, expected) => {
+    setPlatform(platform)
+    const { lastFrame } = render(
+      <ToastProvider>
+        <WizardProvider>
+          <NewRunReview />
+        </WizardProvider>
+      </ToastProvider>
+    )
+    expect(lastFrame()).toContain(expected)
   })
 })

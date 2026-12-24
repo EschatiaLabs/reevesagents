@@ -39,6 +39,17 @@
     'web.live': 'live',
     'web.offline': 'offline',
     'web.languageTitle': 'Language',
+    'web.createTypeLabel': 'Create type',
+    'web.mcpHostsLabel': 'MCP host CLIs',
+    'web.healthChecksLabel': 'health checks',
+    'web.planFilterLabel': 'plan filter',
+    'web.workItemsLabel': 'work items',
+    'web.filterByRunLabel': 'filter by run',
+    'web.notificationsLabel': 'notifications',
+    'web.globalSettingsLabel': 'global settings',
+    'web.savedPresetsLabel': 'saved presets',
+    'web.liveUpdateTitle': 'live update stream',
+    'web.presetNamePlaceholder': 'preset name',
     'web.activeAgents': 'active agents',
     'web.agents': 'Agents',
     'web.noAgents': 'No agents yet',
@@ -176,6 +187,7 @@
     'web.mcpDetachError': 'Could not detach {{name}}: {{message}}',
     'web.mcpAttachAllError': 'Could not attach all: {{message}}',
     'web.mcpLoadError': 'Could not load MCP hosts: {{message}}',
+    'web.stateLoadErrorPrefix': 'Could not load state: ',
     'web.config': 'Config',
     'web.themeDark': 'Dark',
     'web.themeLight': 'Light',
@@ -602,6 +614,21 @@
     el.languageLabel.textContent = t('web.languageTitle')
     el.languageSelect.setAttribute('aria-label', t('web.languageTitle'))
     el.languageSelect.parentElement.title = t('web.languageTitle')
+    el.conn.title = t('web.liveUpdateTitle')
+    document.querySelector('.sidebar').setAttribute('aria-label', t('web.agents'))
+    document.querySelector('.create-switch').setAttribute('aria-label', t('web.createTypeLabel'))
+    el.providerGrid.setAttribute('aria-label', t('web.provider'))
+    el.permissionGrid.setAttribute('aria-label', t('web.permissionMode'))
+    el.mcpHostList.setAttribute('aria-label', t('web.mcpHostsLabel'))
+    el.doctorList.setAttribute('aria-label', t('web.healthChecksLabel'))
+    el.aboutList.setAttribute('aria-label', t('web.about'))
+    document.querySelector('.plan-filters').setAttribute('aria-label', t('web.planFilterLabel'))
+    el.planList.setAttribute('aria-label', t('web.workItemsLabel'))
+    el.logsFilterRun.setAttribute('aria-label', t('web.filterByRunLabel'))
+    el.logsList.setAttribute('aria-label', t('web.notificationsLabel'))
+    el.configList.setAttribute('aria-label', t('web.globalSettingsLabel'))
+    el.presetsList.setAttribute('aria-label', t('web.savedPresetsLabel'))
+    el.presetNameInput.placeholder = t('web.presetNamePlaceholder')
     el.newAgentBtn.textContent = t('web.newAgent')
     el.newRunBtn.textContent = t('web.newRun')
     el.newRunBtn.title = t('web.newRunTitle')
@@ -3192,9 +3219,13 @@
   })
 
   initBrandDuck()
-  loadState().catch((err) => {
+  loadState().catch(async (err) => {
+    // The catalog travels with the state, so a failed first load has to ask for it separately.
+    try { applyLanguage(await api('GET', '/api/language')) } catch { /* the English fallback stays */ }
+    // The stream may have re-read the state in the meantime; a loaded sidebar is not replaced by an old error.
+    if (welcomeChecked) return
     el.sidebarEmpty.hidden = false
-    el.sidebarEmpty.querySelector('.empty-body').textContent = `Could not load state: ${err.message}`
+    el.sidebarEmpty.querySelector('.empty-body').textContent = `${t('web.stateLoadErrorPrefix')}${err.message}`
   })
   subscribe()
 })()

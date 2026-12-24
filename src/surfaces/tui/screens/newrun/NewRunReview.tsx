@@ -11,7 +11,7 @@ import { useRouter } from '../../router.js'
 import { useWizard } from '../../contexts/WizardContext.js'
 import { useLanguage } from '../../contexts/LanguageContext.js'
 import { agentCountLabel } from '../../utils/agentLabel.js'
-import { modelBadgeLabel, modelColor, providerColor, providerDisplayName } from '../../../../utils/display.js'
+import { modelBadgeLabel, modelColor, multiplexerText, providerColor, providerDisplayName } from '../../../../utils/display.js'
 import { providerSupportsEffort } from '../../../../core/providers.js'
 import type { Permissions } from '../../../../core/types.js'
 
@@ -119,7 +119,7 @@ export function NewRunReview() {
             </>
           )}
 
-          <Section label="Planned Tmux Windows" />
+          <Section label={multiplexerText('Planned Tmux Windows')} />
           <Row selected={false} primary={t('runtime.agentN', { n: 1 })} trailing={providerDisplayName(state.root.provider)} />
           {state.workers.map((worker, idx) => (
             <Row

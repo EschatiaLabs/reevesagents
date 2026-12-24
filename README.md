@@ -202,7 +202,7 @@ claude plugin install reevesagents@reevesagents
 
 ## Supported CLIs
 
-Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work there too, while `attach` and `detach` take the id.
+Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work there too, and `attach` and `detach` accept the id or a provider alias, for example `reevesagents attach claude`.
 
 | CLI | id | MCP host |
 |---|---|---|
