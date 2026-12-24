@@ -58,7 +58,7 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
 `send_text`, `send_key`, `list`, `kill` and `stop` (4,482 characters of
-definitions instead of 20,756). The default is the full list, so nothing changes
+definitions instead of 20,818). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
@@ -127,7 +127,8 @@ own CLI only if you explicitly want that worker to spawn more agents.
 - `request_approval`: create an approval request for a proposed action.
 - `resolve_approval`: approve or deny a request.
 - `check_approval`: read one approval request.
-- `list_approvals`: list approval requests.
+- `list_approvals`: list approval requests. Optional `run_id`, `status` and `risk` (`low`, `medium` or
+  `high`) filters combine.
 - `get_config`: read global ReevesAgents settings: every field `set_config` accepts.
 - `set_config`: update global ReevesAgents settings. Pass only the fields to change:
   `peek_interval_ms`, `peek_lines`, `max_depth`, `max_agents`, `ready_delay_ms`,

@@ -174,6 +174,10 @@ function parseRisk(value: unknown): ApprovalRisk {
   throw new Error(`Unsupported risk: ${String(value)}. Allowed: ${APPROVAL_RISKS.join(', ')}`)
 }
 
+function parseRiskFilter(value: unknown): ApprovalRisk | undefined {
+  return value === undefined ? undefined : parseRisk(value)
+}
+
 function parseApprovalStatus(value: unknown): ApprovalStatus | undefined {
   if (value === undefined) return undefined
   if (typeof value === 'string' && (APPROVAL_STATUSES as readonly string[]).includes(value)) return value as ApprovalStatus
@@ -518,15 +522,20 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'list_approvals',
-    description: 'List approval requests, optionally filtered by run_id or status (pending, approved, denied, expired). Use it to find an approval_id to resolve.',
+    description: 'List approval requests, optionally filtered by run_id, status (pending, approved, denied, expired) or risk. Use it to find an approval_id to resolve.',
     inputSchema: {
       type: 'object',
       properties: {
         run_id: { type: 'string' },
         status: { type: 'string', enum: ['pending', 'approved', 'denied', 'expired'] },
+        risk: { type: 'string', enum: ['low', 'medium', 'high'] },
       },
     },
-    handler: (a) => ok(listRunApprovals(typeof a.run_id === 'string' ? a.run_id : undefined, parseApprovalStatus(a.status))),
+    handler: (a) => ok(listRunApprovals(
+      typeof a.run_id === 'string' ? a.run_id : undefined,
+      parseApprovalStatus(a.status),
+      parseRiskFilter(a.risk),
+    )),
   },
   {
     name: 'list_notifications',
