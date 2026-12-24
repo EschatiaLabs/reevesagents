@@ -51,6 +51,7 @@ export const ar = {
     'common.model': 'النموذج',
     'common.notInstalled': 'غير مثبت',
     'common.offline': 'غير متصل',
+    'common.pageOf': 'صفحة {{page}} من {{total}}',
     'common.provider': 'المزوّد',
     'common.providers': 'المزوّدون',
     'common.ready': 'جاهز',

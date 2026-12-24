@@ -50,6 +50,7 @@ export const pt = {
     'common.live': 'ativo',
     'common.model': 'Modelo',
     'common.notInstalled': 'não instalado',
+    'common.pageOf': 'página {{page}} de {{total}}',
     'common.provider': 'Fornecedor',
     'common.providers': 'Fornecedores',
     'common.ready': 'Pronto',

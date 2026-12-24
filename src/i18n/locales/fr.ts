@@ -48,6 +48,7 @@ export const fr = {
     'common.model': 'Modèle',
     'common.notInstalled': 'non installé',
     'common.offline': 'hors ligne',
+    'common.pageOf': 'page {{page}} sur {{total}}',
     'common.provider': 'Fournisseur',
     'common.providers': 'Fournisseurs',
     'common.ready': 'Prêt',

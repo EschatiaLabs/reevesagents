@@ -50,6 +50,7 @@ export const en = {
   'common.model': 'Model',
   'common.notInstalled': 'not installed',
   'common.offline': 'offline',
+  'common.pageOf': 'page {{page}} of {{total}}',
   'common.provider': 'Provider',
   'common.providers': 'Providers',
   'common.ready': 'Ready',

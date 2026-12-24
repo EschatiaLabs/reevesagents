@@ -171,6 +171,15 @@ describe('i18n key parity', () => {
     }
   })
 
+  it('keeps both placeholders in each localized pagination label', () => {
+    expect(translate('en', 'common.pageOf', { page: 2, total: 4 })).toBe('page 2 of 4')
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      expect(keys['common.pageOf'], `${code} is missing common.pageOf`).toContain('{{page}}')
+      expect(keys['common.pageOf']).toContain('{{total}}')
+      expect(keys['common.pageOf']).not.toBe(en['common.pageOf'])
+    }
+  })
+
   it('defines every flow key in all nine translated locales', () => {
     const flowKeys = Object.keys(en).filter(key => key.startsWith('flow.'))
     // Guard the guard: an empty list would make the loop below pass without checking anything.

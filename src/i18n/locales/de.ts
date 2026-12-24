@@ -48,6 +48,7 @@ export const de = {
     'common.language': 'Sprache',
     'common.model': 'Modell',
     'common.notInstalled': 'nicht installiert',
+    'common.pageOf': 'Seite {{page}} von {{total}}',
     'common.providers': 'Provider',
     'common.ready': 'Bereit',
     'common.settings': 'Einstellungen',

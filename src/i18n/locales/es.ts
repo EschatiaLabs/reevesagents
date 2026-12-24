@@ -51,6 +51,7 @@ export const es = {
     'common.model': 'Modelo',
     'common.notInstalled': 'no instalado',
     'common.offline': 'sin conexión',
+    'common.pageOf': 'página {{page}} de {{total}}',
     'common.provider': 'Proveedor',
     'common.providers': 'Proveedores',
     'common.ready': 'Listo',

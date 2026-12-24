@@ -50,6 +50,7 @@ export const it = {
     'common.live': 'attivo',
     'common.model': 'Modello',
     'common.notInstalled': 'non installato',
+    'common.pageOf': 'pagina {{page}} di {{total}}',
     'common.providers': 'Provider',
     'common.ready': 'Pronto',
     'common.settings': 'Impostazioni',

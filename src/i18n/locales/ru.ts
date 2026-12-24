@@ -51,6 +51,7 @@ export const ru = {
     'common.model': 'Модель',
     'common.notInstalled': 'не установлен',
     'common.offline': 'офлайн',
+    'common.pageOf': 'страница {{page}} из {{total}}',
     'common.provider': 'Провайдер',
     'common.providers': 'Провайдеры',
     'common.ready': 'Готов',

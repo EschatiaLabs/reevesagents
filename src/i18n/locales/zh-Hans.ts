@@ -51,6 +51,7 @@ export const zhHans = {
     'common.model': '模型',
     'common.notInstalled': '未安装',
     'common.offline': '离线',
+    'common.pageOf': '第 {{page}}/{{total}} 页',
     'common.provider': '服务商',
     'common.providers': '服务商',
     'common.ready': '就绪',
