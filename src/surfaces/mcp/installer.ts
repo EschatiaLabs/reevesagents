@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process'
 import { realpathSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { stripVTControlCharacters } from 'node:util'
 import { join, dirname } from 'node:path'
 import { PROVIDER_REGISTRY } from '../../core/provider-registry.js'
 import { normalizeProvider } from '../../core/providers.js'
@@ -357,7 +358,7 @@ function isAttached(host: HostCli): boolean {
     })
     // Match the reevesagents name as a whole token, so a differently-named
     // sibling (e.g. reevesagents-foo) is never miscounted as attached.
-    return /(?:^|[^-\w])reevesagents(?![-\w])/i.test(out)
+    return /(?:^|[^-\w])reevesagents(?![-\w])/i.test(stripVTControlCharacters(out))
   } catch {
     return false
   }

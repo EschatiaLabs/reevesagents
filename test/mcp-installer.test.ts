@@ -138,6 +138,15 @@ describe('mcp installer', () => {
   })
 
   describe('isAttached regex coverage', () => {
+    it('recognizes a real server name surrounded by terminal colors', async () => {
+      wireEnv({
+        installed: new Set(['claude']),
+        listOutput: { claude: '\u001b[32mreevesagents\u001b[0m: server - Connected' },
+      })
+      const { hostStatus } = await loadInstaller()
+      expect(hostStatus().find(host => host.key === 'cc')!.attached).toBe(true)
+    })
+
     it.each(['myreevesagents', 'other-reevesagents', '_reevesagents'])('does not count %s as attached', async name => {
       wireEnv({
         installed: new Set(['claude']),
