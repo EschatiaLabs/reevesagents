@@ -684,6 +684,7 @@ export const ar = {
     'list pending approvals': 'عرض الموافقات المعلّقة',
     'max agents': 'أقصى عدد للوكلاء',
     'max depth': 'أقصى عمق',
+    'Codex flow reserve (%, 0 off)': 'احتياطي تدفق Codex (%، 0 للتعطيل)',
     'medium': 'متوسط',
     'ok': 'سليم',
     'open the visible-menu TUI': 'فتح واجهة TUI ذات القائمة المرئية',

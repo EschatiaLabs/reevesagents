@@ -673,6 +673,7 @@ export const tr = {
     'list pending approvals': 'Bekleyen onayları listele',
     'max agents': 'Maks. agent',
     'max depth': 'Maks. derinlik',
+    'Codex flow reserve (%, 0 off)': 'Codex akış rezervi (%, 0 = kapalı)',
     'medium': 'orta',
     'no agents': 'agent yok',
     'ok': 'tamam',

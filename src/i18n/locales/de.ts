@@ -662,6 +662,7 @@ export const de = {
     'list pending approvals': 'ausstehende Freigaben auflisten',
     'max agents': 'Max. Agenten',
     'max depth': 'Max. Spawn-Tiefe',
+    'Codex flow reserve (%, 0 off)': 'Reserve für Codex-Flows (%, 0 = aus)',
     'medium': 'Mittel',
     'no agents': 'keine Agenten',
     'open the visible-menu TUI': 'TUI mit sichtbarem Menü öffnen',

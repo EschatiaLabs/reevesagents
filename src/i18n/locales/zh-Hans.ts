@@ -683,6 +683,7 @@ export const zhHans = {
     'list pending approvals': '列出待审批请求',
     'max agents': '最大智能体数',
     'max depth': '最大嵌套深度',
+    'Codex flow reserve (%, 0 off)': 'Codex 流程预留比例（%，0 表示关闭）',
     'medium': '中',
     'no agents': '暂无智能体',
     'ok': '正常',
