@@ -4,8 +4,6 @@
 // Inputs: process.argv. Outputs: the MCP server over stdio, or stdout text/JSON.
 
 import { Command } from 'commander'
-import { realpathSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { runDoctor } from './core/doctor.js'
 import { attach, attachAll, detach, hostStatus, restartHint, verifyServerLaunch } from './mcp/installer.js'
 import { startWinMcpServer } from './mcp/server.js'
@@ -133,17 +131,4 @@ program
     await startWinMcpServer()
   })
 
-// Only auto-run when invoked as the binary, not when imported (e.g. by tests).
-function isEntrypoint(): boolean {
-  const entry = process.argv[1]
-  if (!entry) return false
-  try {
-    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(entry)
-  } catch {
-    return false
-  }
-}
-
-export { program }
-
-if (isEntrypoint()) void program.parseAsync()
+program.parseAsync()

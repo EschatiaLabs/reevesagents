@@ -1,44 +1,50 @@
-import { describe, expect, it, vi } from 'vitest'
-import type { Command } from 'commander'
+import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 const HOST_KEYS = ['cc', 'codex', 'kimi', 'qwen', 'agy', 'hermes', 'grok', 'opencode'] as const
+const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const CLI_PATH = resolve(PACKAGE_ROOT, 'dist', 'cli.js')
+const TSUP_CLI = createRequire(import.meta.url).resolve('tsup/dist/cli-default.js')
 
-async function loadProgram(): Promise<Command> {
-  vi.resetModules()
-  const { program } = await import('../src/cli.js')
-  return program
-}
-
-function captureHelp(command: Command): string {
-  let help = ''
-  command.configureOutput({ writeOut: text => { help += text } })
-  command.outputHelp()
-  return help.replace(/\s+/g, ' ')
+function runHelp(args: string[]): string {
+  const output = execFileSync(process.execPath, [CLI_PATH, ...args], {
+    cwd: PACKAGE_ROOT,
+    encoding: 'utf8',
+  })
+  return output.replace(/\s+/g, ' ')
 }
 
 describe('cli help host keys', () => {
-  it('lists all eight host keys and manual OpenCode setup in top-level help', async () => {
-    const help = captureHelp(await loadProgram())
+  beforeAll(() => {
+    // CI runs `pnpm test` before `pnpm build`, so build via tsup here to
+    // always exercise the current CLI bundle in a subprocess.
+    execFileSync(process.execPath, [TSUP_CLI], {
+      cwd: PACKAGE_ROOT,
+      encoding: 'utf8',
+    })
+  })
+
+  it('lists all eight host keys and manual OpenCode setup in top-level help', () => {
+    const help = runHelp(['--help'])
     for (const key of HOST_KEYS) {
       expect(help).toMatch(new RegExp(`\\b${key}\\b`))
     }
     expect(help).toMatch(/opencode requires manual mcp configuration/i)
   })
 
-  it('lists all eight host keys and manual OpenCode setup in attach --help', async () => {
-    const program = await loadProgram()
-    const attach = program.commands.find(command => command.name() === 'attach')!
-    const help = captureHelp(attach)
+  it('lists all eight host keys and manual OpenCode setup in attach --help', () => {
+    const help = runHelp(['attach', '--help'])
     for (const key of HOST_KEYS) {
       expect(help).toMatch(new RegExp(`\\b${key}\\b`))
     }
     expect(help).toMatch(/opencode requires manual mcp configuration/i)
   })
 
-  it('lists all eight host keys and manual OpenCode removal in detach --help', async () => {
-    const program = await loadProgram()
-    const detach = program.commands.find(command => command.name() === 'detach')!
-    const help = captureHelp(detach)
+  it('lists all eight host keys and manual OpenCode removal in detach --help', () => {
+    const help = runHelp(['detach', '--help'])
     for (const key of HOST_KEYS) {
       expect(help).toMatch(new RegExp(`\\b${key}\\b`))
     }
