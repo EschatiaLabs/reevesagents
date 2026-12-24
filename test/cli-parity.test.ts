@@ -1406,6 +1406,26 @@ describe('cli parity', () => {
       expect(got.trim()).toBe('25')
     })
 
+    it('prints the saved value as JSON when setting with --json', async () => {
+      const { out: number } = await runCli(['config', 'max_agents', '20', '--json'])
+      expect(JSON.parse(number)).toBe(20)
+      const { out: text } = await runCli(['config', 'language', 'tr', '--json'])
+      expect(text).toBe('"tr"')
+      const { out: got } = await runCli(['config', 'language', '--json'])
+      expect(got).toBe(text)
+    })
+
+    it.each([
+      ['max_agents', '0', 'positive integer'],
+      ['bogus', '1', 'unknown config field'],
+    ])('reports a rejected %s on stderr only with --json', async (key, value, message) => {
+      await expect(runCli(['config', key, value, '--json'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliOut: '',
+        cliErr: expect.stringContaining(message),
+      })
+    })
+
     it('sets language and rejects invalid input', async () => {
       const { out } = await runCli(['config', 'language', 'tr'])
       expect(out).toMatch(/language = tr/)
