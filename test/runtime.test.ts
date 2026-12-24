@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { Provider } from '../src/core/types.js'
 import { PROVIDERS } from '../src/core/providers.js'
@@ -72,6 +72,23 @@ class FakeDriver implements RuntimeDriver {
 }
 
 describe('agent-run runtime', () => {
+  it('persists an absolute directory when a run starts with a relative path', async () => {
+    const driver = new FakeDriver()
+    const { startRun, spawnWorker } = await import('../src/core/runtime.js')
+    const { readRun, listAgents } = await import('../src/core/runs.js')
+    const { run } = startRun({
+      name: 'relative directory',
+      working_dir: relative(process.cwd(), tmpDir),
+      root: { provider: 'cc', model: '', task: '' },
+    }, { driver, available })
+    expect(readRun(run.id).working_dir).toBe(tmpDir)
+    spawnWorker({ run_id: run.id, provider: 'cc', model: '', task: '' }, { driver, available })
+    expect(listAgents(run.id).map(agent => agent.working_dir)).toEqual([tmpDir, tmpDir])
+    for (const { args } of driver.calls.filter(call => call.args[0] === 'new-window')) {
+      expect(args[args.indexOf('-c') + 1]).toBe(tmpDir)
+    }
+  })
+
   it('rolls back only the new batch when the second launch fails', async () => {
     const driver = new FakeDriver()
     const { startRun, spawnWorkers } = await import('../src/core/runtime.js')
