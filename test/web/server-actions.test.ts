@@ -3,6 +3,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 // A test seam at the module boundary, not in the product: the route keeps calling `pauseFlow`/`resumeFlow`, and a test can make that call
 // lose the race the way a second tab would — the pre-check has already passed, and the engine finds a different state under its lock.
 const race = vi.hoisted(() => ({ beforePause: null as null | ((_runId: string) => void), beforeResume: null as null | ((_runId: string) => void) }))
+const mcpInstaller = vi.hoisted(() => ({
+  attachAll: vi.fn(),
+  verifyServerLaunch: vi.fn(),
+  restoreDefaults: () => {},
+}))
 vi.mock('../../src/core/flow-control.js', async importOriginal => {
   const actual = await importOriginal<typeof import('../../src/core/flow-control.js')>()
   return {
@@ -17,6 +22,19 @@ vi.mock('../../src/core/flow-control.js', async importOriginal => {
       race.beforeResume?.(runId)
       return actual.resumeFlow(runId, options)
     },
+  }
+})
+vi.mock('../../src/surfaces/mcp/installer.js', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../src/surfaces/mcp/installer.js')>()
+  mcpInstaller.restoreDefaults = () => {
+    mcpInstaller.attachAll.mockReset().mockImplementation(actual.attachAll)
+    mcpInstaller.verifyServerLaunch.mockReset().mockImplementation(actual.verifyServerLaunch)
+  }
+  mcpInstaller.restoreDefaults()
+  return {
+    ...actual,
+    attachAll: mcpInstaller.attachAll,
+    verifyServerLaunch: mcpInstaller.verifyServerLaunch,
   }
 })
 import { request } from 'node:http'
@@ -34,6 +52,8 @@ import {
   writeRun,
 } from '../../src/core/runs.js'
 import { loadConfig } from '../../src/core/config.js'
+import { CORE_TOOL_NAMES, MCP_TOOLS } from '../../src/surfaces/mcp/server.js'
+import { resolveLaunchCmd } from '../../src/surfaces/mcp/installer.js'
 import { createFlowState } from '../../src/core/flow.js'
 import { readFlow, saveFlow } from '../../src/core/flow-store.js'
 import type { AgentRecord, Provider, RunRecord } from '../../src/core/types.js'
@@ -61,6 +81,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   for (const handle of handles) await handle.close()
+  mcpInstaller.restoreDefaults()
   delete process.env.REEVES_REGISTRY
   if (originalConfig === undefined) delete process.env.REEVES_CONFIG
   else process.env.REEVES_CONFIG = originalConfig
@@ -539,6 +560,57 @@ describe('agent control (mcp hosts)', () => {
 
     const allCore = await post(handle.port, '/api/mcp-hosts/attach-all', { tools: 'core' })
     expect(allCore.status).toBe(200)
+  })
+
+  it('verifies attach-all using the requested tool set and returns its tool count', async () => {
+    const results = [{ key: 'cc', label: 'Claude Code', ok: true, message: 'attached' }]
+    const verifyWithToolCount = async (cmd?: { command: string; args: string[] }) => {
+      const toolsIndex = cmd?.args.indexOf('--tools') ?? -1
+      const isCore = toolsIndex >= 0 && cmd?.args[toolsIndex + 1] === 'core'
+      const toolCount = isCore ? CORE_TOOL_NAMES.length : MCP_TOOLS.length
+      return { ok: true, detail: `server started, ${toolCount} tools`, toolCount }
+    }
+    for (let i = 0; i < 3; i++) {
+      mcpInstaller.attachAll.mockImplementationOnce(() => results)
+      mcpInstaller.verifyServerLaunch.mockImplementationOnce(verifyWithToolCount)
+    }
+    const handle = await start()
+
+    const coreRes = await post(handle.port, '/api/mcp-hosts/attach-all', { tools: 'core' })
+    expect(coreRes.status).toBe(200)
+    const coreBody = JSON.parse(coreRes.body) as { results: unknown[]; hosts: unknown[]; verify: { toolCount: number } }
+    expect(Object.keys(coreBody)).toEqual(['results', 'hosts', 'verify'])
+    expect(coreBody.results).toEqual(results)
+    expect(Array.isArray(coreBody.hosts)).toBe(true)
+    expect(coreBody.verify.toolCount).toBe(CORE_TOOL_NAMES.length)
+    expect(mcpInstaller.verifyServerLaunch).toHaveBeenNthCalledWith(1, resolveLaunchCmd(undefined, 'core'))
+
+    const fullRes = await post(handle.port, '/api/mcp-hosts/attach-all', { tools: 'full' })
+    expect(fullRes.status).toBe(200)
+    const fullBody = JSON.parse(fullRes.body) as { verify: { toolCount: number } }
+    expect(fullBody.verify.toolCount).toBe(MCP_TOOLS.length)
+    expect(mcpInstaller.verifyServerLaunch).toHaveBeenNthCalledWith(2, resolveLaunchCmd(undefined, 'full'))
+    expect(mcpInstaller.verifyServerLaunch.mock.calls[1]?.[0]?.args).not.toContain('--tools')
+
+    const defaultRes = await post(handle.port, '/api/mcp-hosts/attach-all', {})
+    expect(defaultRes.status).toBe(200)
+    const defaultBody = JSON.parse(defaultRes.body) as { verify: { toolCount: number } }
+    expect(defaultBody.verify.toolCount).toBe(MCP_TOOLS.length)
+    expect(mcpInstaller.verifyServerLaunch).toHaveBeenNthCalledWith(3, resolveLaunchCmd(undefined, 'full'))
+    expect(mcpInstaller.verifyServerLaunch.mock.calls[2]?.[0]?.args).not.toContain('--tools')
+  })
+
+  it('rejects invalid attach-all tool sets before attaching hosts', async () => {
+    const handle = await start()
+
+    for (const tools of ['bogus', 123, null]) {
+      const res = await post(handle.port, '/api/mcp-hosts/attach-all', { tools })
+      expect(res.status).toBe(400)
+      expect(JSON.parse(res.body).error).toMatch(/tools must be/i)
+    }
+
+    expect(mcpInstaller.attachAll).not.toHaveBeenCalled()
+    expect(mcpInstaller.verifyServerLaunch).not.toHaveBeenCalled()
   })
 })
 

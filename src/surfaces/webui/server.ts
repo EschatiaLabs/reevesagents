@@ -52,6 +52,7 @@ import {
   attach as attachMcpHost,
   detach as detachMcpHost,
   attachAll as attachAllMcpHosts,
+  resolveLaunchCmd,
   verifyServerLaunch,
 } from '../mcp/installer.js'
 import type { ToolSet } from '../mcp/server.js'
@@ -497,7 +498,7 @@ async function attachAllMcpHostsAction(body: Record<string, unknown> = {}): Prom
   const tools = parseMcpToolSet(body.tools)
   const force = body.force === true || body.tools !== undefined
   const results = attachAllMcpHosts(force, tools)
-  const verify = await verifyServerLaunch()
+  const verify = await verifyServerLaunch(resolveLaunchCmd(undefined, tools))
   return { results, hosts: mcpHostStatus(), verify }
 }
 
