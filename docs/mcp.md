@@ -57,8 +57,8 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
-`send_text`, `send_key`, `list`, `kill` and `stop` (4,482 characters of
-definitions instead of 20,756). The default is the full list, so nothing changes
+`send_text`, `send_key`, `list`, `kill` and `stop` (4,512 characters of
+definitions instead of 20,786). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
@@ -78,8 +78,10 @@ own CLI only if you explicitly want that worker to spawn more agents.
 
 ## Tools
 
-- `list_providers`: list installed provider CLIs, aliases, model ids, and launch
-  capabilities. Antigravity and Codex models come from the installed CLI, with a
+- `list_providers`: list provider CLIs, aliases, model ids, and launch
+  capabilities. The full catalog comes back by default, with `available` on each
+  record; pass `available_only: true` for just the installed ones.
+  Antigravity and Codex models come from the installed CLI, with a
   short in-memory cache and a three-second deadline. If discovery fails or
   times out, the list is empty for those providers; omit `model` to use the
   provider's default. Codex may refresh catalog metadata on a cold cache;

@@ -446,9 +446,15 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'list_providers',
-    description: 'List the CLI providers this machine can launch: id, display name, whether it is installed, aliases, and known models. Pass an id as the provider for spawn.',
-    inputSchema: { type: 'object', properties: {} },
-    handler: async () => ok(await loadProviderCatalog()),
+    description: 'List CLI providers: id, display name, whether installed (available_only keeps just those), aliases, and known models. Pass an id as provider to spawn.',
+    inputSchema: { type: 'object', properties: { available_only: { type: 'boolean' } } },
+    handler: async (a) => {
+      if (a.available_only !== undefined && typeof a.available_only !== 'boolean') {
+        return fail('available_only must be a boolean')
+      }
+      const catalog = await loadProviderCatalog()
+      return ok(a.available_only ? catalog.filter(provider => provider.available) : catalog)
+    },
   },
   {
     name: 'list_tools',

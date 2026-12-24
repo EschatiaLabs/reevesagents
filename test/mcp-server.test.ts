@@ -343,6 +343,46 @@ describe('handleAgentMcpTool', () => {
       expect(typeof cc.model_source).toBe('string')
     })
 
+    describe('list_providers available_only', () => {
+      const INSTALLED = ['cc', 'agy', 'codex']
+
+      async function mockInstalled() {
+        const providers = await import('../src/core/providers.js')
+        const { modelDiscovery } = await import('../src/core/model-discovery.js')
+        vi.spyOn(providers, 'detectAvailable').mockReturnValue(
+          Object.fromEntries(providers.PROVIDERS.map(id => [id, INSTALLED.includes(id)])) as ReturnType<typeof providers.detectAvailable>,
+        )
+        return vi.spyOn(modelDiscovery, 'discover').mockResolvedValue([])
+      }
+
+      afterEach(() => { vi.restoreAllMocks() })
+
+      it('returns only installed providers and still discovers their models', async () => {
+        const discover = await mockInstalled()
+        const result = await call('list_providers', { available_only: true })
+        expect(result.isError).toBeUndefined()
+        const catalog = payload(result)
+        expect(catalog.map((entry: any) => entry.id).sort()).toEqual([...INSTALLED].sort())
+        expect(catalog.every((entry: any) => entry.available === true)).toBe(true)
+        expect(discover.mock.calls.map(([id]) => id).sort()).toEqual(['agy', 'codex'])
+      })
+
+      it('returns the full catalog in order when omitted or false', async () => {
+        await mockInstalled()
+        const { PROVIDERS } = await import('../src/core/providers.js')
+        for (const args of [{}, { available_only: false }]) {
+          const result = await call('list_providers', args)
+          expect(payload(result).map((entry: any) => entry.id)).toEqual([...PROVIDERS])
+        }
+      })
+
+      it('rejects a value that is not a boolean', async () => {
+        const result = await call('list_providers', { available_only: 'true' })
+        expect(result.isError).toBe(true)
+        expect(payload(result).error).toMatch(/available_only must be a boolean/)
+      })
+    })
+
     it('list_tools returns the helper tool catalogue with install and state', async () => {
       const { MCP_TOOLS } = await import('../src/surfaces/mcp/server.js')
       const { TOOLS } = await import('../src/core/tool-registry.js')
