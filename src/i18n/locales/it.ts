@@ -670,6 +670,7 @@ export const it = {
     'list pending approvals': 'elencare le approvazioni in attesa',
     'max agents': 'Agenti max',
     'max depth': 'Profondità max',
+    'Codex flow reserve (%, 0 off)': 'Riserva del flusso Codex (%, 0 per disattivare)',
     'medium': 'medio',
     'no agents': 'nessun agente',
     'open the visible-menu TUI': 'apri la TUI a menu visibile',
