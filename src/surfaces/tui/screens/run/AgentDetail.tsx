@@ -1,19 +1,21 @@
 // Agent detail overview: summary plus output, prompt, open, lifecycle, and back actions.
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Box, Text, useInput, useWindowSize } from 'ink'
 import { Frame, frameBodyRows } from '../../components/Frame.js'
 import { Row } from '../../components/Row.js'
 import { Section, SectionEnd } from '../../components/Section.js'
 import { useRouter } from '../../router.js'
 import { colors } from '../../utils/tokens.js'
-import { modelBadgeLabel, modelColor, providerColor, providerDisplayName } from '../../../../utils/display.js'
+import { modelBadgeLabel, modelColor, multiplexerText, providerColor, providerDisplayName } from '../../../../utils/display.js'
 import { findAgent, listAgents, readRun } from '../../../../core/runs.js'
 import { openAgent } from '../../../../core/runtime.js'
 import { useToast } from '../../contexts/ToastContext.js'
 import { useLanguage } from '../../contexts/LanguageContext.js'
 import { translatePhrase } from '../../../../i18n/catalog.js'
-import type { AgentRecord } from '../../../../core/types.js'
+import type { AgentRecord, RunRecord } from '../../../../core/types.js'
+
+const REFRESH_INTERVAL_MS = 5000
 
 type RowItem = 'Output' | 'Task' | '__section__' | 'OpenCLI' | 'AgentLifecycle' | 'Back'
 const LABELS: Record<RowItem, string> = {
@@ -43,13 +45,35 @@ export function AgentDetail() {
   const { rows: termRows } = useWindowSize()
   const bodyRows = frameBodyRows(termRows, true, true)
   const compactBody = bodyRows <= 8
-  const [agent] = useState<AgentRecord | null>(() =>
+  const [agent, setAgent] = useState<AgentRecord | null>(() =>
     selectedAgentId ? (() => { try { return findAgent(selectedAgentId) } catch { return null } })() : null
   )
-  const [run] = useState<any | null>(() =>
+  const [run, setRun] = useState<RunRecord | null>(() =>
     agent ? (() => { try { return readRun(agent.run_id) } catch { return null } })() : null
   )
   const [selectedIdx, setSelectedIdx] = useState(0)
+
+  useEffect(() => {
+    if (!selectedAgentId) {
+      setAgent(null)
+      setRun(null)
+      return
+    }
+    const refresh = (): void => {
+      try {
+        const nextAgent = findAgent(selectedAgentId)
+        const nextRun = readRun(nextAgent.run_id)
+        setAgent(nextAgent)
+        setRun(nextRun)
+      } catch {
+        setAgent(null)
+        setRun(null)
+      }
+    }
+    refresh()
+    const timer = setInterval(refresh, REFRESH_INTERVAL_MS)
+    return () => clearInterval(timer)
+  }, [selectedAgentId])
 
   const items: SelectableItem[] = [
     { type: 'action', action: 'Output' },
@@ -138,7 +162,7 @@ export function AgentDetail() {
           <Text color={colors.text.dim}>{translatePhrase(language, 'Agent not found.')}</Text>
           <Box marginTop={1}>
             <Row
-              selected={selectedIdx === 0}
+              selected={true}
               primary="Back"
               hint="return to agents list"
             />
@@ -159,7 +183,7 @@ export function AgentDetail() {
   const isAgentEnded = agent.ended_at !== null
   const isHeadless = !!agent.headless
   const canOpenAgent = !isAgentEnded && !isHeadless && !!agent.tmux_window_id
-  const openDisabledHint = isAgentEnded ? 'agent has ended' : 'no tmux window'
+  const openDisabledHint = isAgentEnded ? 'agent has ended' : multiplexerText('no tmux window')
   const providerLabel = providerDisplayName(agent.provider)
   const liveAgents = listAgents(agent.run_id).filter(item => item.ended_at === null)
   const isRootLocked = agent.role === 'root' && liveAgents.length > 1
@@ -194,9 +218,9 @@ export function AgentDetail() {
           <Section label={selectedIdx < 2 ? 'Agent' : 'Actions'} />
           {visibleCompactItems.map(({ item, itemIdx }) => {
             const hints: Record<RowItem, string> = {
-              Output: isHeadless ? 'no output' : 'live peek of the tmux pane',
+              Output: isHeadless ? 'no output' : multiplexerText('live peek of the tmux pane'),
               Task: 'initial prompt and status',
-              OpenCLI: canOpenAgent ? 'switch tmux to this agent window' : openDisabledHint,
+              OpenCLI: canOpenAgent ? multiplexerText('switch tmux to this agent window') : openDisabledHint,
               AgentLifecycle: agentLifecycleHint,
               Back: 'return to agents list',
               '__section__': '',
@@ -242,9 +266,9 @@ export function AgentDetail() {
             }
 
             const hints: Record<RowItem, string> = {
-              Output: isHeadless ? 'no output' : 'live peek of the tmux pane',
+              Output: isHeadless ? 'no output' : multiplexerText('live peek of the tmux pane'),
               Task: 'initial prompt and status',
-              OpenCLI: canOpenAgent ? 'switch tmux to this agent window' : openDisabledHint,
+              OpenCLI: canOpenAgent ? multiplexerText('switch tmux to this agent window') : openDisabledHint,
               AgentLifecycle: agentLifecycleHint,
               Back: 'return to agents list',
               '__section__': '',

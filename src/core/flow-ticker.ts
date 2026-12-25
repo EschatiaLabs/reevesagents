@@ -16,6 +16,7 @@
 
 import { listFlowFiles, readFlow } from './flow-store.js'
 import type { FlowPorts, FlowStepResult } from './flow-runner.js'
+import { readCodexUsage } from './codex-reserve.js'
 import { stepFlow } from './flow-runner.js'
 import type { FlowStatus } from './flow.js'
 import { writeTickStatus } from './tick-status.js'
@@ -35,6 +36,7 @@ export interface TickAllResult {
 }
 
 export interface TickAllOptions {
+  readUsage?: () => unknown
   // Registry root; defaults to the live one.
   root?: string
   // Passed through to `stepFlow` (a test or a `--dry-run` uses it).
@@ -52,6 +54,16 @@ export function tickAllFlows(options: TickAllOptions = {}): TickAllResult {
   // A pass can include many flows, but a single interactive send can spend up to the pane's settle window. Letting
   // every run send in one sweep made the systemd service time out halfway through a claimed dispatch. The remaining
   // flows are still observed in dry-run mode and wait for the next minute's pass.
+  // A pass can send once. Share its first reading, including failure, so a
+  // stalled Codex account costs at most one timeout across all guarded flows.
+  let reading: { value: unknown } | undefined
+  const readUsage = () => {
+    if (!reading) {
+      try { reading = { value: (options.readUsage ?? readCodexUsage)() } }
+      catch { reading = { value: null } }
+    }
+    return reading.value
+  }
   let sendUsed = false
   for (const file of listFlowFiles(options.root)) {
     let state
@@ -79,6 +91,7 @@ export function tickAllFlows(options: TickAllOptions = {}): TickAllResult {
     let step: FlowStepResult
     try {
       step = stepFlow(file.run_id, {
+        readUsage,
         root: options.root,
         dryRun: options.dryRun === true || sendUsed,
         ...(options.now === undefined ? {} : { now: options.now }),

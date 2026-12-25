@@ -16,7 +16,7 @@
 //   exception the design makes (§3.4): it grants a fresh round budget and logs that it did.
 
 import type { FlowState, FlowStatus } from './flow.js'
-import { FLOW_LOG_LIMIT, FlowStateError, applyOperatorTransition, canTransition } from './flow.js'
+import { FLOW_LOG_LIMIT, FlowStateError, applyOperatorTransition, canTransition, reviewStartAfterHold } from './flow.js'
 import type { BlockSpec } from './spec.js'
 import { readSpecFile } from './flow-queue.js'
 import type { FlowStoreOptions } from './flow-store.js'
@@ -113,7 +113,8 @@ export function pauseFlow(runId: string, options: FlowControlOptions = {}): Flow
       event: 'flow_paused',
       detail: `from ${state.state}${state.pending ? ', dropped an unsettled dispatch' : ''}`,
       at,
-      patch: { paused_from: state.state, paused_at: Math.floor(now) },
+      // Account for the usage hold before the operator transition drops its claim.
+      patch: { paused_from: state.state, paused_at: Math.floor(now), review_started_at: reviewStartAfterHold(state, now) },
     })
   })
 }

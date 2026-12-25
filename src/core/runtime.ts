@@ -25,6 +25,7 @@ import {
   nowMs,
   readAgent,
   readRun,
+  removeAgent,
   removeRun,
   updateAgent,
   updateRun,
@@ -481,6 +482,7 @@ function createAgentWindow(
   const permissions = config.permissions ?? cfg.global.default_permissions
   const shellCommand = terminalShellCommand(config, permissions)
   const nickname = config.nickname || providerDisplayName(config.provider)
+  const previousWindows = new Set(driver.tmux(['list-windows', '-t', `=${tmuxSession}`, '-F', '#{window_id}']).trim().split(/\s+/))
   const output = driver.tmux([
     'new-window',
     '-d',
@@ -495,11 +497,30 @@ function createAgentWindow(
     workingDir,
     shellCommand,
   ])
-  const agent = newAgentRecord(id, runId, tmuxSession, role, config, workingDir, parseTmuxIds(output), permissions)
-  if (driver === realDriver && process.platform !== 'win32') agent.terminal_identity = terminalIdentity(agent)
-  writeAgent(agent)
-  sendDelayedStartupInput(driver, agent, config, readyDelayMs)
-  return agent
+  let windowId: string | undefined
+  try {
+    const ids = parseTmuxIds(output)
+    windowId = ids.windowId
+    const agent = newAgentRecord(id, runId, tmuxSession, role, config, workingDir, ids, permissions)
+    if (driver === realDriver && process.platform !== 'win32') agent.terminal_identity = terminalIdentity(agent)
+    writeAgent(agent)
+    sendDelayedStartupInput(driver, agent, config, readyDelayMs)
+    return agent
+  } catch (err) {
+    try {
+      const created = driver.tmux(['list-windows', '-t', `=${tmuxSession}`, '-F', '#{window_id}'])
+        .trim().split(/\s+/).filter(id => /^@\d+$/.test(id) && !previousWindows.has(id))
+      // A partial metadata response can still identify our window. With no id,
+      // only use a single new window; do not choose between concurrent launches.
+      windowId ??= output.trim().match(/^@\d+\b/)?.[0]
+      const target = windowId
+        ? created.includes(windowId) ? windowId : undefined
+        : created.length === 1 ? created[0] : undefined
+      if (target) driver.tmux(['kill-window', '-t', target])
+    } catch { /* preserve the launch error if the server has disappeared */ }
+    try { removeAgent(runId, id) } catch { /* preserve the launch error */ }
+    throw err
+  }
 }
 
 function validateAgents(configs: AgentLaunchConfig[], available: Record<Provider, boolean>): void {
@@ -731,6 +752,26 @@ export function spawnWorker(request: SpawnWorkerRequest, options: RuntimeOptions
     request.ready_delay_ms ?? cfg.global.ready_delay_ms,
     driver,
   )
+}
+
+export function spawnWorkers(requests: SpawnWorkerRequest[], options: RuntimeOptions = {}): AgentRecord[] {
+  const driver = options.driver ?? realDriver
+  const agents: AgentRecord[] = []
+  try {
+    for (const request of requests) agents.push(spawnWorker(request, options))
+    return agents
+  } catch (err) {
+    for (const agent of agents.reverse()) {
+      try {
+        if (windowInSession(driver, agent.tmux_session, agent.tmux_window_id)) {
+          driver.tmux(['kill-window', '-t', agent.tmux_window_id])
+        }
+      } catch { /* continue rolling back the rest of the batch */ }
+      lastPasteAtByPane.delete(agent.tmux_pane_id)
+      try { removeAgent(agent.run_id, agent.id) } catch { /* preserve the launch error */ }
+    }
+    throw err
+  }
 }
 
 export function openReeves(runId: string, options: RuntimeOptions = {}): void {

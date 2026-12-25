@@ -111,6 +111,36 @@ d('winmux e2e', () => {
     expect(cli(['kill-session', '-t', '=smoke']).code).toBe(0)
   }, 60_000)
 
+  it('attach stays open until Ctrl-b d detaches', async () => {
+    // own home: the shared daemon exits once the tests above close their last session
+    const home = mkdtempSync(join(tmpdir(), 'reeves-winmux-attach-'))
+    const env = { ...process.env, REEVES_REGISTRY: home }
+    const run = (args: string[]): number | null =>
+      spawnSync('node', [WINMUX_CLI, ...args], { env, stdio: 'ignore', timeout: 30_000 }).status
+    const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
+    let client: { kill: () => void } | null = null
+    try {
+      expect(run(['new-session', '-d', '-s', 'att', '-n', 'w0'])).toBe(0)
+      const m = await import('@lydell/node-pty')
+      const pty = (m as unknown as { default?: typeof m }).default ?? m
+      const proc = pty.spawn(process.execPath, [WINMUX_CLI, 'attach', '-t', 'att'], { cols: 80, rows: 24, env })
+      client = proc
+      let exitCode: number | null = null
+      proc.onExit(e => { exitCode = e.exitCode })
+      await sleep(3000)
+      expect(exitCode).toBeNull()
+      proc.write('\x02d')
+      for (let i = 0; i < 50 && exitCode === null; i++) await sleep(100)
+      expect(exitCode).toBe(0)
+      expect(run(['has-session', '-t', '=att'])).toBe(0)
+    } finally {
+      try { client?.kill() } catch { /* already exited */ }
+      run(['kill-session', '-t', '=att']) // the daemon exits with its last session
+      await sleep(500)
+      rmSync(home, { recursive: true, force: true })
+    }
+  }, 60_000)
+
   it('stale pid in winmux.json does not block daemon startup', () => {
     // pid is live (this test runner), pipe name is not listening: a pid-only
     // liveness check would exit the new daemon and the client would time out

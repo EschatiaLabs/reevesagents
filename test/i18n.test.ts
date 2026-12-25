@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { LANGUAGE_OPTIONS } from '../src/i18n/languages.js'
+import { LANGUAGE_OPTIONS, type LanguageCode } from '../src/i18n/languages.js'
 import { translate, translatePhrase, type TranslationKey } from '../src/i18n/catalog.js'
 import { en } from '../src/i18n/locales/en.js'
 import { de } from '../src/i18n/locales/de.js'
@@ -15,6 +15,7 @@ import { ru } from '../src/i18n/locales/ru.js'
 import { zhHans } from '../src/i18n/locales/zh-Hans.js'
 import { ar } from '../src/i18n/locales/ar.js'
 import { CONFIG_FIELDS } from '../src/core/config.js'
+import { multiplexerText } from '../src/utils/display.js'
 
 // Every non-English locale, keyed by language code. Imported directly (not through the catalog) so
 // a missing translation cannot hide behind the English fallback.
@@ -268,6 +269,30 @@ describe('error boundary key parity', () => {
   })
 })
 
+// Fixed text of three states a reader reaches when something is starting or missing. The runtime detail after the web
+// prefix is shown verbatim by the client, so only the prefix is a key.
+const FAILURE_STATE_KEYS = ['newRun.startingWizard', 'run.notFound', 'web.stateLoadErrorPrefix'] as const
+
+describe('failure state key parity', () => {
+  it('defines the fixed text in every translated locale', () => {
+    for (const key of FAILURE_STATE_KEYS) {
+      expect((en as Record<string, string>)[key], `en is missing ${key}`).toBeTruthy()
+    }
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      for (const key of FAILURE_STATE_KEYS) {
+        expect(keys[key], `${code} is missing ${key}`).toBeTruthy()
+        expect(keys[key], `${code}.${key} still holds the English source`).not.toBe((en as Record<string, string>)[key])
+      }
+    }
+  })
+
+  it('words the missing run like the phrase the other run screens use', () => {
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      expect(keys['run.notFound']).toBe(translatePhrase(code as LanguageCode, 'Run not found.'))
+    }
+  })
+})
+
 // Phrases fall back to their English text silently, so these check the locale maps for an entry. Whether the entry
 // differs from English is not checked: German uses "Flow" as its own term.
 describe('TUI phrase parity', () => {
@@ -288,6 +313,28 @@ describe('TUI phrase parity', () => {
         expect(phrases[phrase], `${code} is missing "${phrase}"`).toBeTruthy()
       }
     }
+  })
+
+  it('translates every multiplexer phrase for tmux and for winmux in every translated locale', () => {
+    const phrases = [
+      'Planned Tmux Windows',
+      'Switch to tmux tabs',
+      'switch to this run tmux session',
+      'switch to tmux tabs for this run',
+      'switch tmux to this agent window',
+      'no tmux window',
+      'live peek of the tmux pane',
+      'tmux window name; letters, digits, dashes',
+    ]
+    for (const { code } of LANGUAGE_OPTIONS.filter(option => option.code !== 'en')) {
+      for (const phrase of phrases) {
+        const translated = LOCALE_PHRASES[code]![phrase]
+        expect(translated, `${code} is missing "${phrase}"`).toContain('tmux')
+        expect(translatePhrase(code, multiplexerText(phrase, 'linux'))).toBe(translated)
+        expect(translatePhrase(code, multiplexerText(phrase, 'win32'))).toBe(translated!.replaceAll('tmux', 'winmux'))
+      }
+    }
+    expect(translatePhrase('en', multiplexerText('Planned Tmux Windows', 'win32'))).toBe('Planned Winmux Windows')
   })
 
   it('defines every Config field label, theme value and hint in every translated locale', () => {

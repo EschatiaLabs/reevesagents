@@ -57,9 +57,11 @@
 
 [English](../../README.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · **简体中文** · [العربية](README.ar.md)
 
-ReevesAgents 是一个面向 AI 编码 CLI 的本地工作区。它把 Claude Code、Codex、OpenCode、Hermes、Kimi、DeepSeek、Qwen、Pi、Aider、Gemini CLI、Antigravity CLI、Cline CLI、Crush、Goose、Kilo Code、Letta Code、Mistral Vibe、Grok Build、Kiro CLI、Factory Droid、Qoder CLI、Warp、Junie CLI、GitHub Copilot CLI、Cursor CLI、Rovo Dev CLI 等提供方 CLI 并排放在 tmux 里运行。你可以把它当作普通的 CLI、TUI 或 Web UI 来用，也可以附加它那个需要手动开启的 MCP，让一个智能体去生成、读取、操控和停止其余的智能体。
+ReevesAgents 是一个面向 AI 编码 CLI 的本地工作区。它把 Claude Code、Codex、OpenCode、Hermes、Oh My Hermes（`omh`）、Kimi、DeepSeek、Qwen、Pi、Aider、Gemini CLI、Antigravity CLI、Cline CLI、Crush、Goose、Kilo Code、Letta Code、Mistral Vibe、Grok Build、Kiro CLI、Factory Droid、Qoder CLI、Warp、Junie CLI、GitHub Copilot CLI、Cursor CLI、Rovo Dev CLI 等提供方 CLI 并排放在 tmux 里运行。你可以把它当作普通的 CLI、TUI 或 Web UI 来用，也可以附加它那个需要手动开启的 MCP，让一个智能体去生成、读取、操控和停止其余的智能体。
 
 提供方的登录始终留在各自的 CLI 里。ReevesAgents 把自己的状态存成 `~/.reeves` 下几个普通的 JSON 文件，只在你或已附加的 CLI 使用它时运行。
+
+Oh My Hermes（`omh`）会打开它自己的 TUI，模型和审批策略都在 OMH 内部设置。对于 OMH，ReevesAgents 启动时不会粘贴初始任务，也不会按 Enter：请在窗格里自己输入任务，或者显式运行 `reevesagents send <agent-id> "text"`，再运行 `reevesagents key <agent-id> enter`。
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="一块金框主面板通过细金线连接八块发光的玻璃面板，每块代表运行中的一个工具">
 
@@ -118,7 +120,7 @@ ReevesAgents 从设计上就是纯本地的。状态是 `~/.reeves` 下的纯 JS
 <details>
 <summary><strong>安装</strong></summary>
 
-ReevesAgents 需要 Node.js `22.12+`、tmux `3.0+`，以及至少一个装好并完成认证的受支持提供方 CLI。支持 macOS、Linux 和 WSL。
+ReevesAgents 需要 Node.js `22.12+`，以及至少一个装好并完成认证的受支持提供方 CLI。在 macOS、Linux 和 WSL 上还需要 tmux `3.0+`。原生 Windows 10 1809 及更高版本使用内置的 winmux 多路复用器，无需 tmux。
 
 ```sh
 # Homebrew
@@ -182,6 +184,7 @@ TUI 和 Web UI 驱动的是同一批本地运行：
 | `agents [run-id]` | 列出所有运行里的智能体，或某一次运行里的智能体。 |
 | `open <id>` | 跳到某次运行或某个智能体的 tmux 窗口。 |
 | `peek <agent-id>` | 打印某个智能体最近的输出。 |
+| `wait <agent-id>` | 等待某个智能体空闲，然后打印它最近的输出。 |
 | `send <agent-id> <text...>` | 把文本粘贴给智能体，但不提交。 |
 | `key <agent-id> <key>` | 发送 `enter`、`escape`、方向键、`tab`、`space`、`backspace` 或 `ctrl-c`。 |
 | `interrupt <agent-id>` | 给某个智能体发送 Ctrl-C。 |
@@ -201,9 +204,12 @@ TUI 和 Web UI 驱动的是同一批本地运行：
 | `mcp` | 通过 stdio 启动 MCP 服务器，由宿主 CLI 调用。 |
 | `config [key] [value]` | 查看或修改可编辑的设置。 |
 | `presets` | 列出已保存的运行预设。 |
+| `show-preset <name>` | 显示某个已保存预设中配置的智能体。 |
 | `save-preset` | 把一次正在进行的运行保存为预设。 |
 | `start-preset` | 从预设启动一次运行。 |
 | `delete-preset` | 删除一个预设。 |
+| `flow` | 为一次运行执行开发、审查、修复流程（`start`、`status`、`tick`）。 |
+| `notifications` | 查看通知日志：最近的事件，最新的在前（`list`、`read`）。 |
 | `delete` | 删除一条已结束的智能体记录。需要确认。 |
 | `delete-run` | 删除一次已结束的运行并将其归档。需要确认。 |
 | `history` | 列出已归档的运行。 |

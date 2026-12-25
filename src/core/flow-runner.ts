@@ -37,22 +37,24 @@ import {
   decisionChangesState,
   flowTick,
   releaseDispatch,
+  reviewStartAfterHold,
   retryEnterDispatch,
   retrySpecDispatch,
 } from './flow.js'
-import { readFlow, saveFlow } from './flow-store.js'
+import { flowPath, readFlow, saveFlow } from './flow-store.js'
 import {
   countFindings, durablePath, ensureNotesInbox, findingsText, isCommitId, notesRef, pruneClosedFlowNotes, pruneNotes,
   publishNotesIfChanged, readDurable, readNewestNotes, readStaging, stagingPath, writePaneCapture,
 } from './flow-notes.js'
 import { withDispatchGate } from './flow-dispatch-gate.js'
+import { readCodexUsage, usageHold, usageText } from './codex-reserve.js'
 import { loadConfig } from './config.js'
 import { planExists, readPlan, mutatePlan, closeItemOnAccept, moveItemByEngine, addItemRound, PLAN_LIMITS, parsePlanDocument, resolveRepositoryPath } from './plan.js'
 import { applyPlanMarks } from './plan-mark.js'
 import { emitNotification } from './notifications.js'
 import { planTickSummary as planSummaryLine, planTickView } from './flow-plan.js'
 import type { PlanTickView } from './flow-plan.js'
-import { isRunsLockTimeout, readRun, runPath, tryListAgents, withRunsLock } from './runs.js'
+import { isRunsLockTimeout, readAgent, readRun, runPath, tryListAgents, withRunsLock } from './runs.js'
 import type { AgentRecord, RunRecord } from './types.js'
 import { paneBusy, paneDiagnosis, paneReadyForNudge, peekAgentRaw, sendWhenIdle } from './runtime.js'
 import type { SendOutcome } from './runtime.js'
@@ -477,7 +479,8 @@ function readRoundNotes(state: FlowState, options: ObserveFlowOptions, observedH
 const TOOL_LINE_PATTERN = /^(?:\s*[│|]?\s*[●◦•·]\s|\s*[│|]\s*(?:run|exec|shell|read|write|edit|grep|search)\b)|\bexec_command\b|\brun_shell\b/i
 
 export function measureEvidence(state: FlowState, observations: FlowObservations): VerdictEvidence {
-  const elapsed = state.review_started_at === null ? 0 : Math.max(0, observations.now - state.review_started_at)
+  const started = reviewStartAfterHold(state, observations.now)
+  const elapsed = started === null ? 0 : Math.max(0, observations.now - started)
   // The findings can come from either channel: the notes file when it answered, and the pane's scraped
   // finding lines when it did not. Counting only the file would reject a reviewer that named three MAJORs
   // in the pane — "no evidence" is not the same as "no notes file".
@@ -867,6 +870,7 @@ export interface FlowStepResult {
 }
 
 export interface StepFlowOptions extends ObserveFlowOptions {
+  readUsage?: () => unknown
   root?: string
   // Timestamp written into the log; the clock the engine measures a timeout against is `now`
   // (epoch ms).
@@ -911,6 +915,7 @@ interface SettlePhaseResult {
 // What the act phase produced. `cancelled` means a control command got there first (nothing was
 // pasted); `settle-locked` means the paste landed but its outcome could not be written.
 type ActResult =
+  | { kind: 'held', state: FlowState, path: string }
   | { kind: 'cancelled', state: FlowState, path?: string }
   | { kind: 'settle-locked', send: SendOutcome, state: FlowState, path?: string }
   | { kind: 'settled', send: SendOutcome, status: FlowApplyStatus, state: FlowState, path?: string }
@@ -1078,7 +1083,12 @@ export function stepFlow(runId: string, options: StepFlowOptions = {}): FlowStep
   // Phase one — claim. Re-reading inside the lock is what makes two tickers safe: the decision comes
   // from the file as it is now, so the second ticker sees the first one's claim and holds.
   const claim = withStateLock<ClaimPhaseResult>(() => {
-    const state = readFlow(runId, { root: options.root })
+    const saved = readFlow(runId, { root: options.root })
+    // A usage hold was written before any paste. Recompute against the live
+    // tree and pane instead of applying the unanswered-send timeout to it.
+    const state = saved.pending?.usage_hold
+      ? { ...saved, review_started_at: reviewStartAfterHold(saved, now), pending: null }
+      : saved
     const decision = flowTick(state, observations)
     if (!decisionChangesState(state, decision)) {
       // A hold leaves a trace now (block 64). Before this, `tree_dirty` and its neighbours existed only in the ticker's
@@ -1093,7 +1103,8 @@ export function stepFlow(runId: string, options: StepFlowOptions = {}): FlowStep
       const repeated = sameHold(state.hold, nextHold)
       // A pane that has been unreadable for minutes gets one line of its own, even while the hold itself repeats silently.
       const paneNote = paneStateUnknownNote(state, decision, observations, at)
-      if (repeated && journalled && !paneNote) {
+      // Returning to the same hold still has to clear the unsent claim and save the adjusted review clock.
+      if (repeated && journalled && !paneNote && !saved.pending?.usage_hold) {
         return { state, decision, dispatch: null, settled: null }
       }
       // A detailed hold (the plan is waiting for a brief) keeps the journal line it always had; a silent one gets the
@@ -1124,6 +1135,14 @@ export function stepFlow(runId: string, options: StepFlowOptions = {}): FlowStep
       applyPlanDecision(state, observations, decision)
       const path = saveFlow(next, { root: options.root })
       return { state, decision, dispatch: null, settled: { state: next, path } }
+    }
+    const held = saved.pending
+    if (held?.usage_hold && held.kind === decision.kind && held.target === target
+      && held.head === (decision.head ?? null) && held.spec_id === (decision.spec_id ?? null)) {
+      return {
+        state: saved, decision, settled: null,
+        dispatch: { op_id: held.op_id, agent: saved.roles[target], message, state: saved, path: flowPath(runId, options.root) },
+      }
     }
     const opId = randomUUID()
     const claimed = claimPendingDispatch(state, decision, { op_id: opId, now, at })
@@ -1194,6 +1213,50 @@ export function stepFlow(runId: string, options: StepFlowOptions = {}): FlowStep
       // send that never happened, and leave the reason in the journal.
       const released = releaseDispatch(current, `flow is ${current.state}`, at)
       return { kind: 'cancelled', state: released, path: saveFlow(released, { root: options.root }) }
+    }
+
+    // Serialize the fresh account read with dispatches sharing this registry.
+    // Never persist the prompt or the account response.
+    const reserve = loadConfig().global.codex_reserve_percent ?? 0
+    let held
+    if (reserve > 0) {
+      let provider
+      try { provider = readAgent(runId, dispatch.agent).provider } catch { /* unavailable target */ }
+      if (!provider || provider === 'codex') {
+        const reading = provider ? (options.readUsage ?? readCodexUsage)() : null
+        held = usageHold(reading, reserve, options.now ?? Date.now())
+      }
+    }
+    if (held || current.pending.usage_hold) {
+      // The reader can take seconds. Recheck ownership under the state lock
+      // before writing, so another tick's changes are never overwritten.
+      const check = held
+      const update = withStateLock(() => {
+        const latest = readFlow(runId, { root: options.root })
+        const pending = latest.pending
+        if (!pending || pending.op_id !== dispatch.op_id) return null
+        // Once clear, a crash could mean delivery. Rotate the id so another
+        // ticker queued on the old unsent claim cannot send a second time.
+        const next = check ? { ...pending, usage_hold: check }
+          : { ...pending, op_id: randomUUID(), usage_hold: undefined, at: options.now ?? Date.now() }
+        const state = {
+          ...latest, pending: next,
+          review_started_at: check ? latest.review_started_at : reviewStartAfterHold(latest, now),
+        }
+        const path = saveFlow(state, { root: options.root })
+        return { state, path, notify: !pending.usage_hold }
+      })
+      if (update.locked || !update.value) return { kind: 'cancelled', state: readFlow(runId, { root: options.root }) }
+      const { state, path, notify } = update.value
+      if (check) {
+        if (notify) emitNotification({
+          kind: 'flow.usage_hold', title: 'Codex dispatch on hold', detail: usageText(check),
+          run_id: runId, project: projectOfRepo(current.repo), source: 'product', dedupe_key: dispatch.op_id,
+        })
+        return { kind: 'held', state, path }
+      }
+      dispatch.op_id = state.pending.op_id
+      dispatch.state = state
     }
 
     // The paste itself, still inside the gate: no state lock is held here, so `sendWhenIdle` can
@@ -1309,7 +1372,7 @@ export function stepFlow(runId: string, options: StepFlowOptions = {}): FlowStep
     // happened — unless the claim is already someone else's, in which case this tick owns nothing.
     const freed = withStateLock<SettlePhaseResult>(() => {
       const current = readFlow(runId, { root: options.root })
-      if (current.pending?.op_id !== dispatch.op_id) return { state: current, status: 'locked' }
+      if (current.pending?.op_id !== dispatch.op_id || current.pending.usage_hold) return { state: current, status: 'locked' }
       const released = releaseDispatch(current, 'dispatch gate busy', at)
       return { state: released, status: 'locked', path: saveFlow(released, { root: options.root }) }
     })
@@ -1323,6 +1386,7 @@ export function stepFlow(runId: string, options: StepFlowOptions = {}): FlowStep
   }
 
   const done = act.value
+  if (done.kind === 'held') return { observations, decision: flowTick(done.state, observations), status: 'skipped', state: done.state, path: done.path }
   if (done.kind === 'cancelled') {
     return { observations, decision: phase.decision, status: 'cancelled', state: done.state, path: done.path }
   }
