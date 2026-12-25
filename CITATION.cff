@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
 title: "ReevesAgents: Local tmux workspace for AI coding CLIs"
-version: 2.10.0 # x-release-please-version
-date-released: 2026-12-19
+version: 2.11.0 # x-release-please-version
+date-released: 2026-12-22
 authors:
   - family-names: Kaya
     given-names: Mert

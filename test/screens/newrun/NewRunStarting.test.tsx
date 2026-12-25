@@ -79,4 +79,19 @@ describe('NewRunStarting', () => {
     const output = lastFrame()
     expect(output).toContain('Launching')
   })
+
+  it('shows an unmatched quote in the extra args as an error and starts nothing', async () => {
+    const { state } = WizardModule.useWizard()
+    state.root.extraArgs = '--profile "team lead'
+    const { lastFrame } = render(
+      <ToastProvider>
+        <WizardProvider>
+          <NewRunStarting />
+        </WizardProvider>
+      </ToastProvider>
+    )
+
+    await vi.waitFor(() => expect(lastFrame()).toContain('unmatched quote in extra launch flags'))
+    expect(RuntimeModule.startRun).not.toHaveBeenCalled()
+  })
 })

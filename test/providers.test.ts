@@ -17,6 +17,17 @@ describe('providers', () => {
       expect(coerceExtraArgs(42)).toEqual([])
       expect(coerceExtraArgs([1, 'ok', null])).toEqual(['ok'])
     })
+    it('keeps quoted groups in one argument', () => {
+      expect(coerceExtraArgs('--profile "team lead"')).toEqual(['--profile', 'team lead'])
+      expect(coerceExtraArgs("--profile='team lead'  --debug")).toEqual(['--profile=team lead', '--debug'])
+      expect(coerceExtraArgs(`--a "it's" --b '"x"' --c ""`)).toEqual(['--a', "it's", '--b', '"x"', '--c', ''])
+      expect(coerceExtraArgs(['--profile "team lead"'])).toEqual(['--profile "team lead"'])
+    })
+    it('rejects an unmatched quote', () => {
+      for (const value of ['--profile "team lead', "--a 'b' 'c", `"a' b`]) {
+        expect(() => coerceExtraArgs(value)).toThrow('unmatched quote in extra launch flags')
+      }
+    })
   })
 
   describe('normalizeProvider', () => {

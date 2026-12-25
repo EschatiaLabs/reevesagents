@@ -103,6 +103,8 @@ describe('approvals', () => {
     expect(approval.run_id).toBe('r9')
     expect(existsSync(join(tmpDir, 'runs', 'r9', 'approvals', `${approval.id}.json`))).toBe(true)
     expect(listRunApprovals('r9', 'pending')).toHaveLength(1)
+    expect(listRunApprovals('r9', 'pending', 'high')).toHaveLength(1)
+    expect(listRunApprovals('r9', 'pending', 'low')).toHaveLength(0)
 
     const resolved = resolveRunApproval(approval.id, 'approved', 'ok')
     expect(resolved.status).toBe('approved')
@@ -170,6 +172,21 @@ describe('approvals', () => {
     writeApprovalRecord('r21', 'aaaa2222-2222-3333-4444-555566667777')
 
     expect(() => resolveRunApproval('aaaa', 'approved', '')).toThrow('ambiguous approval id')
+  })
+
+  it('filters listed approvals by risk without changing the unfiltered set', async () => {
+    const { writeRun, writeAgent } = await import('../src/core/runs.js')
+    const { createRunApproval, listRunApprovals } = await import('../src/core/approvals.js')
+    writeRun(makeRun('r23'))
+    writeAgent(makeAgent('a10', 'r23'))
+    const high = createRunApproval({ agent_id: 'a10', action: 'deploy', summary: 'ship it', risk: 'high' })
+    const medium = createRunApproval({ agent_id: 'a10', action: 'rollback', summary: 'revert it', risk: 'medium' })
+    const low = createRunApproval({ agent_id: 'a10', action: 'lint', summary: 'format it', risk: 'low' })
+
+    expect(listRunApprovals('r23', 'pending').map(item => item.id).sort()).toEqual([high.id, medium.id, low.id].sort())
+    expect(listRunApprovals('r23', 'pending', 'high').map(item => item.id)).toEqual([high.id])
+    expect(listRunApprovals('r23', 'pending', 'medium').map(item => item.id)).toEqual([medium.id])
+    expect(listRunApprovals('r23', 'pending', 'low').map(item => item.id)).toEqual([low.id])
   })
 
   it('keeps the not-found error for a short id that matches nothing', async () => {

@@ -2,6 +2,7 @@ import { defineConfig } from 'tsup'
 
 export default defineConfig({
   entry: {
+    'codex-usage': 'src/codex-usage.ts',
     cli: 'src/surfaces/cli/index.ts',
     index: 'src/index.ts',
     winmux: 'src/winmux-cli.ts',

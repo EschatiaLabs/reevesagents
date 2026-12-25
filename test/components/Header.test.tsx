@@ -1,7 +1,15 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import { render } from 'ink-testing-library'
 import { Header } from '../../src/surfaces/tui/components/Header.js'
 import { glyphs } from '../../src/surfaces/tui/utils/glyphs.js'
+
+const originalPlatform = process.platform
+
+function setPlatform(value: typeof originalPlatform): void {
+  Object.defineProperty(process, 'platform', { value, configurable: true })
+}
+
+afterEach(() => setPlatform(originalPlatform))
 
 describe('Header', () => {
   it('renders breadcrumb with current segment bold and primary color', () => {
@@ -40,7 +48,18 @@ describe('Header', () => {
     expect(stdout.lastFrame()).toContain('3')
   })
 
+  it.each([
+    ['win32', 'winmux active'],
+    ['darwin', ' tmux active'],
+    ['linux', ' tmux active'],
+  ] as const)('names the multiplexer of the platform on %s', (platform, expected) => {
+    setPlatform(platform)
+    const { stdout } = render(<Header breadcrumb={['Runs']} meta={[{ label: 'agents', value: '3' }]} tmuxSession="active" columns={80} />)
+    expect(stdout.lastFrame()).toContain(expected)
+  })
+
   it('appends tmux session to meta when provided', () => {
+    setPlatform('linux')
     const { stdout } = render(
       <Header
         breadcrumb={['Runs']}

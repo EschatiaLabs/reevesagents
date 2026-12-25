@@ -203,6 +203,41 @@ function wireTmuxWithMissing(missingBins: string[]): void {
 }
 
 describe('cli parity', () => {
+  it.each([
+    ['add', false], ['add', true], ['spawn', false], ['spawn', true],
+  ] as const)('rolls back a failed %s batch (json=%s) without partial output', async (command, json) => {
+    wireTmux()
+    const original = execFileSync.getMockImplementation()!
+    const windows = new Set(['@0', '@1'])
+    let launches = 0
+    execFileSync.mockImplementation((file: string, args: string[]) => {
+      const normalized = tmuxCallArgs([file, args])
+      const cmd = tmuxCmdName([file, args])
+      if (cmd === 'new-window') {
+        if (++launches === 2) throw new Error('second launch failed')
+        windows.add('@2')
+        return '@2 %2'
+      }
+      if (cmd === 'list-windows') return [...windows].join('\n')
+      if (cmd === 'kill-window') {
+        windows.delete(normalized[normalized.indexOf('-t') + 1]!)
+        return ''
+      }
+      return original(file, args)
+    })
+    const { writeRun, writeAgent, listAgents, readRun } = await import('../src/core/runs.js')
+    writeRun(makeRun('rr', { working_dir: tmpDir }))
+    writeAgent(makeAgent('rr-root', 'rr', { role: 'root', working_dir: tmpDir }))
+    const beforeRun = readRun('rr')
+    const beforeAgents = listAgents('rr')
+    await expect(runCli([command, 'cc:first', 'cc:second', '--run', 'rr', ...(json ? ['--json'] : [])])).rejects.toMatchObject({
+      message: 'process.exit(1)', cliErr: 'second launch failed', cliOut: '',
+    })
+    expect(windows).toEqual(new Set(['@0', '@1']))
+    expect(readRun('rr')).toEqual(beforeRun)
+    expect(listAgents('rr')).toEqual(beforeAgents)
+  })
+
   describe('spawn options', () => {
     it('describes the provider checks in spawn help', async () => {
       const program = await loadCli()
@@ -481,6 +516,112 @@ describe('cli parity', () => {
     })
   })
 
+  describe('empty ids', () => {
+    // `stop "$RUN" --yes` with RUN unset reaches the CLI as an empty argument.
+    it.each([
+      { args: ['stop', '', '--yes'], error: 'a run id is required' },
+      { args: ['kill', '', '--yes'], error: 'an agent id is required' },
+      { args: ['delete-run', '', '--yes'], error: 'a run id is required' },
+      { args: ['approve', ''], error: 'an approval id is required' },
+      { args: ['deny', ''], error: 'an approval id is required' },
+      { args: ['add', 'codex', '--run', ''], error: 'a run id is required' },
+      { args: ['spawn', 'codex', '--run', ''], error: 'a run id is required' },
+    ])('refuses $args and leaves the only run, agent and approval alone', async ({ args, error }) => {
+      wireTmux()
+      const { writeRun, writeAgent, listRuns, listAgents } = await import('../src/core/runs.js')
+      const { createRunApproval, listRunApprovals } = await import('../src/core/approvals.js')
+      writeRun(makeRun('only'))
+      writeAgent(makeAgent('only-a', 'only'))
+      createRunApproval({ agent_id: 'only-a', action: 'deploy', summary: 'ship it' })
+
+      await expect(runCli(args)).rejects.toMatchObject({ message: 'process.exit(1)', cliErr: error })
+      expect(listRuns().map(run => [run.id, run.status])).toEqual([['only', 'running']])
+      expect(listAgents().map(agent => [agent.id, agent.ended_at])).toEqual([['only-a', null]])
+      expect(listRunApprovals().map(approval => approval.status)).toEqual(['pending'])
+    })
+
+    it('refuses an empty delete-history id and keeps the only record', async () => {
+      const { writeRun, archiveAndRemoveRun, listRunHistory } = await import('../src/core/runs.js')
+      writeRun(makeRun('kept', { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
+      archiveAndRemoveRun('kept', 'ended')
+
+      await expect(runCli(['delete-history', '', '--yes'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: 'a history id is required',
+      })
+      expect(listRunHistory().map(record => record.id)).toEqual(['kept'])
+    })
+  })
+
+  describe('delete commands --json', () => {
+    it('prints the deleted agent record for delete --yes --json', async () => {
+      const { writeRun, writeAgent, listAgents } = await import('../src/core/runs.js')
+      writeRun(makeRun('dj1'))
+      writeAgent(makeAgent('dj1-a', 'dj1', { ended_at: '2026-01-01T01:00:00.000Z', task_status: 'done' }))
+      const [agent] = listAgents('dj1')
+
+      const { out } = await runCli(['delete', 'dj1-a', '--yes', '--json'])
+      expect(JSON.parse(out)).toEqual(agent)
+      expect(listAgents('dj1')).toHaveLength(0)
+    })
+
+    it('prints the archived history record for delete-run --yes --json', async () => {
+      const { writeRun, listRunHistory } = await import('../src/core/runs.js')
+      writeRun(makeRun('drj1', { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
+
+      const { out } = await runCli(['delete-run', 'drj1', '--yes', '--json'])
+      expect(JSON.parse(out)).toEqual(listRunHistory().find(record => record.id === 'drj1'))
+    })
+
+    it('prints the deleted history record for delete-history --yes --json', async () => {
+      const { writeRun, archiveAndRemoveRun, listRunHistory } = await import('../src/core/runs.js')
+      writeRun(makeRun('dhj1', { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
+      const record = archiveAndRemoveRun('dhj1', 'ended')
+
+      const { out } = await runCli(['delete-history', 'dhj1', '--yes', '--json'])
+      expect(JSON.parse(out)).toEqual(record)
+      expect(listRunHistory()).toHaveLength(0)
+    })
+
+    it('prints the deleted preset for delete-preset --yes --json', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      const { listPresets } = await import('../src/core/store.js')
+      writeRun(makeRun('dpj1'))
+      writeAgent(makeAgent('dpj1-root', 'dpj1', { role: 'root', nickname: 'lead', provider: 'cc', task: '' }))
+      await runCli(['save-preset', 'dpj1', 'json-team'])
+      const preset = listPresets().find(preset => preset.name === 'json-team')
+
+      const { out } = await runCli(['delete-preset', 'json-team', '--yes', '--json'])
+      expect(JSON.parse(out)).toEqual(preset)
+      expect(listPresets()).toHaveLength(0)
+    })
+
+    it('refuses without --yes and prints no JSON on failure', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('dnj1'))
+      writeAgent(makeAgent('dnj1-a', 'dnj1', { ended_at: '2026-01-01T01:00:00.000Z', task_status: 'done' }))
+
+      for (const [args, command] of [
+        [['delete', 'dnj1-a'], 'delete agent'],
+        [['delete-run', 'dnj1'], 'delete run'],
+        [['delete-history', 'dnj1'], 'delete history record'],
+        [['delete-preset', 'dnj1'], 'delete preset'],
+      ] as const) {
+        await expect(runCli([...args, '--json'])).rejects.toMatchObject({
+          message: 'process.exit(1)',
+          cliErr: `refusing to ${command} without --yes or ALLOW_DESTRUCTIVE=1`,
+          cliOut: '',
+        })
+      }
+
+      await expect(runCli(['delete-run', 'dnj1', '--yes', '--json'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/Stop run before deleting/),
+        cliOut: '',
+      })
+    })
+  })
+
   describe('delete agent', () => {
     it('deletes an ended agent with --yes', async () => {
       const { writeRun, writeAgent, listAgents } = await import('../src/core/runs.js')
@@ -538,6 +679,55 @@ describe('cli parity', () => {
         cliOut: '',
       })
       expect(listRuns()).toHaveLength(1)
+    })
+
+    it('deletes the same ended run by its full id or a unique 8-character prefix', async () => {
+      const { writeRun, listRunHistory } = await import('../src/core/runs.js')
+      writeRun(makeRun('runpre-a-full', { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
+      writeRun(makeRun('runpre-b-full', { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
+
+      const { out } = await runCli(['delete-run', 'runpre-a', '--yes'])
+      expect(out).toMatch(/deleted runpre-a/)
+      expect(listRunHistory().map(r => r.id)).toEqual(['runpre-a-full'])
+
+      await runCli(['delete-run', 'runpre-b-full', '--yes'])
+      expect(listRunHistory().map(r => r.id).sort()).toEqual(['runpre-a-full', 'runpre-b-full'])
+    })
+
+    it('rejects an ambiguous run prefix and deletes nothing', async () => {
+      const { writeRun, readRun, listRunHistory } = await import('../src/core/runs.js')
+      for (const id of ['ambrun-aaaa', 'ambrun-bbbb']) {
+        writeRun(makeRun(id, { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
+      }
+
+      await expect(runCli(['delete-run', 'ambrun', '--yes'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/ambiguous run id: ambrun-(aaaa|bbbb), ambrun-(aaaa|bbbb)/),
+        cliOut: '',
+      })
+      expect(readRun('ambrun-aaaa').id).toBe('ambrun-aaaa')
+      expect(readRun('ambrun-bbbb').id).toBe('ambrun-bbbb')
+      expect(listRunHistory()).toHaveLength(0)
+    })
+
+    it('refuses a still-running run named by its prefix', async () => {
+      const { writeRun, listRuns } = await import('../src/core/runs.js')
+      writeRun(makeRun('liverun-1234'))
+
+      await expect(runCli(['delete-run', 'liverun', '--yes'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/Stop run before deleting/),
+        cliOut: '',
+      })
+      expect(listRuns()).toHaveLength(1)
+    })
+
+    it('reports an unknown run id', async () => {
+      await expect(runCli(['delete-run', 'no-such-run', '--yes'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringMatching(/Run not found: no-such-run/),
+        cliOut: '',
+      })
     })
   })
 
@@ -905,6 +1095,48 @@ describe('cli parity', () => {
       })
     })
 
+    it('filters by risk and composes with run, status, and JSON', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      const { createRunApproval, resolveRunApproval } = await import('../src/core/approvals.js')
+      writeRun(makeRun('ap7deadbeef'))
+      writeAgent(makeAgent('ap7-a', 'ap7deadbeef'))
+      writeRun(makeRun('ap8deadbeef'))
+      writeAgent(makeAgent('ap8-a', 'ap8deadbeef'))
+      const high = createRunApproval({ agent_id: 'ap7-a', action: 'deploy', summary: 'ship it', risk: 'high' })
+      const medium = createRunApproval({ agent_id: 'ap7-a', action: 'rollback', summary: 'revert it', risk: 'medium' })
+      const low = createRunApproval({ agent_id: 'ap8-a', action: 'lint', summary: 'format it', risk: 'low' })
+      const deniedHigh = createRunApproval({ agent_id: 'ap7-a', action: 'drop', summary: 'drop it', risk: 'high' })
+      resolveRunApproval(deniedHigh.id, 'denied')
+
+      const byRisk = await runCli(['approvals', '--risk', 'high'])
+      expect(byRisk.out).toContain(high.id.slice(0, 8))
+      expect(byRisk.out).not.toContain(medium.id.slice(0, 8))
+      expect(byRisk.out).not.toContain(low.id.slice(0, 8))
+      expect(byRisk.out).not.toContain(deniedHigh.id.slice(0, 8))
+
+      const omitted = JSON.parse((await runCli(['approvals', '--json'])).out) as Array<{ id: string }>
+      expect(omitted.map(item => item.id).sort()).toEqual([high.id, medium.id, low.id].sort())
+
+      const composed = JSON.parse(
+        (await runCli(['approvals', '--run', 'ap7dead', '--status', 'pending', '--risk', 'high', '--json'])).out,
+      ) as Array<{ id: string; risk: string }>
+      expect(composed.map(item => item.id)).toEqual([high.id])
+      expect(composed.every(item => item.risk === 'high')).toBe(true)
+
+      const deniedByRisk = JSON.parse(
+        (await runCli(['approvals', '--status', 'denied', '--risk', 'high', '--json'])).out,
+      ) as Array<{ id: string }>
+      expect(deniedByRisk.map(item => item.id)).toEqual([deniedHigh.id])
+    })
+
+    it('rejects an unknown risk and lists the allowed values', async () => {
+      await expect(runCli(['approvals', '--risk', 'severe'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: expect.stringContaining('--risk must be one of low, medium, high'),
+        cliOut: '',
+      })
+    })
+
     it('approve resolves a pending approval', async () => {
       const { writeRun, writeAgent } = await import('../src/core/runs.js')
       const { createRunApproval, readRunApproval } = await import('../src/core/approvals.js')
@@ -1108,6 +1340,47 @@ describe('cli parity', () => {
       const { out: text } = await runCli(['agents', '--status', 'blocked'])
       expect(text.split('\n')).toHaveLength(1)
       expect(text).toMatch(/^fb-cx\s+fb\s+worker\s+blocked\s+/)
+    })
+
+    it('sweeps attention before listing and names what a waiting agent needs', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      const stored = { detail: 'old prompt', since: '2026-01-01T00:00:02.000Z' }
+      writeRun(makeRun('at'))
+      writeAgent(makeAgent('at-new', 'at', { provider: 'opencode', tmux_pane_id: '%1', task_note: 'my note' }))
+      writeAgent(makeAgent('at-old', 'at', { provider: 'opencode', tmux_pane_id: '%2', attention: { reason: 'approval', ...stored } }))
+      writeAgent(makeAgent('at-idle', 'at', { provider: 'opencode', tmux_pane_id: '%3' }))
+      const prompt = ['Permission required', '$ rm -rf build', 'Allow once  Allow always  Reject'].join('\n')
+      execFileSync.mockImplementation((_file: string, args: string[]) => {
+        if (args.includes('list-panes')) return '%1\n%2\n%3\n'
+        if (args.includes('capture-pane')) return args.includes('%1') ? prompt : 'idle'
+        return ''
+      })
+
+      const { out } = await runCli(['agents', 'at'])
+      const line = (id: string) => out.split('\n').find(text => text.startsWith(id.slice(0, 8)))
+      expect(line('at-new')).toMatch(/ {2}needs approval {2}my note$/)
+      // The prompt is gone from this pane, so the sweep cleared the stored state.
+      expect(line('at-old')).toMatch(/agent-at-old$/)
+      expect(line('at-idle')).toMatch(/agent-at-idle$/)
+
+      const { out: json } = await runCli(['agents', 'at', '--json'])
+      const agents = JSON.parse(json) as AgentRecord[]
+      expect(agents.find(agent => agent.id === 'at-new')?.attention).toMatchObject({ reason: 'approval', detail: '$ rm -rf build' })
+    })
+
+    it('shows the stored attention reason of an agent whose prompt is still open', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      const attention = { reason: 'approval' as const, detail: '$ rm -rf build', since: '2026-01-01T00:00:02.000Z' }
+      writeRun(makeRun('as'))
+      writeAgent(makeAgent('as-w', 'as', { provider: 'opencode', attention }))
+      execFileSync.mockImplementation((_file: string, args: string[]) => {
+        if (args.includes('list-panes')) return '%1\n'
+        if (args.includes('capture-pane')) return 'Permission required\n$ rm -rf build\nAllow once  Allow always  Reject'
+        return ''
+      })
+
+      const { out } = await runCli(['agents', 'as'])
+      expect(out).toBe('as-w  as  worker  working  OpenCode CLI    default           agent-as-w  needs approval')
     })
 
     it('rejects an unknown --status or --provider', async () => {

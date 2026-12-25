@@ -134,6 +134,7 @@ export interface FlowRoles {
 // It exists so two tickers, or one ticker restarted after a crash, cannot paste the same prompt
 // twice: a claim on disk means "a send is in flight, do nothing".
 export interface FlowPendingDispatch {
+  usage_hold?: import('./codex-reserve.js').UsageHold
   // Identity of this attempt. The settle applies the transition only for its own op, which is what
   // makes settling idempotent.
   op_id: string
@@ -491,6 +492,7 @@ export type FlowReason =
   | 'rounds_exhausted'
   | 'review_timeout'
   | 'dispatch_pending'
+  | 'usage_hold'
   | 'dispatch_unresolved'
   | 'dispatch_released_unlanded'
   | 'settled_by_observation'
@@ -816,6 +818,18 @@ function parseHold(raw: unknown): FlowHold | null {
 // A missing `pending` is "nothing in flight", which is what a flow written before the claim
 // existed means. A `pending` that is there but damaged is a read error: reading it as "no claim"
 // would let a second ticker paste a prompt whose first paste may already have landed.
+function parseUsageHold(value: unknown): Pick<FlowPendingDispatch, 'usage_hold'> {
+  if (value == null) return {}
+  const h = asRecord(value)
+  const clock = (n: unknown) => typeof n === 'number' && Number.isFinite(new Date(n).getTime())
+  const percent = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 100
+  if (!h || !clock(h.checked) || !(h.reset === null || clock(h.reset)) || !percent(h.reserve)
+    || !(h.reason === 'unknown' && h.remaining === null || h.reason === 'reserve' && percent(h.remaining))) {
+    throw new FlowStateError('damaged Codex usage hold')
+  }
+  return { usage_hold: value as NonNullable<FlowPendingDispatch['usage_hold']> }
+}
+
 function parsePendingDispatch(raw: unknown): FlowPendingDispatch | null {
   if (raw === undefined || raw === null) return null
   const record = asRecord(raw)
@@ -834,6 +848,7 @@ function parsePendingDispatch(raw: unknown): FlowPendingDispatch | null {
     throw new FlowStateError('flow state has a pending dispatch without a clock')
   }
   return {
+    ...parseUsageHold(record.usage_hold),
     op_id: opId,
     kind,
     target,
@@ -2448,6 +2463,13 @@ function agentQuestionDecision(state: FlowState, observations: FlowObservations)
   }
 }
 
+// The claim timestamp stays fixed across usage probes. Count only time
+// the reviewer actually had, even when resuming after a process restart.
+export function reviewStartAfterHold(state: FlowState, now: number): number | null {
+  if (state.review_started_at === null || !state.pending?.usage_hold) return state.review_started_at
+  return state.review_started_at + Math.max(0, now - state.pending.at)
+}
+
 export function flowTick(state: FlowState, observations: FlowObservations): FlowDecision {
   if (state.state === 'escalated' || state.state === 'done') return hold(state, 'flow_closed')
   // Parked states are decided before anything is observed for a reason: a paused or orphaned flow
@@ -2458,6 +2480,7 @@ export function flowTick(state: FlowState, observations: FlowObservations): Flow
   // manual `flow tick` and a restart of the same process safe to run against one flow: the second
   // caller sees the claim on disk, decides nothing, and pastes nothing. It outranks the orphan
   // check on purpose: a send in flight has to settle (or expire) before the flow is parked.
+  if (state.pending?.usage_hold) return hold(state, 'usage_hold')
   if (state.pending) {
     // A durable answer can arrive while the sender is between claim and settle. It is stronger evidence than an
     // unresolved paste claim and must be consumed before the TTL path considers any recovery or escalation.

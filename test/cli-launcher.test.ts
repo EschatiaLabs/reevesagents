@@ -1,5 +1,13 @@
-import { describe, it, expect } from 'vitest'
-import { tuiNewWindowArgs } from '../src/surfaces/cli/tui-launcher.js'
+import { afterEach, describe, it, expect } from 'vitest'
+import { launchErrorText, tuiNewWindowArgs } from '../src/surfaces/cli/tui-launcher.js'
+
+const originalPlatform = process.platform
+
+function setPlatform(value: typeof originalPlatform): void {
+  Object.defineProperty(process, 'platform', { value, configurable: true })
+}
+
+afterEach(() => setPlatform(originalPlatform))
 
 // Regression guard for the "index 1 in use" launch failure: the app names the TUI session AND its
 // window "reeves", and every leftover reeves-* session also has an index-1 window named "reeves".
@@ -14,5 +22,16 @@ describe('tui launcher tmux target', () => {
     expect(args).toEqual([
       'new-window', '-d', '-P', '-F', '#{window_id}', '-t', '=reeves:', '-n', 'reeves', 'node cli.js',
     ])
+  })
+})
+
+describe('launch error text', () => {
+  it.each([
+    ['win32', 'winmux launch error: boom\n'],
+    ['darwin', 'tmux launch error: boom\n'],
+    ['linux', 'tmux launch error: boom\n'],
+  ] as const)('names the multiplexer that failed on %s', (platform, expected) => {
+    setPlatform(platform)
+    expect(launchErrorText(new Error('boom'))).toBe(expected)
   })
 })
