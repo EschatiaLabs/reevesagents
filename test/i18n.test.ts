@@ -200,6 +200,19 @@ describe('i18n key parity', () => {
   })
 })
 
+describe('usage hold placeholders', () => {
+  it('keeps the same placeholders in every locale', () => {
+    const placeholders = (text: string) => (text.match(/\{\{\w+\}\}/g) ?? []).sort()
+    const holdKeys = (Object.keys(en) as TranslationKey[]).filter(key => key.startsWith('flow.hold.'))
+    expect(holdKeys).toHaveLength(5)
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      for (const key of holdKeys) {
+        expect(placeholders(keys[key] ?? ''), `${code}.${key}`).toEqual(placeholders(en[key]))
+      }
+    }
+  })
+})
+
 // The work-items view: the run-card badge names the current task and its holder, and the Plan tab labels spec rows. Every
 // string a reader sees comes from a key, so the parity rule covers this family too — a locale that only has the English
 // source would silently show English inside a translated UI.

@@ -3,7 +3,6 @@
 // Invariant: read-only. This never writes state and reuses the same registry the
 // TUI and CLI read, so the web UI is a viewer, not a second source of truth.
 
-import { usageText } from '../../core/codex-reserve.js'
 import {
   listRuns,
   listAgents,
@@ -20,7 +19,7 @@ import type { FlowAttention, FlowBadge } from '../../core/flow-view.js'
 import { readFlowBadge } from '../../core/flow-view.js'
 import { flowIncidentAgeMs, listFlowIncidents } from '../../core/flow-incidents.js'
 import type { FlowIncident } from '../../core/flow-incidents.js'
-import { flowAttentionText, flowBadgeView, type FlowTranslate } from '../../core/flow-label.js'
+import { flowAttentionText, flowBadgeView, usageHoldText, type FlowTranslate } from '../../core/flow-label.js'
 import { readWorkView, type WorkView } from '../../core/work-items.js'
 import { loadConfig } from '../../core/config.js'
 import { translate } from '../../i18n/catalog.js'
@@ -172,11 +171,12 @@ function webFlow(
     : badge.plan_progress !== null && badge.plan_progress.done >= badge.plan_progress.total
       ? 'plan_complete' as const
       : badge.close_reason === 'stopped by the operator' ? 'stopped' as const : 'closed_no_plan' as const
+  const hold = badge.usage_hold ? usageHoldText(t, badge.usage_hold) : null
   return {
     status: badge.status,
     rounds: badge.rounds,
     max_rounds: badge.max_rounds,
-    label: badge.usage_hold ? 'Codex · ' + (badge.usage_hold.remaining === null ? 'usage unknown' : badge.usage_hold.remaining + '% left · held') : view.label,
+    label: hold?.label ?? view.label,
     attention: badge.attention,
     attention_label: flowAttentionText(t, badge),
     review_overdue: badge.review_overdue,
@@ -186,7 +186,7 @@ function webFlow(
     plan_label: view.plan_label,
     work_total: options.work?.total ?? 0,
     done_kind: doneKind,
-    detail: badge.usage_hold ? usageText(badge.usage_hold) : view.detail,
+    detail: hold?.detail ?? view.detail,
   }
 }
 
