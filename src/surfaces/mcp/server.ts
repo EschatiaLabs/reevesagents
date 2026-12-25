@@ -331,7 +331,7 @@ const TOOLS: ToolDef[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        run_id: { type: 'string', description: 'Add to this run. Omit to start a new run.' },
+        run_id: { type: 'string', description: 'Add to this run. Omit to use the session run, created on the first spawn.' },
         provider: { type: 'string', description: 'Provider key, e.g. cc, codex, kimi, qwen, opencode, hermes, agy.' },
         model: { type: 'string', description: 'Model id. Blank keeps the provider default.' },
         task: { type: 'string', description: 'Startup prompt; OMH holds it for manual send.' },
