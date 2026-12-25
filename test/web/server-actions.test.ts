@@ -19,6 +19,25 @@ vi.mock('../../src/core/flow-control.js', async importOriginal => {
     },
   }
 })
+const installerSpy = vi.hoisted(() => ({
+  onAttachAll: null as null | ((_force?: boolean, _tools?: string) => void),
+  onVerify: null as null | ((_cmd?: { command: string; args: string[] }) => { ok: boolean; detail: string; toolCount?: number } | undefined),
+}))
+vi.mock('../../src/surfaces/mcp/installer.js', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../src/surfaces/mcp/installer.js')>()
+  return {
+    ...actual,
+    attachAll: (force?: boolean, tools?: 'core' | 'full') => {
+      installerSpy.onAttachAll?.(force, tools)
+      return actual.attachAll(force, tools)
+    },
+    verifyServerLaunch: async (cmd?: { command: string; args: string[] }) => {
+      const stub = installerSpy.onVerify?.(cmd)
+      if (stub) return stub
+      return actual.verifyServerLaunch(cmd)
+    },
+  }
+})
 import { request } from 'node:http'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
@@ -539,6 +558,54 @@ describe('agent control (mcp hosts)', () => {
 
     const allCore = await post(handle.port, '/api/mcp-hosts/attach-all', { tools: 'core' })
     expect(allCore.status).toBe(200)
+  })
+
+  it('verifies the selected tool set after attach-all without running on invalid input', async () => {
+    installFakeRuntimeBins()
+    const handle = await start()
+    const attachCalls: Array<{ force?: boolean; tools?: string }> = []
+    const verifyCalls: Array<{ command: string; args: string[] } | undefined> = []
+
+    installerSpy.onAttachAll = (force, tools) => { attachCalls.push({ force, tools }) }
+    installerSpy.onVerify = cmd => {
+      verifyCalls.push(cmd)
+      const isCore = Boolean(cmd?.args.includes('--tools') && cmd.args.includes('core'))
+      const toolCount = isCore ? 12 : 42
+      return { ok: true, detail: `server started, ${toolCount} tools`, toolCount }
+    }
+
+    try {
+      const bad = await post(handle.port, '/api/mcp-hosts/attach-all', { tools: 'bogus' })
+      expect(bad.status).toBe(400)
+      expect(attachCalls).toEqual([])
+      expect(verifyCalls).toEqual([])
+
+      const coreRes = await post(handle.port, '/api/mcp-hosts/attach-all', { tools: 'core' })
+      expect(coreRes.status).toBe(200)
+      const coreBody = JSON.parse(coreRes.body) as { verify: { ok: boolean; detail: string; toolCount: number } }
+      expect(attachCalls.at(-1)).toEqual({ force: true, tools: 'core' })
+      expect(verifyCalls.at(-1)?.args.slice(-3)).toEqual(['mcp', '--tools', 'core'])
+      expect(coreBody.verify).toEqual({ ok: true, detail: 'server started, 12 tools', toolCount: 12 })
+
+      const fullRes = await post(handle.port, '/api/mcp-hosts/attach-all', { tools: 'full' })
+      expect(fullRes.status).toBe(200)
+      const fullBody = JSON.parse(fullRes.body) as { verify: { ok: boolean; detail: string; toolCount: number } }
+      expect(attachCalls.at(-1)).toEqual({ force: true, tools: 'full' })
+      expect(verifyCalls.at(-1)?.args.at(-1)).toBe('mcp')
+      expect(verifyCalls.at(-1)?.args).not.toContain('--tools')
+      expect(fullBody.verify).toEqual({ ok: true, detail: 'server started, 42 tools', toolCount: 42 })
+
+      const defaultRes = await post(handle.port, '/api/mcp-hosts/attach-all', {})
+      expect(defaultRes.status).toBe(200)
+      const defaultBody = JSON.parse(defaultRes.body) as { verify: { ok: boolean; detail: string; toolCount: number } }
+      expect(attachCalls.at(-1)).toEqual({ force: false, tools: 'full' })
+      expect(verifyCalls.at(-1)?.args.at(-1)).toBe('mcp')
+      expect(verifyCalls.at(-1)?.args).not.toContain('--tools')
+      expect(defaultBody.verify).toEqual({ ok: true, detail: 'server started, 42 tools', toolCount: 42 })
+    } finally {
+      installerSpy.onAttachAll = null
+      installerSpy.onVerify = null
+    }
   })
 })
 
