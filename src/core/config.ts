@@ -14,6 +14,7 @@ const DEFAULT_GLOBAL: GlobalConfig = {
   peek_lines: 10,
   max_depth: 5,
   max_agents: 100,
+  codex_reserve_percent: 0,
   ready_delay_ms: 5000,
   max_lifetime_ms: 0,
   default_permissions: 'ask',
@@ -64,6 +65,8 @@ function mergeDefaults(raw: unknown): Config {
     if (typeof g.peek_interval_ms === 'number' && Number.isInteger(g.peek_interval_ms) && g.peek_interval_ms > 0) merged.global.peek_interval_ms = g.peek_interval_ms
     if (typeof g.peek_lines === 'number' && Number.isInteger(g.peek_lines) && g.peek_lines > 0) merged.global.peek_lines = g.peek_lines
     if (typeof g.max_depth === 'number' && Number.isInteger(g.max_depth) && g.max_depth > 0) merged.global.max_depth = g.max_depth
+    const reserve = g.codex_reserve_percent
+    if (typeof reserve === 'number' && Number.isInteger(reserve) && reserve >= 0 && reserve <= 100) merged.global.codex_reserve_percent = reserve
     if (typeof g.max_agents === 'number' && Number.isInteger(g.max_agents) && g.max_agents > 0) merged.global.max_agents = g.max_agents
     if (typeof g.ready_delay_ms === 'number' && Number.isInteger(g.ready_delay_ms) && g.ready_delay_ms >= 0) merged.global.ready_delay_ms = g.ready_delay_ms
     if (typeof g.max_lifetime_ms === 'number' && Number.isInteger(g.max_lifetime_ms) && g.max_lifetime_ms >= 0) merged.global.max_lifetime_ms = g.max_lifetime_ms
@@ -96,15 +99,36 @@ function warnObsoleteSettings(raw: unknown): void {
   process.stderr.write(`${OBSOLETE_TICK_KEY} is ignored: the flow driver is the external ticker (reeves-flow-tick.timer / cron)\n`)
 }
 
+const warnedConfigFailures = new Set<string>()
+
+function warnIgnoredConfig(path: string, reason: string): void {
+  const warning = `Ignoring config ${path}: ${reason}. Using defaults.\n`
+  if (warnedConfigFailures.has(warning)) return
+  warnedConfigFailures.add(warning)
+  process.stderr.write(warning)
+}
+
 export function loadConfig(): Config {
+  const path = configPath()
+  let content: string
   try {
-    const content = readFileSync(configPath(), 'utf-8')
-    const raw: unknown = JSON.parse(content)
-    warnObsoleteSettings(raw)
-    return mergeDefaults(raw)
-  } catch {
+    content = readFileSync(path, 'utf-8')
+  } catch (error) {
+    const code = (error as { code?: string }).code
+    if (code !== 'ENOENT') warnIgnoredConfig(path, code ? `cannot read file (${code})` : 'cannot read file')
     return defaultConfig()
   }
+
+  let raw: unknown
+  try {
+    raw = JSON.parse(content)
+  } catch {
+    // Parser messages can quote secrets from the config.
+    warnIgnoredConfig(path, 'invalid JSON')
+    return defaultConfig()
+  }
+  warnObsoleteSettings(raw)
+  return mergeDefaults(raw)
 }
 
 export function saveConfig(cfg: Config): string {
@@ -139,6 +163,7 @@ export const CONFIG_FIELDS: readonly ConfigFieldSpec[] = [
   { key: 'peek_interval_ms', kind: 'posint', label: 'peek interval (ms)' },
   { key: 'peek_lines', kind: 'posint', label: 'peek lines' },
   { key: 'max_depth', kind: 'posint', label: 'max depth' },
+  { key: 'codex_reserve_percent', kind: 'nonneg-int', label: 'Codex flow reserve (%, 0 off)' },
   { key: 'max_agents', kind: 'posint', label: 'max agents' },
   { key: 'ready_delay_ms', kind: 'nonneg-int', label: 'ready delay (ms)' },
   { key: 'max_lifetime_ms', kind: 'nonneg-int', label: 'max agent lifetime (ms)' },
@@ -174,6 +199,7 @@ function validateConfigField(spec: ConfigFieldSpec, value: unknown): number | st
       if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) throw new Error(`${spec.label} must be a positive integer`)
       return value
     case 'nonneg-int':
+      if (spec.key === 'codex_reserve_percent' && typeof value === 'number' && value > 100) throw new Error('Codex reserve cannot exceed 100%')
       if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) throw new Error(`${spec.label} must be zero or a positive integer`)
       return value
     case 'permissions':

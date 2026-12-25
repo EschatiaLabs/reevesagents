@@ -367,6 +367,12 @@ export function listRuns(): RunRecord[] {
   return listRunsUnlocked()
 }
 
+// Every stored run, ended ones included: for commands such as `delete-run` that
+// act on an ended run, which listRuns leaves out.
+export function listStoredRuns(): RunRecord[] {
+  return listRunsUnlocked(true)
+}
+
 // The current workspace: the most recently started run that is still active.
 // The `add` command uses it so agents can join without naming a run. Returns
 // null when nothing is running, since listRuns already drops ended runs.
@@ -401,6 +407,11 @@ export function deleteAgent(agentId: string): AgentRecord {
     }
     throw new Error(`Agent not found: ${agentId}`)
   })
+}
+
+// Launch rollback only: the caller has already removed this agent's window.
+export function removeAgent(runId: string, agentId: string): void {
+  withRunsLock(() => rmSync(agentPath(runId, agentId), { force: true }))
 }
 
 export function deleteRunHistory(runId: string): void {

@@ -340,6 +340,15 @@ export function nextWindowIndex(windows: WMWindow[]): number {
   return windows.reduce((max, w) => Math.max(max, w.index), -1) + 1
 }
 
+// Status line shown while attached, tmux style: '[run] 0:reeves 1:claude*'.
+// '*' marks the current window; the text is cut to the terminal width.
+export function formatWindowList(session: Pick<WMSession, 'name' | 'windows' | 'currentWindowId'>, cols: number): string {
+  const wins = [...session.windows].sort((a, b) => a.index - b.index)
+  const items = wins.map(w => `${w.index}:${w.name}${w.id === session.currentWindowId ? '*' : ''}`)
+  const text = `[${session.name}] ${items.join(' ')}`
+  return text.slice(0, Math.max(0, cols))
+}
+
 // pane_current_command: basename of the pane's spawned command's first token,
 // .exe stripped; 'cmd' for interactive panes (no shell-command given).
 export function paneCommandName(shellCommand: string | null): string {

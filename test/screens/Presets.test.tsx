@@ -91,5 +91,26 @@ describe('Presets screen', () => {
       </ToastProvider>
     )
     expect(lastFrame()!).toContain('my-team')
+    expect(lastFrame()!).toContain('2 agents')
+  })
+
+  it('uses the singular for a preset with no workers', () => {
+    savePreset({
+      name: 'solo',
+      description: '',
+      working_dir_pattern: '',
+      root: slot({ nickname_template: 'lead' }),
+      workers: [],
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:00.000Z',
+    })
+
+    const { lastFrame, unmount } = render(
+      <ToastProvider>
+        <Presets />
+      </ToastProvider>
+    )
+    expect(lastFrame()).toMatch(/\b1 agent\b/)
+    unmount()
   })
 })

@@ -13,6 +13,7 @@ import { TextField } from '../components/TextField.js'
 import { useRouter } from '../router.js'
 import { useToast } from '../contexts/ToastContext.js'
 import { useLanguage } from '../contexts/LanguageContext.js'
+import { agentCountLabel } from '../utils/agentLabel.js'
 import { deletePreset, listPresets, savePresetFromRun } from '../../../core/store.js'
 import { startRunFromPreset } from '../../../core/runtime.js'
 import type { Preset } from '../../../core/types.js'
@@ -171,7 +172,7 @@ export function Presets() {
             key={preset.name}
             selected={clampedIdx === idx}
             primary={preset.name}
-            hint={`${1 + preset.workers.length} agents`}
+            hint={agentCountLabel(t, 1 + preset.workers.length)}
             trailing={preset.description || undefined}
           />
         ))}

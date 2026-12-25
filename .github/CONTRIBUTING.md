@@ -75,6 +75,8 @@ Keep generated build output, private notes, local screenshots, and debugging art
 
 ## Pace and safety
 
+- **No paid bounties.** Eschatia Labs is a non-profit. We don't offer paid bounties or paid work for contributions, and requests for payment are closed automatically.
+
 **Pace**
 
 - We publish a release every two weeks. Small fixes can ship in between.

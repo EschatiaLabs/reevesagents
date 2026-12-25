@@ -436,6 +436,37 @@ describe('flow status', () => {
     expect((await runCli(['flow', 'incidents', 'list', '--run', 'run-c1'])).out).toContain('no open incidents')
   })
 
+  it('reports invalid run and incident ids from flow incidents as normal CLI failures', async () => {
+    seedFlow()
+
+    for (const args of [
+      ['flow', 'incidents', 'list', '--run', 'missing-run'],
+      ['flow', 'incidents', 'list', '--run', 'missing-run', '--json'],
+    ]) {
+      const failure = await runCli(args).then(
+        () => null,
+        (error: Error & { cli_err?: string }) => error,
+      )
+      expect(failure?.message).toBe('process.exit(1)')
+      expect(failure?.cli_err).toContain('no flow for run missing-run')
+      expect(failure?.cli_err).not.toContain('[FATAL]')
+    }
+
+    for (const args of [
+      ['flow', 'incidents', 'claim', '--run', 'run-c1', '--incident', 'missing-inc'],
+      ['flow', 'incidents', 'ack', '--run', 'run-c1', '--incident', 'missing-inc'],
+      ['flow', 'incidents', 'resolve', '--run', 'run-c1', '--incident', 'missing-inc', '--note', 'checked'],
+    ]) {
+      const failure = await runCli(args).then(
+        () => null,
+        (error: Error & { cli_err?: string }) => error,
+      )
+      expect(failure?.message).toBe('process.exit(1)')
+      expect(failure?.cli_err).toContain('no incident missing-inc')
+      expect(failure?.cli_err).not.toContain('[FATAL]')
+    }
+  })
+
   it('reports a damaged flow file without an absolute registry path', async () => {
     // The surface prints whatever the store raises, so the store is where the path has to be
     // rendered safely — this is the end-to-end half of that rule.

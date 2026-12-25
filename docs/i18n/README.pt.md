@@ -58,7 +58,7 @@
 [English](../../README.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · **Português** · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [简体中文](README.zh-Hans.md) · [العربية](README.ar.md)
 
 O ReevesAgents é um espaço de trabalho local para CLIs de programação com IA.
-Põe o Claude Code, o Codex, o OpenCode, o Hermes, o Kimi, o DeepSeek, o Qwen, o
+Põe o Claude Code, o Codex, o OpenCode, o Hermes, o Oh My Hermes (`omh`), o Kimi, o DeepSeek, o Qwen, o
 Pi, o Aider, o Gemini CLI, o Antigravity CLI, o Cline CLI, o Crush, o Goose, o Kilo Code, o
 Letta Code, o Mistral Vibe, o Grok Build, o Kiro CLI, o Factory Droid, o
 Qoder CLI, o Warp, o Junie CLI, o GitHub Copilot CLI, o Cursor CLI, o
@@ -69,6 +69,12 @@ um agente possa criar, ler, orientar e parar os restantes.
 O início de sessão de cada fornecedor fica dentro da respetiva CLI. O ReevesAgents guarda o
 seu estado em alguns ficheiros JSON simples em `~/.reeves` e só está a correr enquanto o
 estiver a usar, diretamente ou através de uma CLI associada.
+
+O Oh My Hermes (`omh`) abre a sua própria TUI. O modelo e a política de
+aprovações configuram-se dentro do OMH. Com o OMH, o ReevesAgents não cola
+nenhuma tarefa inicial nem prime Enter no arranque: escreva a tarefa no painel,
+ou envie-a explicitamente com `reevesagents send <agent-id> "text"` seguido de
+`reevesagents key <agent-id> enter`.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="Um painel principal com moldura dourada ligado por finos fios de ouro a oito painéis de vidro iluminados, um por cada ferramenta da execução">
 
@@ -135,8 +141,9 @@ para scripts. Um agente com o MCP associado obtém a mesma lista com
 <details>
 <summary><strong>Instalação</strong></summary>
 
-O ReevesAgents precisa de Node.js `22.12+`, tmux `3.0+` e pelo menos uma CLI de
-fornecedor suportada, instalada e autenticada. Funciona em macOS, Linux e WSL.
+O ReevesAgents precisa de Node.js `22.12+`, tmux `3.0+` em macOS, Linux e WSL, e pelo menos uma CLI de
+fornecedor suportada, instalada e autenticada. No Windows 10 1809 ou posterior funciona nativamente
+com o multiplexador integrado winmux, sem tmux.
 
 ```sh
 # Homebrew
@@ -200,6 +207,7 @@ Sem argumentos, abre a TUI.
 | `agents [run-id]` | Lista os agentes de todas as execuções ou de uma só. |
 | `open <id>` | Salta para a janela tmux de uma execução ou de um agente. |
 | `peek <agent-id>` | Mostra a saída recente de um agente. |
+| `wait <agent-id>` | Espera até um agente ficar inativo e depois mostra a sua saída recente. |
 | `send <agent-id> <text...>` | Cola texto num agente sem o submeter. |
 | `key <agent-id> <key>` | Envia `enter`, `escape`, setas, `tab`, `space`, `backspace` ou `ctrl-c`. |
 | `interrupt <agent-id>` | Envia Ctrl-C a um agente. |
@@ -219,9 +227,12 @@ Sem argumentos, abre a TUI.
 | `mcp` | Inicia o servidor MCP por stdio. São as CLIs anfitriãs que o executam. |
 | `config [key] [value]` | Mostra ou altera as definições editáveis. |
 | `presets` | Lista os presets de execução guardados. |
+| `show-preset <name>` | Mostra os agentes configurados num preset guardado. |
 | `save-preset` | Guarda uma execução ativa como preset. |
 | `start-preset` | Inicia uma execução a partir de um preset. |
 | `delete-preset` | Apaga um preset. |
+| `flow` | Executa o fluxo de desenvolvimento, revisão e correção de uma execução (`start`, `status`, `tick`). |
+| `notifications` | Mostra o registo de notificações: os eventos recentes, os mais novos primeiro (`list`, `read`). |
 | `delete` | Apaga o registo de um agente terminado. Pede confirmação. |
 | `delete-run` | Apaga uma execução terminada e arquiva-a. Pede confirmação. |
 | `history` | Lista as execuções arquivadas. |

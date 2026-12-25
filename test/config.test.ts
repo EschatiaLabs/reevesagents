@@ -44,12 +44,41 @@ describe('config', () => {
     expect(loaded.global.max_agents).toBe(5)
   })
 
-  it('loadConfig returns defaults when file missing', async () => {
-    const { loadConfig, defaultConfig } = await import('../src/core/config.js')
-    const loaded = loadConfig()
-    const defaults = defaultConfig()
-    expect(loaded.version).toBe(defaults.version)
-    expect(loaded.global.peek_interval_ms).toBe(defaults.global.peek_interval_ms)
+  describe('loadConfig fallback', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('returns defaults silently when the file is missing', async () => {
+      const { loadConfig, defaultConfig } = await import('../src/core/config.js')
+      const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+      expect(loadConfig()).toEqual(defaultConfig())
+      expect(stderr).not.toHaveBeenCalled()
+    })
+
+    it('warns once for invalid JSON without exposing file contents', async () => {
+      const { loadConfig, defaultConfig } = await import('../src/core/config.js')
+      writeFileSync(cfgPath, '{"key":FAKE_SECRET}')
+      const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+      expect(loadConfig()).toEqual(defaultConfig())
+      expect(loadConfig()).toEqual(defaultConfig())
+      expect(stderr).toHaveBeenCalledTimes(1)
+      const warning = stderr.mock.calls[0][0]
+      expect(warning).toContain(cfgPath)
+      expect(warning).toContain('invalid JSON')
+      expect(warning).not.toContain('FAKE_SECRET')
+    })
+
+    it('warns once when the config path is a directory', async () => {
+      const { loadConfig, defaultConfig } = await import('../src/core/config.js')
+      process.env.REEVES_CONFIG = tmpDir
+      const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
+      expect(loadConfig()).toEqual(defaultConfig())
+      expect(loadConfig()).toEqual(defaultConfig())
+      expect(stderr).toHaveBeenCalledTimes(1)
+      expect(stderr.mock.calls[0][0]).toContain(tmpDir)
+      expect(stderr.mock.calls[0][0]).toContain('cannot read file')
+    })
   })
 
   it('configExists returns true after save', async () => {

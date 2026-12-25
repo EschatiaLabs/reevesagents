@@ -79,11 +79,17 @@ export function registerDeletePreset(program: Command): void {
     .command('delete-preset <name>')
     .description('delete a saved preset')
     .option('-y, --yes', 'confirm delete')
+    .option('--json', 'output JSON')
     .action((name: string, opts) => {
       try {
         requireDestructiveConfirmation(opts, 'delete preset')
-        if (!listPresets().some(preset => preset.name === name)) throw new Error(`preset not found: ${name}`)
+        const preset = listPresets().find(preset => preset.name === name)
+        if (!preset) throw new Error(`preset not found: ${name}`)
         deletePreset(name)
+        if (opts.json) {
+          console.log(JSON.stringify(preset, null, 2))
+          return
+        }
         console.log(`deleted preset ${name}`)
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))

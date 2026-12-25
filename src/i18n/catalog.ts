@@ -51,5 +51,10 @@ export function localeCatalog(language: LanguageCode): Catalog {
 }
 
 export function translatePhrase(language: LanguageCode, text: string): string {
-  return LOCALES[language]?.phrases[text] ?? text
+  const phrases = LOCALES[language]?.phrases ?? {}
+  if (phrases[text] !== undefined) return phrases[text]
+  // Locales list multiplexer phrases once, with "tmux". The native Windows wording reuses that entry.
+  const tmuxText = text.replaceAll('winmux', 'tmux').replaceAll('Winmux', 'Tmux')
+  if (tmuxText === text) return text
+  return phrases[tmuxText]?.replaceAll('tmux', 'winmux') ?? text
 }
