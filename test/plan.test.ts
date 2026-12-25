@@ -13,7 +13,7 @@ import {
   hashDocument,
   importInto, mutatePlan, normalizeDocument, parsePlanDocument, planComplete, HUMAN_TRANSITIONS, PLAN_LIMITS,
   planExists, planItemView, planPath, planProgress, PLAN_TRANSITIONS, PlanError, planSummary, readPlan,
-  resolveRepositoryPath, savePlan, setItemStatus,
+  resolveRepositoryPath, savePlan, moveItemByEngine, setItemStatus,
 } from '../src/core/plan.js'
 import { createFlowState } from '../src/core/flow.js'
 import { readFlow, saveFlow } from '../src/core/flow-store.js'
@@ -678,6 +678,23 @@ describe('the status transition table', () => {
     expect(closed.items[0]!.head).toBe('def5678')
     expect(closed.items[0]!.rounds).toBe(2)
     expect(closed.items[0]!.notes_ref).toBe('def5678-r2')
+  })
+})
+
+describe('a manual move and the reason of an engine block', () => {
+  it('drops the engine\'s reason, so a later block by hand does not inherit it', () => {
+    const { plan } = createPlan({ run_id: 'run-reason', source_path: 'docs/plan.md', text: '- [ ] **P1** — one\n', now: NOW })
+    const queued = setItemStatus(plan, { id: 'P1', status: 'queued', now: NOW }).plan
+    const blocked = moveItemByEngine(queued, { id: 'P1', status: 'blocked_owner', block_reason: 'rounds_exhausted', now: NOW })
+    expect(blocked.items[0]!.block_reason).toBe('rounds_exhausted')
+
+    const unblocked = setItemStatus(blocked, { id: 'P1', status: 'queued', now: NOW }).plan
+    expect(unblocked.items[0]!.block_reason).toBeNull()
+    const parked = setItemStatus(unblocked, { id: 'P1', status: 'blocked_owner', now: NOW }).plan
+    expect(parked.items[0]).toMatchObject({ status: 'blocked_owner', block_reason: null })
+
+    const closed = setItemStatus(blocked, { id: 'P1', status: 'done', yes: true, note: 'by hand', now: NOW }).plan
+    expect(closed.items[0]!.block_reason).toBeNull()
   })
 })
 

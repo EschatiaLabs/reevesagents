@@ -33,6 +33,28 @@ describe('redactSecrets', () => {
     expect(redactSecrets(input)).toBe(input)
   })
 
+  it.each([
+    'fix branch task-notification-bell-refresh now',
+    'see /repo/disk-usage-report-generator/index.ts',
+    'risk-assessment-for-the-payments-page',
+  ])('leaves a word that contains sk- alone: %s', async input => {
+    const { redactSecrets } = await import('../src/core/redact.js')
+    expect(redactSecrets(input)).toBe(input)
+  })
+
+  it.each([
+    ['after punctuation', 'OPENAI_API_KEY="', '"'],
+    ['after an underscore', 'key_', ''],
+    ['after an ANSI color code', '\x1b[1;32m', '\x1b[0m'],
+    ['after an escaped newline in JSON text', '{"env":"A=1\\n', '"}'],
+    ['after a real newline', 'key:\n', '\n'],
+  ])('replaces an openai-shaped key %s', async (_where, before, after) => {
+    const { redactSecrets } = await import('../src/core/redact.js')
+    // Assembled at runtime so the repository never holds a key-shaped literal.
+    const key = ['sk', 'proj', 'abcdefghij1234567890abcd'].join('-')
+    expect(redactSecrets(`${before}${key}${after}`)).toBe(`${before}[REDACTED]${after}`)
+  })
+
   it('is idempotent on already-redacted text', async () => {
     const { redactSecrets } = await import('../src/core/redact.js')
     const once = redactSecrets('sk-ant-abcdefghij1234567890abcd')

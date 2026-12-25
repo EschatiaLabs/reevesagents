@@ -163,8 +163,9 @@ export function parseSystemdTimestamp(raw: string): number | null {
     return Number.isFinite(micros) ? micros / 1000 : null
   }
   // `Tue 2026-11-03 13:16:47 CET`, optionally with a fraction. The weekday is decoration; the zone is the host's own
-  // (systemd prints local time), and UTC/GMT or an explicit offset are the cases where local time would be wrong.
-  const match = /^(?:[A-Za-z]{3,9},?\s+)?(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?\s*([A-Za-z]{1,5}|[+-]\d{2}:?\d{2})?$/.exec(text)
+  // (systemd prints local time), and UTC/GMT or an explicit offset are the cases where local time would be wrong. Zones
+  // without letters of their own print as a bare offset, often without minutes: `+03` in Istanbul, `-03` in São Paulo.
+  const match = /^(?:[A-Za-z]{3,9},?\s+)?(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?\s*([A-Za-z]{1,5}|[+-]\d{2}(?::?\d{2})?)?$/.exec(text)
   if (!match) return null
   const [, year, month, day, hour, minute, second, fraction, zone] = match
   const y = Number(year)
@@ -180,9 +181,9 @@ export function parseSystemdTimestamp(raw: string): number | null {
   if (zone !== undefined && /^(?:utc|gmt|ut|z)$/i.test(zone)) {
     stamp = Date.UTC(...parts)
   } else {
-    const offset = zone === undefined ? null : /^([+-])(\d{2}):?(\d{2})$/.exec(zone)
+    const offset = zone === undefined ? null : /^([+-])(\d{2}):?(\d{2})?$/.exec(zone)
     if (offset) {
-      const minutes = (Number(offset[2]) * 60 + Number(offset[3])) * (offset[1] === '-' ? -1 : 1)
+      const minutes = (Number(offset[2]) * 60 + Number(offset[3] ?? 0)) * (offset[1] === '-' ? -1 : 1)
       stamp = Date.UTC(...parts) - minutes * 60_000
     } else {
       stamp = new Date(...parts).getTime()
@@ -193,6 +194,7 @@ export function parseSystemdTimestamp(raw: string): number | null {
 
 // Unit -> seconds. systemd prints a span as `3d 22h 10min 44.544443s`, and spells the units out when they are long.
 const TIMESPAN_UNITS: Record<string, number> = {
+  year: 31_557_600, years: 31_557_600, y: 31_557_600,
   month: 2_629_800, months: 2_629_800, mo: 2_629_800,
   week: 604_800, weeks: 604_800, w: 604_800, wk: 604_800,
   day: 86_400, days: 86_400, d: 86_400,
