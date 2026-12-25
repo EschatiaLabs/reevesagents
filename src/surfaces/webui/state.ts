@@ -199,8 +199,8 @@ export function buildWebState(options: WebStateOptions = {}): WebState {
   const pendingApprovals = listRunApprovals(undefined, 'pending')
   const pendingByAgent = new Map<string, (typeof pendingApprovals)[number]>()
   for (const approval of pendingApprovals) {
-    // One tile, one badge: the oldest pending request per agent wins.
-    if (!pendingByAgent.has(approval.agent_id)) pendingByAgent.set(approval.agent_id, approval)
+    // One tile, one badge: the oldest pending request per agent wins. The list is newest first, so the last write is the oldest.
+    pendingByAgent.set(approval.agent_id, approval)
   }
   const runs = listRuns().map<WebRun>(run => {
     runNameById.set(run.id, run.name)

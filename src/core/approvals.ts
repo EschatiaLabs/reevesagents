@@ -255,6 +255,8 @@ export function resolveRunApproval(approvalId: string, decision: 'approved' | 'd
 // exact id wins, then a unique prefix; several matches are reported as
 // ambiguous instead of silently picking one.
 function resolveApprovalIdUnlocked(approvalId: string): RunApproval {
+  // An empty id is a prefix of every id, so it would decide the only approval there is.
+  if (approvalId.trim() === '') throw new Error('an approval id is required')
   const approvals = listRunApprovals()
   const exact = approvals.find(item => item.id === approvalId)
   if (exact) return exact

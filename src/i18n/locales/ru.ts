@@ -668,6 +668,7 @@ export const ru = {
     'low': 'низкий',
     'max agents': 'Макс. агентов',
     'max depth': 'Макс. глубина',
+    'Codex flow reserve (%, 0 off)': 'Резерв потока Codex (%, 0 — выкл.)',
     'main menu, current run, reference, credits': 'главное меню, текущий run, справка, благодарности',
     'Agent Control': 'Управление агентами',
     'attach the MCP to your CLIs': 'подключить MCP к вашим CLI',

@@ -408,6 +408,7 @@ export function flowSectionLines(state: FlowState, options: FlowSectionOptions =
   if (badge.attention === 'review_timeout') lines.push('attention review timed out')
   else if (badge.attention === 'escalated') lines.push('attention rounds spent — approve or deny in Approvals')
   else if (badge.attention === 'dev_stalled') lines.push(`attention dev stalled · retry ${state.dev_stall_attempts}/${state.dev_stall_max_attempts}`)
+  else if (badge.attention === 'dispatch_unconfirmed') lines.push('attention dispatch not confirmed — check the agent pane')
   else if (badge.attention === 'plan_waiting') lines.push('attention waiting for you')
   // Where the next move comes from: the external driver, reported by its own last pass — never by a setting the
   // panel does not own.

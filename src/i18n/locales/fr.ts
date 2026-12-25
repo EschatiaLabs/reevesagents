@@ -663,6 +663,7 @@ export const fr = {
     'list pending approvals': 'lister les approbations en attente',
     'max agents': 'Agents max',
     'max depth': 'Profondeur max',
+    'Codex flow reserve (%, 0 off)': 'Réserve du flux Codex (%, 0 pour désactiver)',
     'medium': 'moyen',
     'open the visible-menu TUI': 'ouvrir le TUI à menus visibles',
     'optional initial prompt · enter newline · esc done': 'prompt initial facultatif · enter nouvelle ligne · esc terminé',
