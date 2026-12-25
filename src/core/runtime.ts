@@ -620,7 +620,7 @@ function slotToLaunchConfig(slot: PresetSlot): AgentLaunchConfig {
     auth_mode: slot.auth_mode,
     effort: slot.effort,
     task: slot.initial_prompt,
-    working_dir: slot.working_dir,
+    working_dir: slot.working_dir.trim() || undefined,
     permissions: slot.permissions,
     rc_enabled: slot.rc_enabled,
   }
