@@ -13,7 +13,14 @@ export class AmbiguousRunIdError extends Error {
   }
 }
 
+// Every id starts with an empty prefix, so an unset shell variable (`stop "$RUN" --yes`)
+// would match the only record there is.
+export function requireId(id: string, label: string): void {
+  if (id.trim() === '') throw new Error(`${label} is required`)
+}
+
 export function resolveRun(id: string): RunRecord {
+  requireId(id, 'a run id')
   const runs = listRuns()
   const exactId = runs.find(run => run.id === id)
   if (exactId) return exactId
@@ -38,6 +45,7 @@ export function resolveExactAgent(id: string, agents = listAgents()): AgentRecor
 }
 
 export function resolveAgent(id: string): AgentRecord {
+  requireId(id, 'an agent id')
   const agents = listAgents()
   const exact = resolveExactAgent(id, agents)
   if (exact) return exact

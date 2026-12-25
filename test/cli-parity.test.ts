@@ -516,6 +516,43 @@ describe('cli parity', () => {
     })
   })
 
+  describe('empty ids', () => {
+    // `stop "$RUN" --yes` with RUN unset reaches the CLI as an empty argument.
+    it.each([
+      { args: ['stop', '', '--yes'], error: 'a run id is required' },
+      { args: ['kill', '', '--yes'], error: 'an agent id is required' },
+      { args: ['delete-run', '', '--yes'], error: 'a run id is required' },
+      { args: ['approve', ''], error: 'an approval id is required' },
+      { args: ['deny', ''], error: 'an approval id is required' },
+      { args: ['add', 'codex', '--run', ''], error: 'a run id is required' },
+      { args: ['spawn', 'codex', '--run', ''], error: 'a run id is required' },
+    ])('refuses $args and leaves the only run, agent and approval alone', async ({ args, error }) => {
+      wireTmux()
+      const { writeRun, writeAgent, listRuns, listAgents } = await import('../src/core/runs.js')
+      const { createRunApproval, listRunApprovals } = await import('../src/core/approvals.js')
+      writeRun(makeRun('only'))
+      writeAgent(makeAgent('only-a', 'only'))
+      createRunApproval({ agent_id: 'only-a', action: 'deploy', summary: 'ship it' })
+
+      await expect(runCli(args)).rejects.toMatchObject({ message: 'process.exit(1)', cliErr: error })
+      expect(listRuns().map(run => [run.id, run.status])).toEqual([['only', 'running']])
+      expect(listAgents().map(agent => [agent.id, agent.ended_at])).toEqual([['only-a', null]])
+      expect(listRunApprovals().map(approval => approval.status)).toEqual(['pending'])
+    })
+
+    it('refuses an empty delete-history id and keeps the only record', async () => {
+      const { writeRun, archiveAndRemoveRun, listRunHistory } = await import('../src/core/runs.js')
+      writeRun(makeRun('kept', { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
+      archiveAndRemoveRun('kept', 'ended')
+
+      await expect(runCli(['delete-history', '', '--yes'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: 'a history id is required',
+      })
+      expect(listRunHistory().map(record => record.id)).toEqual(['kept'])
+    })
+  })
+
   describe('delete commands --json', () => {
     it('prints the deleted agent record for delete --yes --json', async () => {
       const { writeRun, writeAgent, listAgents } = await import('../src/core/runs.js')

@@ -131,6 +131,10 @@ export interface QueueSpecResult {
 // The queue is the dev's future work, so nothing is dispatched here and `dispatched_specs` is
 // untouched.
 export function queueSpecFile(state: FlowState, path: string, at?: string): QueueSpecResult {
+  if (state.state === 'orphaned') {
+    // Orphaned leaves only through stop, so "resume" is not advice this flow can follow.
+    throw new FlowSpecError(`flow for run ${state.run_id} is orphaned; stop it and start a new flow before queueing a block`)
+  }
   if (state.state === 'escalated' || state.state === 'done') {
     throw new FlowSpecError(`flow for run ${state.run_id} is ${state.state}; resume or start a new flow before queueing a block`)
   }
