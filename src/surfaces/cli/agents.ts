@@ -28,14 +28,14 @@ export function registerPeek(program: Command): void {
       try {
         const agent = resolveAgent(id)
         const text = peekAgent(agent.id, lines)
+        // Checked before compacting: a pane of only borders compacts to '' but was read fine.
+        if (!text) {
+          throw new Error(`no output for agent ${agent.id}`)
+        }
         const output = opts.compact ? compactText(text) : text
         if (opts.json) {
           console.log(JSON.stringify({ agent_id: agent.id, lines: output ? output.split('\n') : [] }, null, 2))
           return
-        }
-        // Checked before compacting: a pane of only borders compacts to '' but was read fine.
-        if (!text) {
-          throw new Error(`no output for agent ${agent.id}`)
         }
         console.log(output)
       } catch (err) {
