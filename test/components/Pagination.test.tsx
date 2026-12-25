@@ -108,7 +108,7 @@ describe('Pagination', () => {
 
   it.each([
     ['de', '‹ Seite 2 von 4 ›'],
-    ['tr', '‹ sayfa 4 / 2 ›'],
+    ['tr', '‹ sayfa 2 / 4 ›'],
   ])('translates the label using the configured language: %s', (language, label) => {
     writeFileSync(process.env.REEVES_CONFIG!, JSON.stringify({ version: 2, global: { language } }))
     const { lastFrame } = render(
