@@ -423,6 +423,26 @@ describe('handleAgentMcpTool', () => {
     })
   })
 
+  describe('multiplexer wording', () => {
+    const originalPlatform = process.platform
+    afterEach(() => {
+      Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true })
+      vi.resetModules()
+    })
+
+    // The text is built at module load, so the platform is set before a fresh import.
+    it.each([['win32', 'winmux'], ['linux', 'tmux'], ['darwin', 'tmux']])('names the %s multiplexer as %s', async (platform, name) => {
+      Object.defineProperty(process, 'platform', { value: platform, configurable: true })
+      vi.resetModules()
+      const { MCP_TOOLS, MCP_INSTRUCTIONS, readMcpResource } = await import('../src/surfaces/mcp/server.js')
+      const texts = ['spawn', 'kill', 'stop', 'list', 'open', 'doctor', 'reap'].map(tool => MCP_TOOLS.find(t => t.name === tool)!.description)
+      texts.push(MCP_INSTRUCTIONS, readMcpResource('reevesagents://guide').text)
+      for (const text of texts) expect(text).toMatch(new RegExp(`\\b${name}\\b`))
+      if (name === 'winmux') expect(JSON.stringify([MCP_TOOLS, texts])).not.toMatch(/\btmux\b/i)
+      else expect(JSON.stringify([MCP_TOOLS, texts])).not.toContain('winmux')
+    })
+  })
+
   describe('tool description size', () => {
     // 20818 characters over 40 tools, measured on this tree. It is up from 20789 because #685 added
     // the risk filter to list_approvals. Before that it went up from 20471 because #376
