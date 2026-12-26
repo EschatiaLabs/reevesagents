@@ -146,6 +146,31 @@ describe('setup command', () => {
     }
   })
 
+  it('exits nonzero after printing JSON when any attachment fails', async () => {
+    vi.resetModules()
+    vi.doMock('../src/core/onboard.js', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('../src/core/onboard.js')>()
+      return {
+        ...actual,
+        runOnboarding: vi.fn(async () => ({
+          skills: [],
+          attached: [
+            { key: 'cc', label: 'Claude Code', ok: true, message: 'attached' },
+            { key: 'codex', label: 'Codex CLI', ok: false, message: 'failed' },
+          ],
+          verify: { ok: true, detail: 'server started' },
+        })),
+      }
+    })
+    try {
+      const { out, code } = await runCli(['setup', '--attach', '--json'])
+      const payload = JSON.parse(out) as { attached: Array<{ ok: boolean }> }
+      expect(payload.attached.map(result => result.ok)).toEqual([true, false])
+      expect(code).toBe(1)
+    } finally {
+      vi.doUnmock('../src/core/onboard.js')
+    }
+  })
 })
 
 describe('skills command', () => {

@@ -18,7 +18,7 @@ export function registerSetup(program: Command): void {
         if (opts.json && opts.attach) {
           const result = await runOnboarding()
           console.log(JSON.stringify({ ...state, skills: result.skills, attached: result.attached, verify: result.verify }, null, 2))
-          if (!result.attached.some(attached => attached.ok) || result.verify?.ok === false) process.exitCode = 1
+          if (result.attached.length === 0 || result.attached.some(attached => !attached.ok) || result.verify?.ok === false) process.exitCode = 1
           return
         }
         if (opts.json) {
