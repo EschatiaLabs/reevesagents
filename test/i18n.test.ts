@@ -104,6 +104,8 @@ const INSIGHTS_KEYS = [
   'web.planStatus_queued', 'web.planStatus_in_work', 'web.planStatus_reviewing', 'web.planStatus_done',
   'web.planStatus_blocked_owner', 'web.planStatus_skipped', 'web.planStatus_missing', 'web.planMissingSince',
   'web.ticksNow', 'web.ticksNext', 'web.ticksNone', 'web.ticksWaiting', 'web.logsCount', 'web.logsLoadOlder',
+  'web.logsKind', 'web.logsAllKinds', 'web.filterByKindLabel',
+  'web.logsSeverity', 'web.logsAllSeverities', 'web.filterBySeverityLabel',
 ]
 
 describe('insights dialog key parity', () => {

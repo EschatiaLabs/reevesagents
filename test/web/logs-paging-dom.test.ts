@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { URL } from 'node:url'
-import { Window, type HTMLButtonElement, type HTMLInputElement } from 'happy-dom'
+import { Window, type HTMLButtonElement, type HTMLInputElement, type HTMLSelectElement } from 'happy-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const root = join(process.cwd(), 'src/surfaces/webui/client')
@@ -30,7 +30,11 @@ function answer(url: string) {
   const matching = []
   for (let seq = 1; seq <= journal.latest; seq += 1) {
     if (params.get('unread') === '1' && seq <= journal.readSeq) continue
-    matching.push({ seq, kind: 'external', severity: 'info', title: `e${seq}`, received_at: '2026-12-05T10:00:00Z' })
+    // Every second event is a failure, and every second failure is an error.
+    const kind = seq % 2 === 0 ? 'agent.failed' : 'external'
+    const severity = seq % 4 === 0 ? 'error' : 'info'
+    if ((params.get('kind') ?? kind) !== kind || (params.get('severity') ?? severity) !== severity) continue
+    matching.push({ seq, kind, severity, title: `e${seq}`, received_at: '2026-12-05T10:00:00Z' })
   }
   const page = before === null ? matching : matching.filter(event => event.seq < Number(before))
   return { events: page.slice(-limit).reverse(), total: matching.length, read_seq: journal.readSeq, latest_seq: journal.latest }
@@ -134,6 +138,44 @@ describe('Logs paging', () => {
     expect(seqs()[0]).toBe(450)
     expect(seqs()[199]).toBe(251)
     expect(count().textContent).toBe('200 of 350')
+  })
+
+  it('starts again at the newest page for a kind or a severity, and keeps every filter on older pages', async () => {
+    const choose = (selector: string, value: string) => {
+      const select = $<HTMLSelectElement>(selector)
+      select.value = value
+      select.dispatchEvent(new window.Event('change'))
+    }
+    journal = { latest: 1000, readSeq: 100 }
+    await openDialog()
+    older().click()
+    await vi.waitFor(() => expect(seqs()).toHaveLength(400))
+
+    choose('#logs-filter-kind', 'agent.failed')
+    await vi.waitFor(() => expect(count().textContent).toBe('200 of 500'))
+    expect(notificationCalls().at(-1)).toBe('/api/notifications?limit=200&kind=agent.failed')
+    expect(seqs().slice(0, 2)).toEqual([1000, 998])
+
+    older().click()
+    await vi.waitFor(() => expect(seqs()).toHaveLength(400))
+    choose('#logs-filter-severity', 'error')
+    await vi.waitFor(() => expect(count().textContent).toBe('200 of 250'))
+    expect(notificationCalls().at(-1)).toBe('/api/notifications?limit=200&kind=agent.failed&severity=error')
+    expect(seqs().slice(0, 2)).toEqual([1000, 996])
+
+    const unread = $<HTMLInputElement>('#logs-unread')
+    unread.checked = true
+    unread.dispatchEvent(new window.Event('change'))
+    await vi.waitFor(() => expect(count().textContent).toBe('200 of 225'))
+    older().click()
+    await vi.waitFor(() => expect(seqs()).toHaveLength(225))
+    expect(notificationCalls().at(-1)).toBe('/api/notifications?limit=200&kind=agent.failed&severity=error&unread=1&before=204')
+    expect(seqs().at(-1)).toBe(104)
+
+    choose('#logs-filter-kind', '')
+    choose('#logs-filter-severity', '')
+    await vi.waitFor(() => expect(count().textContent).toBe('200 of 900'))
+    expect(notificationCalls().at(-1)).toBe('/api/notifications?limit=200&unread=1')
   })
 
   it('drops an older page that arrives after the filter changed', async () => {

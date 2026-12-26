@@ -302,6 +302,36 @@
             <span>Run</span>
             <select id="logs-filter-run" aria-label="filter by run"><option value="">All runs</option></select>
           </label>
+          <label class="logs-filter logs-kind">
+            <span>Kind</span>
+            <select id="logs-filter-kind" aria-label="filter by kind">
+              <option value="">All kinds</option>
+              <option value="run.created">run.created</option>
+              <option value="run.stopped">run.stopped</option>
+              <option value="run.archived">run.archived</option>
+              <option value="agent.needs_human">agent.needs_human</option>
+              <option value="agent.failed">agent.failed</option>
+              <option value="agent.finished">agent.finished</option>
+              <option value="probe.failed">probe.failed</option>
+              <option value="flow.escalated">flow.escalated</option>
+              <option value="flow.review_timeout">flow.review_timeout</option>
+              <option value="flow.usage_hold">flow.usage_hold</option>
+              <option value="plan.item_done">plan.item_done</option>
+              <option value="plan.item_blocked">plan.item_blocked</option>
+              <option value="plan.item_needs_brief">plan.item_needs_brief</option>
+              <option value="plan.item_marked">plan.item_marked</option>
+              <option value="external">external</option>
+            </select>
+          </label>
+          <label class="logs-filter logs-severity">
+            <span>Severity</span>
+            <select id="logs-filter-severity" aria-label="filter by severity">
+              <option value="">All severities</option>
+              <option value="info">info</option>
+              <option value="warn">warn</option>
+              <option value="error">error</option>
+            </select>
+          </label>
           <label class="logs-filter logs-toggle">
             <input id="logs-unread" type="checkbox" />
             <span>Unread only</span>
