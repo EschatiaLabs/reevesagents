@@ -280,6 +280,24 @@ const HOSTS: HostCli[] = [
     list: ['mcp', 'list'],
   },
   {
+    provider: 'gemini',
+    add: cmd => ['mcp', 'add', SERVER_NAME, '--scope', 'user', '--', cmd.command, ...cmd.args],
+    remove: ['mcp', 'remove', SERVER_NAME],
+    list: ['mcp', 'list'],
+  },
+  {
+    provider: 'kiro',
+    add: cmd => ['mcp', 'add', SERVER_NAME, '--scope', 'user', '--', cmd.command, ...cmd.args],
+    remove: ['mcp', 'remove', SERVER_NAME],
+    list: ['mcp', 'list'],
+  },
+  {
+    provider: 'copilot',
+    add: cmd => ['mcp', 'add', SERVER_NAME, '--scope', 'user', '--', cmd.command, ...cmd.args],
+    remove: ['mcp', 'remove', SERVER_NAME],
+    list: ['mcp', 'list'],
+  },
+  {
     // opencode's `mcp add` prompts interactively for a local server's command, so
     // we attach it by writing its config JSON directly instead.
     provider: 'opencode',

@@ -438,7 +438,44 @@ describe('mcp installer', () => {
       wireEnv({ installed: new Set(), listOutput: {} })
       const { attach } = await loadInstaller()
 
-      expect(() => attach('nope')).toThrow('Unknown CLI: nope (expected one of grok, cc, codex, kimi, qwen, agy, hermes, opencode)')
+      expect(() => attach('nope')).toThrow('Unknown CLI: nope (expected one of grok, cc, codex, kimi, qwen, agy, hermes, gemini, kiro, copilot, opencode)')
+    })
+
+    it('attaches, detects status, and detaches gemini, kiro, and copilot with user scope', async () => {
+      wireEnv({
+        installed: new Set(['gemini', 'kiro-cli', 'copilot']),
+        listOutput: {
+          gemini: '',
+          'kiro-cli': 'reevesagents: connected',
+          copilot: '',
+        },
+      })
+      const { attach, detach, hostStatus } = await loadInstaller()
+
+      const before = hostStatus()
+      expect(before.find(h => h.key === 'gemini')).toMatchObject({ installed: true, attached: false, manual: false })
+      expect(before.find(h => h.key === 'kiro')).toMatchObject({ installed: true, attached: true, manual: false })
+      expect(before.find(h => h.key === 'copilot')).toMatchObject({ installed: true, attached: false, manual: false })
+
+      expect(attach('gemini')).toMatchObject({ key: 'gemini', ok: true, message: 'attached' })
+      expect(attach('copilot')).toMatchObject({ key: 'copilot', ok: true, message: 'attached' })
+      expect(detach('kiro')).toMatchObject({ key: 'kiro', ok: true, message: 'detached' })
+
+      expect(
+        execFileSync.mock.calls.some(
+          c => c[0] === 'gemini' && c[1]?.[0] === 'mcp' && c[1]?.[1] === 'add' && c[1]?.includes('--scope') && c[1]?.includes('user'),
+        ),
+      ).toBe(true)
+      expect(
+        execFileSync.mock.calls.some(
+          c => c[0] === 'copilot' && c[1]?.[0] === 'mcp' && c[1]?.[1] === 'add' && c[1]?.includes('--scope') && c[1]?.includes('user'),
+        ),
+      ).toBe(true)
+      expect(
+        execFileSync.mock.calls.some(
+          c => c[0] === 'kiro-cli' && c[1]?.[0] === 'mcp' && c[1]?.[1] === 'remove' && c[1]?.[2] === 'reevesagents',
+        ),
+      ).toBe(true)
     })
 
     it('accepts a provider alias and reports the canonical key', async () => {

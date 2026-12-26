@@ -216,7 +216,7 @@ Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work the
 | Pi | `pi` |  |
 | Qwen Code | `qwen` | yes |
 | Aider | `aider` |  |
-| Gemini CLI | `gemini` |  |
+| Gemini CLI | `gemini` | yes |
 | Antigravity CLI | `agy` | yes |
 | Cline CLI | `cline` |  |
 | Crush | `crush` |  |
@@ -225,12 +225,12 @@ Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work the
 | Letta Code | `letta` |  |
 | Mistral Vibe | `vibe` |  |
 | Grok Build | `grok` | yes |
-| Kiro CLI | `kiro` |  |
+| Kiro CLI | `kiro` | yes |
 | Factory Droid | `droid` |  |
 | Qoder CLI | `qoder` |  |
 | Warp | `warp` |  |
 | Junie CLI | `junie` |  |
-| GitHub Copilot CLI | `copilot` |  |
+| GitHub Copilot CLI | `copilot` | yes |
 | Cursor CLI | `cursor` |  |
 | Rovo CLI | `rovo` |  |
 
