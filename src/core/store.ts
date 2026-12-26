@@ -4,7 +4,7 @@
 // Invariant: all reads return defaults on any parse error.
 
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, unlinkSync, renameSync, existsSync, chmodSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { join, dirname, resolve } from 'node:path'
 import type { AgentRecord, Preset, PresetSlot } from './types.js'
 import { listAgents, nowIso, readRun, stateRoot } from './runs.js'
 import { isProvider, normalizeAuthMode, normalizeEffort } from './providers.js'
@@ -114,9 +114,21 @@ function sanitizePresetName(raw: string): string {
   return raw.trim().replace(/[^a-zA-Z0-9_-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 64)
 }
 
-function agentToSlot(agent: AgentRecord): PresetSlot {
+function slotWorkingDir(agentWorkingDir: string, runWorkingDir: string): string {
+  const agentDir = agentWorkingDir.trim()
+  if (!agentDir) return ''
+  const runDir = runWorkingDir.trim()
+  if (runDir && (agentDir === runDir || resolve(agentDir) === resolve(runDir))) {
+    return ''
+  }
+  return agentDir
+}
+
+function agentToSlot(agent: AgentRecord, runWorkingDir: string): PresetSlot {
   // Every launch field except extra_args carries over verbatim. Records written
-  // before auth_mode/effort were stored read as 'default'.
+  // before auth_mode/effort were stored read as 'default'. A working_dir that
+  // matches the source run is stored empty so starting the preset with a new
+  // base directory applies to inherited slots while preserving explicit overrides.
   return {
     nickname_template: agent.nickname,
     provider: agent.provider,
@@ -124,7 +136,7 @@ function agentToSlot(agent: AgentRecord): PresetSlot {
     auth_mode: normalizeAuthMode(agent.auth_mode),
     effort: normalizeEffort(agent.effort),
     initial_prompt: agent.task,
-    working_dir: agent.working_dir,
+    working_dir: slotWorkingDir(agent.working_dir, runWorkingDir),
     permissions: agent.permissions,
     rc_enabled: agent.rc_enabled,
   }
@@ -148,8 +160,8 @@ export function savePresetFromRun(runId: string, name: string, description = '')
   const tree: Preset = {
     name: presetName,
     description,
-    root: agentToSlot(root),
-    workers: workers.map(agentToSlot),
+    root: agentToSlot(root, run.working_dir),
+    workers: workers.map(worker => agentToSlot(worker, run.working_dir)),
     created_at: existing?.created_at ?? now,
     updated_at: now,
   }

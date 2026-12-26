@@ -157,6 +157,9 @@ exported for typed callers.
 - Wait for an agent to finish instead of polling it: `reevesagents wait <agent> --timeout 300`
   blocks until the pane is idle, then prints the last lines once. Exit codes: 0 idle, 1 timeout,
   2 the provider has no verified busy signal, 3 the agent or its pane is gone.
+  `reevesagents wait --run <run> --timeout 300` does the same for a whole run: every live agent
+  under one shared deadline, and the worst exit code wins. Add `--json` for scripts (with `--run`
+  it is an array of `{ agent_id, state, lines }`, one object per agent).
 - Jump into an agent's tmux pane: `reevesagents open <agent>`.
   Inside the pane, press `Ctrl-b` and then a key. On native Windows, `open` attaches through
   winmux, which reads these keys itself; tmux uses the same defaults on macOS, Linux and WSL.
@@ -287,8 +290,8 @@ human is highlighted with the same warning colour as a stale run.
 ### What you see in the Web UI
 
 The **Logs** button in the header (right after About) opens the notification journal: time, run, agent and what was
-reported, with a run filter and "Unread only", plus *Mark all read*. It refreshes itself from the live stream, so there
-is nothing to reload.
+reported, with filters for run, kind and severity and "Unread only", plus *Mark all read*. It refreshes itself from the
+live stream, so there is nothing to reload.
 
 The plan icon on a run card, drawn only when the run has a plan or spec-queue work items, opens that run's plan: a
 `done/total` bar, a *waiting for you* block (items without a brief, blocked items), the items in document order with
