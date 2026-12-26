@@ -339,6 +339,8 @@ export const en = {
   'web.savedPresetsLabel': 'saved presets',
   'web.liveUpdateTitle': 'live update stream',
   'web.presetNamePlaceholder': 'preset name',
+  'web.presetDescriptionLabel': 'preset description',
+  'web.presetDescriptionPlaceholder': 'description (optional)',
   'web.live': 'live',
   'web.loading': 'Loading...',
   'web.manyAgents': '{{count}} agents',

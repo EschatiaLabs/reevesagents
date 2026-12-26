@@ -413,4 +413,30 @@ describe('TUI phrase parity', () => {
       }
     }
   })
+
+  it('defines the preset description labels and save hints in every translated locale', () => {
+    for (const key of ['web.presetDescriptionLabel', 'web.presetDescriptionPlaceholder'] as const) {
+      expect((en as Record<string, string>)[key], `en is missing ${key}`).toBeTruthy()
+      for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+        expect(keys[key], `${code} is missing ${key}`).toBeTruthy()
+        expect(keys[key], `${code}.${key} still holds the English source`).not.toBe((en as Record<string, string>)[key])
+      }
+    }
+    const savePhrases = [
+      'Description',
+      'letters, digits, dashes · enter next · esc cancel',
+      'optional description · enter save · esc back',
+      'enter next · esc cancel',
+      'enter save · esc back',
+    ] as const
+    // French spells "Description" identically to English.
+    const samePhraseAsEnglish = new Set(['fr.Description'])
+    for (const phrase of savePhrases) {
+      for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {
+        expect(phrases[phrase], `${code} is missing "${phrase}"`).toBeTruthy()
+        if (samePhraseAsEnglish.has(`${code}.${phrase}`)) continue
+        expect(phrases[phrase], `${code} still holds English for "${phrase}"`).not.toBe(phrase)
+      }
+    }
+  })
 })

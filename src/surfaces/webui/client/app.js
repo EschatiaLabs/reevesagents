@@ -52,6 +52,8 @@
     'web.savedPresetsLabel': 'saved presets',
     'web.liveUpdateTitle': 'live update stream',
     'web.presetNamePlaceholder': 'preset name',
+    'web.presetDescriptionLabel': 'preset description',
+    'web.presetDescriptionPlaceholder': 'description (optional)',
     'web.activeAgents': 'active agents',
     'web.agents': 'Agents',
     'web.noAgents': 'No agents yet',
@@ -403,6 +405,7 @@
     presetsDialog: document.getElementById('presets-dialog'),
     presetsList: document.getElementById('presets-list'),
     presetNameInput: document.getElementById('preset-name-input'),
+    presetDescriptionInput: document.getElementById('preset-description-input'),
     presetSave: document.getElementById('preset-save'),
     presetsError: document.getElementById('presets-error'),
     presetsClose: document.getElementById('presets-close'),
@@ -644,6 +647,8 @@
     el.configList.setAttribute('aria-label', t('web.globalSettingsLabel'))
     el.presetsList.setAttribute('aria-label', t('web.savedPresetsLabel'))
     el.presetNameInput.placeholder = t('web.presetNamePlaceholder')
+    el.presetDescriptionInput.placeholder = t('web.presetDescriptionPlaceholder')
+    el.presetDescriptionInput.setAttribute('aria-label', t('web.presetDescriptionLabel'))
     el.newAgentBtn.textContent = t('web.newAgent')
     el.newRunBtn.textContent = t('web.newRun')
     el.newRunBtn.title = t('web.newRunTitle')
@@ -3055,6 +3060,7 @@
   function openPresetsDialog() {
     el.presetsError.hidden = true
     el.presetNameInput.value = ''
+    el.presetDescriptionInput.value = ''
     el.presetsDialog.showModal()
     loadPresets()
   }
@@ -3145,9 +3151,11 @@
       return
     }
     const name = el.presetNameInput.value.trim()
+    const description = el.presetDescriptionInput.value.trim()
     try {
-      const payload = await api('POST', '/api/presets/save', { run_id: runId, name, description: '' })
+      const payload = await api('POST', '/api/presets/save', { run_id: runId, name, description })
       el.presetNameInput.value = ''
+      el.presetDescriptionInput.value = ''
       renderPresets((payload && payload.presets) || [])
     } catch (err) {
       el.presetsError.hidden = false

@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os'
 import { Presets } from '../../src/surfaces/tui/screens/Presets.js'
 import * as RouterModule from '../../src/surfaces/tui/router.js'
 import { ToastProvider } from '../../src/surfaces/tui/contexts/ToastContext.js'
-import { savePreset } from '../../src/core/store.js'
-import type { PresetSlot } from '../../src/core/types.js'
+import { savePreset, listPresets } from '../../src/core/store.js'
+import { writeAgent, writeRun } from '../../src/core/runs.js'
+import type { AgentRecord, PresetSlot, RunRecord } from '../../src/core/types.js'
 
 vi.mock('../../src/surfaces/tui/router.js')
 
@@ -28,7 +29,7 @@ function slot(overrides: Partial<PresetSlot>): PresetSlot {
   }
 }
 
-function mockRouter(): void {
+function mockRouter(selectedRunId: string | null = null): void {
   vi.spyOn(RouterModule, 'useRouter').mockReturnValue({
     push: vi.fn(),
     pop: vi.fn(),
@@ -36,7 +37,7 @@ function mockRouter(): void {
     forward: vi.fn(),
     resetStack: vi.fn(),
     screen: 'Presets',
-    selectedRunId: null,
+    selectedRunId,
     setSelectedRunId: vi.fn(),
     selectedAgentId: null,
     setSelectedAgentId: vi.fn(),
@@ -48,6 +49,47 @@ function mockRouter(): void {
     canForward: false,
   } as any)
 }
+
+function seedLiveRun(runId = 'run-1'): void {
+  const run: RunRecord = {
+    id: runId,
+    name: 'demo-run',
+    status: 'running',
+    tmux_session: 'reeves-demo',
+    reeves_window_id: '@0',
+    reeves_pane_id: '%0',
+    root_agent_id: `${runId}-root`,
+    working_dir: tmpDir,
+    preset_name: null,
+    started_at: '2026-01-01T00:00:00.000Z',
+    ended_at: null,
+  }
+  const root: AgentRecord = {
+    id: `${runId}-root`,
+    run_id: runId,
+    nickname: 'lead',
+    provider: 'cc',
+    model: 'claude-3-5-sonnet',
+    role: 'root',
+    working_dir: tmpDir,
+    task: 'lead task',
+    task_status: 'working',
+    task_note: '',
+    tmux_session: 'reeves-demo',
+    tmux_window_id: '@1',
+    tmux_pane_id: '%1',
+    rc_enabled: false,
+    permissions: 'ask',
+    inbox: [],
+    last_seen: 1000,
+    started_at: '2026-01-01T00:00:00.000Z',
+    ended_at: null,
+  }
+  writeRun(run)
+  writeAgent(root)
+}
+
+const flushInput = () => new Promise(resolve => setTimeout(resolve, 40))
 
 beforeEach(() => {
   tmpDir = mkdtempSync(join(tmpdir(), 'reeves-presets-screen-'))
@@ -111,6 +153,107 @@ describe('Presets screen', () => {
       </ToastProvider>
     )
     expect(lastFrame()).toMatch(/\b1 agent\b/)
+    unmount()
+  })
+
+  it('saves a run with a non-empty description and displays it in the preset list', async () => {
+    seedLiveRun('run-1')
+    mockRouter('run-1')
+
+    const { stdin, lastFrame, unmount } = render(
+      <ToastProvider>
+        <Presets />
+      </ToastProvider>
+    )
+
+    // Move to Save Current Run (index 1 when there are no presets) and open the save form.
+    stdin.write('\u001B[B')
+    await flushInput()
+    stdin.write('\r')
+    await flushInput()
+
+    const formFrame = lastFrame() ?? ''
+    expect(formFrame).toContain('Preset name')
+    expect(formFrame).toContain('Description')
+
+    stdin.write('release-team')
+    await flushInput()
+    stdin.write('\r')
+    await flushInput()
+    stdin.write('ships weekly builds')
+    await flushInput()
+    stdin.write('\r')
+    await flushInput()
+
+    const saved = listPresets().find(p => p.name === 'release-team')
+    expect(saved?.description).toBe('ships weekly builds')
+    expect(lastFrame() ?? '').toContain('release-team')
+    expect(lastFrame() ?? '').toContain('ships weekly builds')
+    unmount()
+  })
+
+  it('saves a run with an empty description and keeps the existing behavior', async () => {
+    seedLiveRun('run-1')
+    mockRouter('run-1')
+
+    const { stdin, lastFrame, unmount } = render(
+      <ToastProvider>
+        <Presets />
+      </ToastProvider>
+    )
+
+    stdin.write('\u001B[B')
+    await flushInput()
+    stdin.write('\r')
+    await flushInput()
+
+    stdin.write('bare-team')
+    await flushInput()
+    stdin.write('\r')
+    await flushInput()
+    stdin.write('\r')
+    await flushInput()
+
+    const saved = listPresets().find(p => p.name === 'bare-team')
+    expect(saved?.description).toBe('')
+    expect(lastFrame() ?? '').toContain('bare-team')
+    expect(lastFrame() ?? '').toMatch(/\b1 agent\b/)
+    unmount()
+  })
+
+  it('trims whitespace-only descriptions and lets Esc return from description to name', async () => {
+    seedLiveRun('run-1')
+    mockRouter('run-1')
+
+    const { stdin, lastFrame, unmount } = render(
+      <ToastProvider>
+        <Presets />
+      </ToastProvider>
+    )
+
+    stdin.write('\u001B[B')
+    await flushInput()
+    stdin.write('\r')
+    await flushInput()
+
+    stdin.write('trim-team')
+    await flushInput()
+    stdin.write('\r')
+    await flushInput()
+    stdin.write('   ')
+    await flushInput()
+    stdin.write('\u001B')
+    await flushInput()
+    stdin.write('-2')
+    await flushInput()
+    stdin.write('\r')
+    await flushInput()
+    stdin.write('\r')
+    await flushInput()
+
+    const saved = listPresets().find(p => p.name === 'trim-team-2')
+    expect(saved?.description).toBe('')
+    expect(lastFrame() ?? '').toContain('trim-team-2')
     unmount()
   })
 })
