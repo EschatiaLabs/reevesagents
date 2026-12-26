@@ -21,6 +21,7 @@ import { flowPath, readFlow } from '../../core/flow-store.js'
 import { readTickStatus, systemdTimerState } from '../../core/tick-status.js'
 import {
   NotificationError, appendNotification, markNotificationsRead, notificationSummary, readNotifications,
+  type NotificationKind, type NotificationSeverity,
 } from '../../core/notifications.js'
 import { placeholderPage } from './client-shell.js'
 import { archivedTarget } from '../../core/history-terminal.js'
@@ -803,12 +804,16 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
       sendJson(res, 200, readNotifications({
         limit,
         run: query.get('run') ?? undefined,
+        // Checked by `readNotifications`, which names the accepted values.
+        kind: query.get('kind') as NotificationKind | undefined,
+        severity: query.get('severity') as NotificationSeverity | undefined,
         since,
         before: rawBefore === undefined ? undefined : Number(rawBefore),
         unread: query.get('unread') === '1' || query.get('unread') === 'true',
       }))
     } catch (err) {
-      sendJson(res, 500, { error: errMessage(err) })
+      const invalid = err instanceof NotificationError && err.code === 'invalid'
+      sendJson(res, invalid ? 400 : 500, { error: errMessage(err) })
     }
     return
   }

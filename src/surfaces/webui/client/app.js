@@ -45,6 +45,8 @@
     'web.planFilterLabel': 'plan filter',
     'web.workItemsLabel': 'work items',
     'web.filterByRunLabel': 'filter by run',
+    'web.filterByKindLabel': 'filter by kind',
+    'web.filterBySeverityLabel': 'filter by severity',
     'web.notificationsLabel': 'notifications',
     'web.globalSettingsLabel': 'global settings',
     'web.savedPresetsLabel': 'saved presets',
@@ -237,6 +239,8 @@
     'web.tabPlan': 'Plan',
     'web.tabLogs': 'Logs',
     'web.logsAllRuns': 'All runs',
+    'web.logsAllKinds': 'All kinds',
+    'web.logsAllSeverities': 'All severities',
     'web.planFilterAll': 'All',
     'web.planFilterOpen': 'Open',
     'web.planFilterWaiting': 'Waiting for you',
@@ -256,6 +260,8 @@
     'web.logsMarkRead': 'Mark all read',
     'web.logsMarkedRead': 'marked as read',
     'web.logsRun': 'Run',
+    'web.logsKind': 'Kind',
+    'web.logsSeverity': 'Severity',
     'web.logsUnreadOnly': 'Unread only',
     'web.logsCount': '{{shown}} of {{total}}',
     'web.logsLoadOlder': 'Load older',
@@ -369,6 +375,8 @@
     logsEmpty: document.getElementById('logs-empty'),
     logsError: document.getElementById('logs-error'),
     logsFilterRun: document.getElementById('logs-filter-run'),
+    logsFilterKind: document.getElementById('logs-filter-kind'),
+    logsFilterSeverity: document.getElementById('logs-filter-severity'),
     logsUnread: document.getElementById('logs-unread'),
     logsMarkRead: document.getElementById('logs-mark-read'),
     logsAnnouncer: document.getElementById('logs-announcer'),
@@ -630,6 +638,8 @@
     document.querySelector('.plan-filters').setAttribute('aria-label', t('web.planFilterLabel'))
     el.planList.setAttribute('aria-label', t('web.workItemsLabel'))
     el.logsFilterRun.setAttribute('aria-label', t('web.filterByRunLabel'))
+    el.logsFilterKind.setAttribute('aria-label', t('web.filterByKindLabel'))
+    el.logsFilterSeverity.setAttribute('aria-label', t('web.filterBySeverityLabel'))
     el.logsList.setAttribute('aria-label', t('web.notificationsLabel'))
     el.configList.setAttribute('aria-label', t('web.globalSettingsLabel'))
     el.presetsList.setAttribute('aria-label', t('web.savedPresetsLabel'))
@@ -742,6 +752,10 @@
     el.logsOlder.textContent = t('web.logsLoadOlder')
     el.insightsClose.textContent = t('web.mcpClose')
     document.querySelector('#logs-panel .logs-filter span').textContent = t('web.logsRun')
+    document.querySelector('#logs-panel .logs-kind span').textContent = t('web.logsKind')
+    document.querySelector('#logs-filter-kind option[value=""]').textContent = t('web.logsAllKinds')
+    document.querySelector('#logs-panel .logs-severity span').textContent = t('web.logsSeverity')
+    document.querySelector('#logs-filter-severity option[value=""]').textContent = t('web.logsAllSeverities')
     document.querySelector('#logs-panel .logs-toggle span').textContent = t('web.logsUnreadOnly')
     document.querySelector('#plan-derived').textContent = t('web.planDerivedCaption')
     document.querySelector('#plan-dispatch-unknown').textContent = t('web.planDispatchUnknown')
@@ -1625,11 +1639,15 @@
 
   function logsQuery(limit, before) {
     const run = el.logsFilterRun.value
+    const kind = el.logsFilterKind.value
+    const severity = el.logsFilterSeverity.value
     const unread = el.logsUnread.checked
     // Built by hand: `URLSearchParams` is a browser global the lint config does not know, and the query is a few
     // parameters wide.
     const parts = [`limit=${limit}`]
     if (run) parts.push(`run=${encodeURIComponent(run)}`)
+    if (kind) parts.push(`kind=${encodeURIComponent(kind)}`)
+    if (severity) parts.push(`severity=${encodeURIComponent(severity)}`)
     if (unread) parts.push('unread=1')
     if (before) parts.push(`before=${before}`)
     return `/api/notifications?${parts.join('&')}`
@@ -3239,6 +3257,8 @@
   el.planFilterOpen.addEventListener('click', () => setPlanFilter('open'))
   el.planFilterWaiting.addEventListener('click', () => setPlanFilter('waiting'))
   el.logsFilterRun.addEventListener('change', () => { void loadLogs({ reset: true }) })
+  el.logsFilterKind.addEventListener('change', () => { void loadLogs({ reset: true }) })
+  el.logsFilterSeverity.addEventListener('change', () => { void loadLogs({ reset: true }) })
   el.logsUnread.addEventListener('change', () => { void loadLogs({ reset: true }) })
   el.logsOlder.addEventListener('click', () => { void loadOlderLogs() })
   el.logsMarkRead.addEventListener('click', () => { void markAllRead() })

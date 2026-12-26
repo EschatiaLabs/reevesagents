@@ -325,4 +325,20 @@ describe('web flow badge', () => {
     expect(tuned.effort).toBe('high')
     expect(tuned.auth_mode).toBe('api-key')
   })
+
+  it('preserves Unicode letters in agent monograms and falls back for punctuation-only nicknames', () => {
+    writeRun(makeRun('r1'))
+    writeAgent(makeAgent('cjk', 'r1', { role: 'root', provider: 'codex', nickname: '分析' }))
+    writeAgent(makeAgent('ar', 'r1', { role: 'worker', provider: 'codex', nickname: 'أحمد' }))
+    writeAgent(makeAgent('accent', 'r1', { role: 'worker', provider: 'codex', nickname: 'Élodie' }))
+    writeAgent(makeAgent('expands', 'r1', { role: 'worker', provider: 'codex', nickname: 'aß' }))
+    writeAgent(makeAgent('punct', 'r1', { role: 'worker', provider: 'codex', nickname: '---' }))
+
+    const terminals = buildWebState({ liveTmuxTarget: () => true }).runs[0]!.terminals
+    expect(terminals.find(t => t.id === 'cjk')!.monogram).toBe('分析')
+    expect(terminals.find(t => t.id === 'ar')!.monogram).toBe('أح')
+    expect(terminals.find(t => t.id === 'accent')!.monogram).toBe('ÉL')
+    expect(terminals.find(t => t.id === 'expands')!.monogram).toBe('AS')
+    expect(terminals.find(t => t.id === 'punct')!.monogram).toBe('CO')
+  })
 })

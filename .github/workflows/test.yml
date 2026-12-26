@@ -43,3 +43,29 @@ jobs:
       # The native-Windows sibling ships as its own npm package but never ran in
       # CI. Run its full gate too so a broken win build is caught before release.
       - run: pnpm --filter reevesagents-win verify
+
+  # The console tests drive a real Windows console, so they skip on Linux. They need the built CLI.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 10.34.10
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm build
+
+      - run: pnpm vitest run test/winmux.test.ts test/winmux-e2e.test.ts
+
+      - run: pnpm --filter reevesagents-win build
+
+      - run: pnpm --filter reevesagents-win test

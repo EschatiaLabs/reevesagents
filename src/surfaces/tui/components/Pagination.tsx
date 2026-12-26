@@ -1,8 +1,10 @@
-// Page footer. Renders as "‹ page N of M ›" in text.dim.
+// Page footer. Renders as "‹ page N of M ›" in the active language, in text.dim.
 // focused must be true for ← → to change pages; prevents global key capture on list screens.
 // Arrows dim when at boundary (page 1 or page total).
 
 import { Box, Text, useInput } from 'ink'
+import { translate } from '../../../i18n/catalog.js'
+import { useLanguage } from '../contexts/LanguageContext.js'
 import { colors, space } from '../utils/tokens.js'
 import { glyphs } from '../utils/glyphs.js'
 
@@ -15,6 +17,7 @@ interface Props {
 }
 
 export function Pagination({ page, total, focused = false, onPrev, onNext }: Props) {
+  const { language } = useLanguage()
   const isFirstPage = page === 1
   const isLastPage = page === total
 
@@ -43,15 +46,7 @@ export function Pagination({ page, total, focused = false, onPrev, onNext }: Pro
       <Box marginLeft={space.sm}>
         <Text color={prevColor}>‹</Text>
         <Text color={colors.text.dim}>
-          {' '}
-          page
-          {' '}
-          {page}
-          {' '}
-          of
-          {' '}
-          {total}
-          {' '}
+          {` ${translate(language, 'common.pageOf', { page, total })} `}
         </Text>
         <Text color={nextColor}>›</Text>
       </Box>

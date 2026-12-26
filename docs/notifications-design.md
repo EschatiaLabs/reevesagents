@@ -324,7 +324,7 @@ not — except `file:///…`, whose `//` part *is* a local path and is shortened
 is how the UNC case was missed. The redactor also knows `ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_` tokens and fine-grained
 `github_pat_…` ones. The ingest route is
 `POST /api/notifications` (loopback peer **and** an `Origin` header, 60 events per 10 s per peer, body ≤ 64 KiB),
-reads are `GET /api/notifications?limit&run&since&before&unread`, acknowledgement is
+reads are `GET /api/notifications?limit&run&since&before&unread&kind&severity`, acknowledgement is
 `POST /api/notifications/read`, and `GET /api/state` plus the SSE frame carry
 `{latest_seq, unread, latest_ts}`. Two kinds were added to §2.2 by block 13:
 `plan.item_done` (`info`) and `plan.item_blocked` (`warn`), both product-only.
