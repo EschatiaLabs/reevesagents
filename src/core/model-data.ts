@@ -163,5 +163,5 @@ export const CURSOR_MODELS = [
   'claude-opus-4-8',
 ] as const
 
-export const ROVO_MODEL_SOURCE = 'set in Rovo Dev itself (/models or agent.modelId in config); the launch has no model flag'
+export const ROVO_MODEL_SOURCE = 'set in Rovo itself (/models or agent.modelId in config); the launch passes no model flag'
 export const ROVO_MODELS = [] as const

@@ -141,6 +141,39 @@ d('winmux e2e', () => {
     }
   }, 60_000)
 
+  it('clean Ctrl-b d detach returns session_attached to zero', async () => {
+    expect(cli(['new-session', '-d', '-s', 'detach-test', '-n', 'w0', '-c', tmpHome]).code).toBe(0)
+    const ptyMod = await import('@lydell/node-pty')
+    const pty = ((ptyMod as unknown as { default?: typeof ptyMod }).default ?? ptyMod)
+    const proc = pty.spawn(process.execPath, [WINMUX_CLI, 'attach-session', '-t', '=detach-test'], {
+      name: 'xterm-256color',
+      cols: 80,
+      rows: 24,
+      cwd: tmpHome,
+      env: { ...process.env, REEVES_REGISTRY: tmpHome } as Record<string, string>,
+    })
+    const exited = new Promise<number>(resolve => { proc.onExit(({ exitCode }) => resolve(exitCode)) })
+    try {
+      const waitAttached = (want: string): string => {
+        const deadline = Date.now() + 15_000
+        let val = ''
+        while (Date.now() < deadline) {
+          val = cli(['display-message', '-p', '-t', '=detach-test', '#{session_attached}']).stdout.trim()
+          if (val === want) return val
+          spawnSync('ping', ['-n', '2', '127.0.0.1'], { stdio: 'ignore' })
+        }
+        return val
+      }
+      expect(waitAttached('1')).toBe('1')
+      proc.write('\x02d') // Ctrl-b d
+      expect(await exited).toBe(0)
+      expect(waitAttached('0')).toBe('0')
+    } finally {
+      try { proc.kill() } catch { /* already exited */ }
+      cli(['kill-session', '-t', '=detach-test'])
+    }
+  }, 60_000)
+
   it('stale pid in winmux.json does not block daemon startup', () => {
     // pid is live (this test runner), pipe name is not listening: a pid-only
     // liveness check would exit the new daemon and the client would time out

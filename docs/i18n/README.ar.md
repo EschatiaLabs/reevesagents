@@ -1,5 +1,12 @@
 <p align="center"><a href="https://reevesagents.com/ar/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: شغّل مساعدي البرمجة بالذكاء الاصطناعي معًا"></a></p>
 
+<h1 align="center">المشروع المجاني ومفتوح المصدر &lrm;#1 لتشغيل ذكاء اصطناعي من خلال آخر</h1>
+
+<p align="center">
+  يمكن لـ Claude Code وCodex وKimi وOpenCode وHermes و22 وكيل برمجة آخر أن يشغّل بعضها بعضًا عبر MCP.<br>
+  <b>أو شغّلها جنبًا إلى جنب من خلال CLI أو TUI أو Web UI أو MCP.</b>
+</p>
+
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dt/reevesagents" alt="إجمالي التنزيلات من npm" /></a>
@@ -46,7 +53,7 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
@@ -61,7 +68,7 @@ ReevesAgents مساحة عمل محلية لأدوات CLI للبرمجة بال
 Claude Code وCodex وOpenCode وHermes وOh My Hermes (`omh`) وKimi وDeepSeek وQwen وPi وAider
 وGemini CLI وAntigravity CLI وCline CLI وCrush وGoose وKilo Code وLetta Code وMistral Vibe
 وGrok Build وKiro CLI وFactory Droid وQoder CLI وWarp وJunie CLI
-وGitHub Copilot CLI وCursor CLI وRovo Dev CLI وغيرها من أدوات CLI للمزوّدين
+وGitHub Copilot CLI وCursor CLI وRovo CLI وغيرها من أدوات CLI للمزوّدين
 جنبًا إلى جنب داخل tmux. تستطيع استخدامه أداة CLI/TUI/Web UI عادية، أو ربط خادم
 MCP الاختياري الخاص به حتى يتمكن وكيل واحد من إنشاء البقية وقراءة مخرجاتهم
 وتوجيههم وإيقافهم.

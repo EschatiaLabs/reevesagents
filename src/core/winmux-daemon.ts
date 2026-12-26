@@ -20,6 +20,8 @@ import {
   type Socket,
 } from 'node:net'
 import {
+  bindAttachSocketCleanup,
+  detachAttachClient,
   expandFormat,
   nextWindowIndex,
   paneCommandName,
@@ -574,12 +576,7 @@ function killSession(s: WMSession): void {
 }
 
 function detachClients(socket: Socket): void {
-  const c = clients.find(x => x.socket === socket)
-  if (!c) return
-  const s = liveSession(c.session)
-  if (s && s.attached > 0) s.attached--
-  clients = clients.filter(x => x !== c)
-  try { socket.destroy() } catch { /* gone */ }
+  clients = detachAttachClient(clients, sessions, socket)
 }
 
 function handleStreamFrame(line: string, socket: Socket): void {
@@ -713,7 +710,7 @@ export async function runDaemon(): Promise<void> {
         })
       }
     })
-    socket.on('error', () => detachClients(socket))
+    bindAttachSocketCleanup(socket, () => detachClients(socket))
   })
   await new Promise<void>((resolve, reject) => {
     server!.once('listening', resolve)

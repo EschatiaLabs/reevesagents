@@ -92,7 +92,7 @@ import {
   type ApprovalRisk,
   type ApprovalStatus,
 } from '../../core/approvals.js'
-import type { AuthMode, Effort, Permissions, Preset, PresetSlot, Provider } from '../../core/types.js'
+import type { AgentRecord, AuthMode, Effort, Permissions, Preset, PresetSlot, Provider, RunRecord } from '../../core/types.js'
 import { notificationSummary, readNotifications } from '../../core/notifications.js'
 import { REEVESAGENTS_VERSION } from '../../version.js'
 
@@ -174,6 +174,10 @@ function parseRisk(value: unknown): ApprovalRisk {
   throw new Error(`Unsupported risk: ${String(value)}. Allowed: ${APPROVAL_RISKS.join(', ')}`)
 }
 
+function parseRiskFilter(value: unknown): ApprovalRisk | undefined {
+  return value === undefined ? undefined : parseRisk(value)
+}
+
 function parseApprovalStatus(value: unknown): ApprovalStatus | undefined {
   if (value === undefined) return undefined
   if (typeof value === 'string' && (APPROVAL_STATUSES as readonly string[]).includes(value)) return value as ApprovalStatus
@@ -248,6 +252,19 @@ function slimPreset(preset: Preset): Omit<Preset, 'root' | 'workers'> & { root: 
   return { ...preset, root: slimPresetSlot(preset.root), workers: preset.workers.map(slimPresetSlot) }
 }
 
+// Every spawn answers with top-level agent_id and run_id, the names the other tools
+// take. The rest of each answer keeps its shape: a later spawn is the agent record,
+// and a first spawn is the run with its agents, where a headless host head is
+// skipped because it has no window to drive.
+function spawnedAgent(agent: AgentRecord): ToolResult {
+  return ok({ agent_id: agent.id, ...slimAgent(agent) })
+}
+
+function spawnedRun({ run, agents }: { run: RunRecord; agents: AgentRecord[] }): ToolResult {
+  const agent = agents.find(candidate => !candidate.headless)!
+  return ok({ agent_id: agent.id, run_id: run.id, run, agents: agents.map(slimAgent) })
+}
+
 function spawnHandler(a: Record<string, unknown>): ToolResult {
   const provider = parseProvider(a.provider)
   const config = {
@@ -267,7 +284,7 @@ function spawnHandler(a: Record<string, unknown>): ToolResult {
     const cap = loadConfig().global.max_agents
     const live = listAgents(a.run_id).filter(agent => !agent.ended_at && !agent.headless).length
     if (live >= cap) return fail(`run ${a.run_id} is at the agent cap (${cap}); raise max_agents in config to add more`)
-    return ok(slimAgent(spawnWorker({ ...config, run_id: a.run_id })))
+    return spawnedAgent(spawnWorker({ ...config, run_id: a.run_id }))
   }
   // No run_id but this session already owns a run: add the agent to it under
   // the same cap as the run_id branch. The owned run may have been ended by a
@@ -277,7 +294,7 @@ function spawnHandler(a: Record<string, unknown>): ToolResult {
     const cap = loadConfig().global.max_agents
     const live = listAgents(sessionRunId).filter(agent => !agent.ended_at && !agent.headless).length
     if (live >= cap) return fail(`run ${sessionRunId} is at the agent cap (${cap}); raise max_agents in config to add more`)
-    return ok(slimAgent(spawnWorker({ ...config, run_id: sessionRunId })))
+    return spawnedAgent(spawnWorker({ ...config, run_id: sessionRunId }))
   }
   sessionRunId = null
   // First spawn of this session. If a host CLI launched us, that host becomes
@@ -286,7 +303,7 @@ function spawnHandler(a: Record<string, unknown>): ToolResult {
   if (hostProvider) {
     const result = startRunWithHead(hostProvider, config)
     sessionRunId = result.run.id
-    return ok({ run: result.run, agents: result.agents.map(slimAgent) })
+    return spawnedRun(result)
   }
   // asString returns '' for an empty string, so a blank name would defeat the
   // fallback; trim-check it explicitly before falling back to nickname/provider.
@@ -297,7 +314,7 @@ function spawnHandler(a: Record<string, unknown>): ToolResult {
     root: config,
   })
   sessionRunId = result.run.id
-  return ok({ run: result.run, agents: result.agents.map(slimAgent) })
+  return spawnedRun(result)
 }
 
 interface ToolDef {
@@ -518,15 +535,20 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'list_approvals',
-    description: 'List approval requests, optionally filtered by run_id or status (pending, approved, denied, expired). Use it to find an approval_id to resolve.',
+    description: 'List approval requests, optionally filtered by run_id, status (pending, approved, denied, expired) or risk. Use it to find an approval_id to resolve.',
     inputSchema: {
       type: 'object',
       properties: {
         run_id: { type: 'string' },
         status: { type: 'string', enum: ['pending', 'approved', 'denied', 'expired'] },
+        risk: { type: 'string', enum: ['low', 'medium', 'high'] },
       },
     },
-    handler: (a) => ok(listRunApprovals(typeof a.run_id === 'string' ? a.run_id : undefined, parseApprovalStatus(a.status))),
+    handler: (a) => ok(listRunApprovals(
+      typeof a.run_id === 'string' ? a.run_id : undefined,
+      parseApprovalStatus(a.status),
+      parseRiskFilter(a.risk),
+    )),
   },
   {
     name: 'list_notifications',

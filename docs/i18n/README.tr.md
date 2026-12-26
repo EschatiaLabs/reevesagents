@@ -1,5 +1,12 @@
 <p align="center"><a href="https://reevesagents.com/tr/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: yapay zekâ kodlama asistanlarını birlikte çalıştırın"></a></p>
 
+<h1 align="center">Bir yapay zekâdan diğerini çalıştıran #1 ücretsiz ve açık kaynak proje</h1>
+
+<p align="center">
+  Claude Code, Codex, Kimi, OpenCode, Hermes ve 22 kodlama agent'ı daha MCP ile birbirini çalıştırabilir.<br>
+  <b>İsterseniz hepsini CLI, TUI, Web UI veya MCP üzerinden yan yana çalıştırın.</b>
+</p>
+
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dt/reevesagents" alt="toplam npm indirmesi" /></a>
@@ -46,7 +53,7 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
@@ -61,7 +68,7 @@ ReevesAgents, AI kodlama CLI'leri için yerel bir çalışma alanıdır. Claude 
 Codex, OpenCode, Hermes, Oh My Hermes (`omh`), Kimi, DeepSeek, Qwen, Pi, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
 Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
 Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-Rovo Dev CLI ve diğer sağlayıcı CLI'lerini tmux içinde yan yana çalıştırır. Onu
+Rovo CLI ve diğer sağlayıcı CLI'lerini tmux içinde yan yana çalıştırır. Onu
 sıradan bir CLI/TUI/Web UI olarak kullanabilir ya da isteğe bağlı MCP'sini
 bağlayarak bir agent'ın geri kalanları başlatmasını, okumasını, yönlendirmesini
 ve durdurmasını sağlayabilirsiniz.

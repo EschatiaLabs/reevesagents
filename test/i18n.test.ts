@@ -134,6 +134,24 @@ describe('insights dialog key parity', () => {
   })
 })
 
+describe('shortcut help key parity', () => {
+  const SHORTCUT_KEYS = [
+    'web.shortcutHelpTitle', 'web.shortcutPreviousNext', 'web.shortcutOpen', 'web.shortcutExitTerminal',
+  ] as const
+
+  it('defines every shortcut help key in all nine translated locales', () => {
+    for (const key of SHORTCUT_KEYS) {
+      expect((en as Record<string, string>)[key], `en is missing ${key}`).toBeTruthy()
+    }
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      for (const key of SHORTCUT_KEYS) {
+        expect(keys[key], `${code} is missing ${key}`).toBeTruthy()
+        expect(keys[key], `${code}.${key} still holds the English source`).not.toBe((en as Record<string, string>)[key])
+      }
+    }
+  })
+})
+
 describe('i18n key parity', () => {
   // A locale may legitimately spell a word exactly as English does; it is listed here with the
   // reason instead of weakening the rule for every key.
@@ -334,6 +352,24 @@ describe('TUI phrase parity', () => {
       for (const key of ['web.themeDark', 'web.themeLight'] as const) {
         expect(keys[key], `${code} is missing ${key}`).toBeTruthy()
         expect(keys[key], `${code}.${key} still holds the English source`).not.toBe(en[key])
+      }
+    }
+  })
+
+  it('defines the fallback TUI labels in every non-English locale and keeps English unchanged', () => {
+    const fallbackPhrases = [
+      'Provider default',
+      '(no prompt)',
+      '(no note)',
+      '(no prompt set)',
+      'ReevesAgents reference',
+    ] as const
+    for (const phrase of fallbackPhrases) {
+      expect(translatePhrase('en', phrase)).toBe(phrase)
+      for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {
+        expect(phrases[phrase], `${code} is missing "${phrase}"`).toBeTruthy()
+        expect(phrases[phrase], `${code} still holds English for "${phrase}"`).not.toBe(phrase)
+        expect(translatePhrase(code as LanguageCode, phrase)).toBe(phrases[phrase])
       }
     }
   })

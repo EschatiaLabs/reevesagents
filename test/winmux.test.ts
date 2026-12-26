@@ -1,7 +1,10 @@
 // Pure unit tests for src/core/winmux.ts — runnable on every platform.
+import { EventEmitter } from 'node:events'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  bindAttachSocketCleanup,
+  detachAttachClient,
   expandFormat,
   formatWindowList,
   isStreamingCommand,
@@ -13,6 +16,8 @@ import {
   translateKeys,
   winmuxPipeName,
   winmuxStatePath,
+  type AttachClientEntry,
+  type AttachSocketLike,
   type WMSession,
 } from '../src/core/winmux.js'
 
@@ -177,5 +182,73 @@ describe('misc', () => {
     expect(winmuxStatePath('C:\\tmp')).toContain('winmux.json')
     expect(winmuxPipeName('C:\\tmp')).toMatch(/^\\\\\.\\pipe\\reeves-winmux-[0-9a-f]{12}$/)
     expect(winmuxPipeName('C:\\tmp')).not.toBe(winmuxPipeName('C:\\other'))
+  })
+})
+
+describe('attach lifecycle cleanup', () => {
+  class FakeSocket extends EventEmitter implements AttachSocketLike {
+    destroyed = false
+    destroy(): this {
+      this.destroyed = true
+      return this
+    }
+  }
+
+  it('removes the client and decrements session.attached on clean end/close', () => {
+    const s = mkSession({ name: 'run', attached: 1 })
+    const sock = new FakeSocket()
+    let clients: AttachClientEntry<FakeSocket>[] = [{ socket: sock, session: 'run' }]
+    bindAttachSocketCleanup(sock, () => {
+      clients = detachAttachClient(clients, [s], sock)
+    })
+
+    sock.emit('end')
+    sock.emit('close')
+
+    expect(clients).toHaveLength(0)
+    expect(s.attached).toBe(0)
+    expect(sock.destroyed).toBe(true)
+  })
+
+  it('does not decrement twice or below zero on error followed by close', () => {
+    const s = mkSession({ name: 'run', attached: 1 })
+    const sock = new FakeSocket()
+    let clients: AttachClientEntry<FakeSocket>[] = [{ socket: sock, session: 'run' }]
+    bindAttachSocketCleanup(sock, () => {
+      clients = detachAttachClient(clients, [s], sock)
+    })
+
+    sock.emit('error', new Error('reset'))
+    sock.emit('close')
+    sock.emit('end')
+
+    expect(clients).toHaveLength(0)
+    expect(s.attached).toBe(0)
+  })
+
+  it('keeps explicit detach idempotent when socket close fires afterward', () => {
+    const s = mkSession({ name: 'run', attached: 2 })
+    const sock1 = new FakeSocket()
+    const sock2 = new FakeSocket()
+    let clients: AttachClientEntry<FakeSocket>[] = [
+      { socket: sock1, session: 'run' },
+      { socket: sock2, session: 'run' },
+    ]
+    const detach = (sock: FakeSocket): void => {
+      clients = detachAttachClient(clients, [s], sock)
+    }
+    bindAttachSocketCleanup(sock1, () => detach(sock1))
+    bindAttachSocketCleanup(sock2, () => detach(sock2))
+
+    // Explicit detach of sock1 followed by its close event
+    detach(sock1)
+    sock1.emit('close')
+    expect(s.attached).toBe(1)
+    expect(clients).toHaveLength(1)
+
+    // Clean close of sock2
+    sock2.emit('close')
+    expect(s.attached).toBe(0)
+    expect(clients).toHaveLength(0)
   })
 })

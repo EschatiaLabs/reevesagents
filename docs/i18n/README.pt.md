@@ -1,5 +1,12 @@
 <p align="center"><a href="https://reevesagents.com/pt/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: execute assistentes de programação com IA em conjunto"></a></p>
 
+<h1 align="center">O projeto #1 gratuito e de código aberto para executar uma IA através de outra</h1>
+
+<p align="center">
+  O Claude Code, o Codex, o Kimi, o OpenCode, o Hermes e mais 22 agentes de programação podem iniciar-se uns aos outros via MCP.<br>
+  <b>Ou execute-os lado a lado a partir da CLI, da TUI, da Web UI ou do MCP.</b>
+</p>
+
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dt/reevesagents" alt="total de downloads no npm" /></a>
@@ -46,7 +53,7 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
@@ -62,7 +69,7 @@ Põe o Claude Code, o Codex, o OpenCode, o Hermes, o Oh My Hermes (`omh`), o Kim
 Pi, o Aider, o Gemini CLI, o Antigravity CLI, o Cline CLI, o Crush, o Goose, o Kilo Code, o
 Letta Code, o Mistral Vibe, o Grok Build, o Kiro CLI, o Factory Droid, o
 Qoder CLI, o Warp, o Junie CLI, o GitHub Copilot CLI, o Cursor CLI, o
-Rovo Dev CLI e outras CLIs de fornecedor a correr lado a lado no tmux. Pode
+Rovo CLI e outras CLIs de fornecedor a correr lado a lado no tmux. Pode
 usá-lo como uma CLI/TUI/Web UI normal, ou associar o seu MCP opcional para que
 um agente possa criar, ler, orientar e parar os restantes.
 

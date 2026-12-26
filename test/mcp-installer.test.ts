@@ -138,6 +138,24 @@ describe('mcp installer', () => {
   })
 
   describe('isAttached regex coverage', () => {
+    it('recognizes a real server name surrounded by terminal colors', async () => {
+      wireEnv({
+        installed: new Set(['claude']),
+        listOutput: { claude: '\u001b[32mreevesagents\u001b[0m: server - Connected' },
+      })
+      const { hostStatus } = await loadInstaller()
+      expect(hostStatus().find(host => host.key === 'cc')!.attached).toBe(true)
+    })
+
+    it.each(['myreevesagents', 'other-reevesagents', '_reevesagents'])('does not count %s as attached', async name => {
+      wireEnv({
+        installed: new Set(['claude']),
+        listOutput: { claude: `${name}: some other server - ✓ Connected` },
+      })
+      const { hostStatus } = await loadInstaller()
+      expect(hostStatus().find(host => host.key === 'cc')!.attached).toBe(false)
+    })
+
     it('does NOT count a reevesagents-prefixed sibling as attached', async () => {
       // A differently-named sibling whose name only differs by a suffix (here
       // reevesagents-extras) must be rejected by the negative lookahead in the
@@ -668,6 +686,20 @@ describe('mcp installer', () => {
       expect(cfg.mcpServers.other).toBeTruthy()
       expect(hostStatus().find(h => h.key === 'kimi')!.attached).toBe(false)
       expect(execFileSync).not.toHaveBeenCalledWith('kimi', expect.arrayContaining(['mcp', 'remove']), expect.anything())
+    })
+
+    it('leaves an mcp.json it cannot parse untouched and says so', async () => {
+      const path = join(kimiHome(), 'mcp.json')
+      const broken = '{ "mcpServers": { "github": { "command": "gh-mcp", "env": { "TOKEN": "s3cret" }, } } }\n'
+      mkdirSync(kimiHome(), { recursive: true })
+      writeFileSync(path, broken)
+      wireEnv({ installed: new Set(['kimi']), listOutput: {}, kimiCode: true })
+      const { attach, detach, hostStatus } = await loadInstaller()
+
+      expect(attach('kimi')).toMatchObject({ ok: false, message: `could not edit config (add it manually): ${path} is not valid JSON` })
+      expect(detach('kimi')).toMatchObject({ ok: false, message: `${path} is not valid JSON` })
+      expect(hostStatus().find(h => h.key === 'kimi')!.attached).toBe(false)
+      expect(readFileSync(path, 'utf-8')).toBe(broken)
     })
 
     it('still uses the legacy CLI path for the legacy Kimi CLI', async () => {
