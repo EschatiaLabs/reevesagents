@@ -111,7 +111,7 @@ describe('OMH in the user guide provider inventories', () => {
   it.each(guides)('%s lists OMH in its overview and prerequisite inventories', file => {
     const text = readFileSync(join(process.cwd(), 'docs', file), 'utf-8')
     // A list item keeps its wrapped lines, which start with two spaces.
-    const inventories = text.split(/\n(?! {2})/).filter(item => item.includes('Hermes') && item.includes('Rovo Dev CLI'))
+    const inventories = text.split(/\n(?! {2})/).filter(item => item.includes('Hermes') && item.includes('Rovo CLI'))
     expect(inventories).toHaveLength(2)
     for (const inventory of inventories) expect(inventory).toContain(name)
   })
