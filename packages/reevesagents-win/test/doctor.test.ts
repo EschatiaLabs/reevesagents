@@ -1,19 +1,28 @@
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkProviderCompatibility, nodeVersionCheck, runDoctor } from '../src/core/doctor.js'
 
-function withFakeProviders(scripts: Record<string, string>, run: () => void): void {
+interface FakeProviderScript {
+  unix: string
+  windows: string
+}
+
+function withFakeProviders(scripts: Record<string, FakeProviderScript>, run: () => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'reeves-win-provider-'))
   const originalPath = process.env.PATH
+  const isWindows = process.platform === 'win32'
   try {
-    for (const [name, body] of Object.entries(scripts)) {
-      const file = join(dir, name)
-      writeFileSync(file, `#!/bin/sh\n${body}\n`)
-      chmodSync(file, 0o755)
+    for (const [name, script] of Object.entries(scripts)) {
+      const file = join(dir, isWindows ? `${name}.cmd` : name)
+      writeFileSync(file, isWindows ? script.windows : `#!/bin/sh\n${script.unix}\n`)
+      if (!isWindows) chmodSync(file, 0o755)
     }
-    process.env.PATH = `${dir}:/usr/bin:/bin`
+    const systemPath = isWindows
+      ? [join(process.env.SystemRoot ?? 'C:\\Windows', 'System32'), process.env.SystemRoot ?? 'C:\\Windows'].join(delimiter)
+      : '/usr/bin:/bin'
+    process.env.PATH = `${dir}${delimiter}${systemPath}`
     run()
   } finally {
     process.env.PATH = originalPath
@@ -34,9 +43,14 @@ describe('doctor', () => {
     expect(nodeVersionCheck('v24.0.0').status).toBe('ok')
   })
 
-  it.skipIf(process.platform === 'win32')('reports a compatible installed provider', () => {
+  it('reports a compatible installed provider', () => {
     withFakeProviders(
-      { claude: 'echo "Usage: claude --dangerously-skip-permissions"' },
+      {
+        claude: {
+          unix: 'echo "Usage: claude --dangerously-skip-permissions"',
+          windows: '@echo off\r\necho Usage: claude --dangerously-skip-permissions\r\n',
+        },
+      },
       () => {
         const check = compatibilityCheck(runDoctor())
         expect(check).toEqual({ name: 'provider compat', status: 'ok', detail: 'Claude Code compatible' })
@@ -44,13 +58,21 @@ describe('doctor', () => {
     )
   })
 
-  it.skipIf(process.platform === 'win32')('warns about missing features without exposing help output', () => {
+  it('warns about missing features without exposing help output', () => {
     withFakeProviders(
       {
-        codex: [
-          'echo "Usage: codex --dangerously-bypass-approvals-and-sandbox"',
-          'echo "PRIVATE_HELP_OUTPUT"',
-        ].join('\n'),
+        codex: {
+          unix: [
+            'echo "Usage: codex --dangerously-bypass-approvals-and-sandbox"',
+            'echo "PRIVATE_HELP_OUTPUT"',
+          ].join('\n'),
+          windows: [
+            '@echo off',
+            'echo Usage: codex --dangerously-bypass-approvals-and-sandbox',
+            'echo PRIVATE_HELP_OUTPUT',
+            '',
+          ].join('\r\n'),
+        },
       },
       () => {
         const check = compatibilityCheck(runDoctor())
@@ -62,9 +84,14 @@ describe('doctor', () => {
     )
   })
 
-  it.skipIf(process.platform === 'win32')('warns when the help probe fails without exposing stderr', () => {
+  it('warns when the help probe fails without exposing stderr', () => {
     withFakeProviders(
-      { claude: 'echo "PRIVATE_STDERR_OUTPUT" >&2\nexit 1' },
+      {
+        claude: {
+          unix: 'echo "PRIVATE_STDERR_OUTPUT" >&2\nexit 1',
+          windows: '@echo off\r\necho PRIVATE_STDERR_OUTPUT 1>&2\r\nexit /b 1\r\n',
+        },
+      },
       () => {
         const check = compatibilityCheck(runDoctor())
         expect(check?.status).toBe('warn')
@@ -75,9 +102,14 @@ describe('doctor', () => {
     )
   })
 
-  it.skipIf(process.platform === 'win32')('warns when the help probe times out and stays bounded', () => {
+  it('warns when the help probe times out and stays bounded', () => {
     withFakeProviders(
-      { claude: 'sleep 5\necho "--dangerously-skip-permissions"' },
+      {
+        claude: {
+          unix: 'sleep 5\necho "--dangerously-skip-permissions"',
+          windows: '@echo off\r\nping -n 6 127.0.0.1 >nul\r\necho --dangerously-skip-permissions\r\n',
+        },
+      },
       () => {
         const started = Date.now()
         const check = checkProviderCompatibility({ timeoutMs: 100, totalBudgetMs: 1000 })
