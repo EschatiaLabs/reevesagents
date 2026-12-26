@@ -38,7 +38,9 @@ export function Presets() {
   const [actOnName, setActOnName] = useState<string | null>(() => presets[0]?.name ?? null)
   const [pendingDelete, setPendingDelete] = useState<Preset | null>(null)
   const [saving, setSaving] = useState(false)
+  const [saveStep, setSaveStep] = useState<'name' | 'description'>('name')
   const [draftName, setDraftName] = useState('')
+  const [draftDescription, setDraftDescription] = useState('')
 
   const total = presets.length + ACTIONS.length
   const clampedIdx = Math.min(selectedIdx, Math.max(0, total - 1))
@@ -68,9 +70,10 @@ export function Presets() {
 
   function commitSave(): void {
     setSaving(false)
+    setSaveStep('name')
     if (!selectedRunId) return
     try {
-      const preset = savePresetFromRun(selectedRunId, draftName)
+      const preset = savePresetFromRun(selectedRunId, draftName, draftDescription.trim())
       refresh()
       toast(t('presets.savedToast', { name: preset.name }), 'info')
     } catch (err) {
@@ -99,6 +102,8 @@ export function Presets() {
     if (action === 'SaveCurrentRun') {
       if (!selectedRunId) { toast(t('presets.openRunFirst'), 'error'); return }
       setDraftName('')
+      setDraftDescription('')
+      setSaveStep('name')
       setSaving(true)
     }
   }
@@ -119,20 +124,31 @@ export function Presets() {
       <Frame
         breadcrumb={['ReevesAgents', 'Presets', 'Save']}
         tagline="Name the preset captured from the current run."
-        statusKeys="enter save · esc cancel"
+        statusKeys={saveStep === 'name' ? 'enter next · esc cancel' : 'enter save · esc back'}
       >
         <Box flexDirection="column">
           <Section label="Save Current Run as Preset" />
           <TextField
             label="Preset name"
             value={draftName}
-            helpText="letters, digits, dashes · enter save · esc cancel"
+            helpText="letters, digits, dashes · enter next · esc cancel"
             required={true}
-            selected={true}
-            editing={true}
+            selected={saveStep === 'name'}
+            editing={saveStep === 'name'}
             onChange={setDraftName}
+            onCommit={() => setSaveStep('description')}
+            onCancel={() => { setSaving(false); setSaveStep('name') }}
+          />
+          <TextField
+            label="Description"
+            value={draftDescription}
+            helpText="optional description · enter save · esc back"
+            required={false}
+            selected={saveStep === 'description'}
+            editing={saveStep === 'description'}
+            onChange={setDraftDescription}
             onCommit={commitSave}
-            onCancel={() => setSaving(false)}
+            onCancel={() => setSaveStep('name')}
           />
           <SectionEnd />
         </Box>

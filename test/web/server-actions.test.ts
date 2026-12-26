@@ -691,13 +691,23 @@ describe('config and presets web actions', () => {
     writeAgent(makeAgent('pr-root', 'pr', 'cc', 'root'))
     writeAgent(makeAgent('pr-worker', 'pr', 'codex', 'worker'))
 
-    const saved = await post(handle.port, '/api/presets/save', { run_id: 'pr', name: 'web-team' })
+    const saved = await post(handle.port, '/api/presets/save', { run_id: 'pr', name: 'web-team', description: 'release squad' })
     expect(saved.status).toBe(200)
-    expect((JSON.parse(saved.body) as { preset: { name: string } }).preset.name).toBe('web-team')
+    expect((JSON.parse(saved.body) as { preset: { name: string; description: string } }).preset).toMatchObject({
+      name: 'web-team',
+      description: 'release squad',
+    })
 
     const listed = await get(handle.port, '/api/presets')
     expect(listed.status).toBe(200)
-    expect((JSON.parse(listed.body) as { presets: Array<{ name: string }> }).presets.map(p => p.name)).toContain('web-team')
+    expect((JSON.parse(listed.body) as { presets: Array<{ name: string; description: string }> }).presets).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'web-team', description: 'release squad' })]),
+    )
+
+    const savedEmpty = await post(handle.port, '/api/presets/save', { run_id: 'pr', name: 'web-team-empty', description: '' })
+    expect(savedEmpty.status).toBe(200)
+    expect((JSON.parse(savedEmpty.body) as { preset: { name: string; description: string } }).preset.description).toBe('')
+    await post(handle.port, '/api/presets/web-team-empty/delete', { confirm: true })
 
     const started = await post(handle.port, '/api/presets/web-team/start', {})
     expect(started.status).toBe(200)

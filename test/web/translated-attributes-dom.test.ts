@@ -64,6 +64,8 @@ it('updates accessible names, the connection title and the preset hint on langua
     }
     expect(document.querySelector('#conn')?.getAttribute('title')).toBe('Live-Aktualisierungen')
     expect(document.querySelector('#preset-name-input')?.getAttribute('placeholder')).toBe('Name der Vorlage')
+    expect(document.querySelector('#preset-description-input')?.getAttribute('aria-label')).toBe('Vorlagenbeschreibung')
+    expect(document.querySelector('#preset-description-input')?.getAttribute('placeholder')).toBe('Beschreibung (optional)')
 
     picker.value = 'tr'
     picker.dispatchEvent(new window.Event('change'))
@@ -81,6 +83,8 @@ it('updates accessible names, the connection title and the preset hint on langua
     expect(document.querySelector('#logs-filter-run')?.getAttribute('aria-label')).toBe('filter by run')
     expect(document.querySelector('#conn')?.getAttribute('title')).toBe('live update stream')
     expect(document.querySelector('#preset-name-input')?.getAttribute('placeholder')).toBe('preset name')
+    expect(document.querySelector('#preset-description-input')?.getAttribute('aria-label')).toBe('preset description')
+    expect(document.querySelector('#preset-description-input')?.getAttribute('placeholder')).toBe('description (optional)')
   } finally {
     window.close()
   }
