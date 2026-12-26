@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { AgentRecord, Provider, RunRecord, PresetSlot } from '../src/core/types.js'
 import { PROVIDERS } from '../src/core/providers.js'
@@ -246,5 +246,58 @@ describe('startRunFromPreset', () => {
   it('throws for an unknown preset', async () => {
     const { startRunFromPreset } = await import('../src/core/runtime.js')
     expect(() => startRunFromPreset('ghost', {}, { driver: new FakeDriver(), available })).toThrow(/preset not found/)
+  })
+
+  it('applies the new base directory to inherited slots while keeping explicit worker overrides (issue #725)', async () => {
+    const { writeRun, writeAgent, listAgents } = await import('../src/core/runs.js')
+    const { savePresetFromRun, loadPreset } = await import('../src/core/store.js')
+    const { startRunFromPreset } = await import('../src/core/runtime.js')
+
+    const sourceDir = join(tmpDir, 'source-project')
+    const workerOverrideDir = join(tmpDir, 'worker-override')
+    const targetDir = join(tmpDir, 'target-project')
+    mkdirSync(sourceDir, { recursive: true })
+    mkdirSync(workerOverrideDir, { recursive: true })
+    mkdirSync(targetDir, { recursive: true })
+
+    writeRun(makeRun('cwd1', { working_dir: sourceDir }))
+    writeAgent(makeAgent('cwd1-root', 'cwd1', {
+      role: 'root',
+      nickname: 'lead',
+      provider: 'cc',
+      working_dir: sourceDir,
+      started_at: '2026-01-01T00:00:01.000Z',
+    }))
+    writeAgent(makeAgent('cwd1-w', 'cwd1', {
+      role: 'worker',
+      nickname: 'worker',
+      provider: 'codex',
+      working_dir: workerOverrideDir,
+      started_at: '2026-01-01T00:00:02.000Z',
+    }))
+
+    const saved = savePresetFromRun('cwd1', 'cwd-inherit')
+    expect(saved.root.working_dir).toBe('')
+    expect(saved.workers[0]!.working_dir).toBe(workerOverrideDir)
+
+    const loaded = loadPreset('cwd-inherit')!
+    expect(loaded.root.working_dir).toBe('')
+    expect(loaded.workers[0]!.working_dir).toBe(workerOverrideDir)
+
+    const driver = new FakeDriver()
+    const result = startRunFromPreset('cwd-inherit', { working_dir: targetDir }, { driver, available })
+    expect(result.run.working_dir).toBe(resolve(targetDir))
+    expect(listAgents(result.run.id).map(agent => [agent.role, agent.working_dir])).toEqual([
+      ['root', resolve(targetDir)],
+      ['worker', resolve(workerOverrideDir)],
+    ])
+
+    const launchDirs = driver.calls
+      .filter(call => call.args[0] === 'new-window')
+      .map(call => {
+        const idx = call.args.indexOf('-c')
+        return idx >= 0 ? call.args[idx + 1] : undefined
+      })
+    expect(launchDirs).toEqual([resolve(targetDir), resolve(workerOverrideDir)])
   })
 })

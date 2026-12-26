@@ -10,6 +10,7 @@ import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import {
   WINMUX_VERSION,
+  attachResizeListener,
   formatWindowList,
   isStreamingCommand,
   resolveHome,
@@ -107,25 +108,37 @@ function readLine(socket: Socket, onLine: (_frame: string) => void): void {
 async function runStreaming(socket: Socket): Promise<void> {
   const stdin = process.stdin
   const stdout = process.stdout
-  const cols = stdout.columns ?? 80
-  const rows = stdout.rows ?? 24
+  let cols = stdout.columns ?? 80
+  let rows = stdout.rows ?? 24
   // the bottom row holds the window list: the pane gets one row less and a
   // scroll region over the rows above, so pane output never reaches the list
-  const status = Boolean(stdout.isTTY) && rows > 1
+  const status = Boolean(stdout.isTTY)
   let list: WindowList | null = null
   const drawStatus = () => {
-    if (!status || !list) return
+    if (!status || rows <= 1 || !list) return
     // save cursor, draw on the last row in reverse video, restore cursor
     stdout.write(`\x1b7\x1b[${rows};1H\x1b[2K\x1b[7m${formatWindowList(list, cols)}\x1b[0m\x1b8`)
   }
+  const resizeStatus = () => {
+    cols = stdout.columns ?? 80
+    rows = stdout.rows ?? 24
+    if (!status) return
+    if (rows > 1) {
+      stdout.write(`\x1b7\x1b[1;${rows - 1}r\x1b8`)
+      drawStatus()
+    } else {
+      stdout.write('\x1b[r')
+    }
+  }
+  if (status) stdout.on('resize', resizeStatus)
+  resizeStatus()
+  const detachResize = attachResizeListener(socket, stdout, status ? 1 : 0)
   const restore = () => {
+    if (status) stdout.off('resize', resizeStatus)
+    detachResize()
     try { stdin.setRawMode(false) } catch { /* not a TTY */ }
     // drop the scroll region and clear the status row
     if (status) stdout.write(`\x1b[r\x1b[${rows};1H\x1b[2K`)
-  }
-  if (status) stdout.write(`\x1b[1;${rows - 1}r`)
-  if (stdout.isTTY) {
-    socket.write(JSON.stringify({ t: 'r', cols, rows: status ? rows - 1 : rows }) + '\n')
   }
   readLine(socket, line => {
     if (!line) {
@@ -154,7 +167,7 @@ async function runStreaming(socket: Socket): Promise<void> {
         // eslint-disable-next-line no-control-regex
         .replace(/\x1b\[8;\d+;\d+t/g, '')
       stdout.write(data)
-      if (status && CLEARS_STATUS.test(data)) {
+      if (status && rows > 1 && CLEARS_STATUS.test(data)) {
         stdout.write(`\x1b7\x1b[1;${rows - 1}r\x1b8`)
         drawStatus()
       }

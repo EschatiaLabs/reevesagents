@@ -58,7 +58,7 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
 `send_text`, `send_key`, `list`, `kill` and `stop` (4,482 characters of
-definitions instead of 20,756). The default is the full list, so nothing changes
+definitions instead of 20,884). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
@@ -86,7 +86,8 @@ own CLI only if you explicitly want that worker to spawn more agents.
   this does not submit a model prompt.
 - `list_tools`: list the supported tools (Perplexity CLI, Google Colab CLI, Hugging Face
   CLI, Ollama) with purpose, example command, and install and sign-in state.
-- `spawn`: start an agent, either in a new run or an existing run. The result leaves out the task text and the inbox.
+- `spawn`: start an agent, either in a new run or an existing run. The result always has a top-level
+  `agent_id` and `run_id` for the new agent, and leaves out the task text and the inbox.
   Oh My Hermes (`omh`) is an interactive terminal front end, so two fields work differently for it:
   - `task`: a non-empty task is not pasted on startup. It is stored on the agent record with
     `task_status: "queued"` and a note that it needs manual delivery; ReevesAgents schedules no
@@ -120,14 +121,16 @@ own CLI only if you explicitly want that worker to spawn more agents.
   (`orphan_sweep_skipped: "foreign-registry"`) instead of treating that fleet as orphans.
   reevesagents reaps in the background too; call it to force a sweep, for example after a
   crash or before relying on `list`.
-- `list_history`: list archived run history.
+- `list_history`: list archived run history, newest first, with optional `status` (`ended` or `stale`) and
+  `limit` filters. The limit applies after the status filter.
 - `delete`: delete an ended agent record.
 - `delete_run`: delete an ended run record and archive it.
 - `delete_history`: delete one archived history record.
 - `request_approval`: create an approval request for a proposed action.
 - `resolve_approval`: approve or deny a request.
 - `check_approval`: read one approval request.
-- `list_approvals`: list approval requests.
+- `list_approvals`: list approval requests. Optional `run_id`, `status` and `risk` (`low`, `medium` or
+  `high`) filters combine.
 - `get_config`: read global ReevesAgents settings: every field `set_config` accepts.
 - `set_config`: update global ReevesAgents settings. Pass only the fields to change:
   `peek_interval_ms`, `peek_lines`, `max_depth`, `max_agents`, `ready_delay_ms`,
@@ -153,7 +156,7 @@ own CLI only if you explicitly want that worker to spawn more agents.
 - `flow_status`: read the dev -> review -> fix pipeline attached to one run.
 - `flow_add_spec`: queue a block spec file on that pipeline.
 - `flow_incidents`: list and route durable flow incidents with an explicit `action`: `list`, `claim`, `ack` or `resolve` (`resolve` needs a note). It never sends text or keys to an agent pane.
-- `list_notifications`: list recent notification events (newest first, read-only) with optional `run`, `since`, `unread`, and `limit` filters, an exclusive `before` seq cursor for older pages, plus the unread summary.
+- `list_notifications`: list recent notification events (newest first, read-only) with optional `run`, `since`, `unread`, `kind`, `severity`, and `limit` filters (`kind` and `severity` take arrays and match any listed value), an exclusive `before` seq cursor for older pages, plus the unread summary.
   An MCP host cannot append notifications directly, which §2.2 of the notification design deliberately forbids.
 - `flow_plan`: read the plan imported from the project document — progress, what waits for a human, the
   next item, and one item with `item_id`.

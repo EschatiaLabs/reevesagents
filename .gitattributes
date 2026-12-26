@@ -1,0 +1,2 @@
+# Tests compare source files as text, so Windows checkouts need LF too.
+* text=auto eol=lf
