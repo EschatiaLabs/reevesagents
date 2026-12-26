@@ -41,14 +41,16 @@ export interface CompatibilityProbeOptions {
 }
 
 // Resolve a provider bin name to an absolute launcher path. `where` can print
-// several matches (e.g. claude.cmd plus a bash claude); take the first non-empty
-// line. On failure return the bare name so the error surfaces at spawn time with
-// the provider's own output, not here.
+// several matches (npm ships an extensionless bash script next to claude.cmd, and
+// may list it first); prefer a runnable extension, else the first line. On failure
+// return the bare name so the error surfaces at spawn time with the provider's own
+// output, not here.
 export function resolveBin(bin: string): ResolvedBin {
   try {
     const out = execFileSync(LOOKUP, [bin], { encoding: 'utf8' }).trim()
-    const first = out.split(/\r?\n/).map(line => line.trim()).find(Boolean)
-    if (first) return { name: bin, cmdPath: first }
+    const candidates = out.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+    const cmdPath = candidates.find(c => /\.(cmd|bat|exe)$/i.test(c)) ?? candidates[0]
+    if (cmdPath) return { name: bin, cmdPath }
   } catch {
     // not found on PATH; fall through
   }
