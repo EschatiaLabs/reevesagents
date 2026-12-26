@@ -521,7 +521,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'check_approval',
-    description: 'Read one approval\'s current status (pending, approved, denied, or expired) by its approval_id.',
+    description: 'Read one approval\'s current status by its approval_id.',
     inputSchema: {
       type: 'object',
       properties: { approval_id: { type: 'string' } },
@@ -552,7 +552,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'list_notifications',
-    description: 'List notification events, newest first. Filter: run, since (seq), unread; before (exclusive seq) pages older. Read-only; adds summary.',
+    description: 'Notification events, newest first, with summary. kind/severity match any; since/before: exclusive seqs.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -560,6 +560,8 @@ const TOOLS: ToolDef[] = [
         since: { type: 'number' },
         before: { type: 'number' },
         unread: { type: 'boolean' },
+        kind: { type: 'array', items: { type: 'string' } },
+        severity: { type: 'array', items: { type: 'string' } },
         limit: { type: 'number' },
       },
     },
@@ -577,11 +579,15 @@ const TOOLS: ToolDef[] = [
       if (a.limit !== undefined && (typeof a.limit !== 'number' || !Number.isInteger(a.limit) || a.limit <= 0)) {
         throw new Error('limit must be a positive integer')
       }
+      if (a.kind !== undefined && !Array.isArray(a.kind)) throw new Error('kind must be an array')
+      if (a.severity !== undefined && !Array.isArray(a.severity)) throw new Error('severity must be an array')
       const result = readNotifications({
         run: a.run || undefined,
         since: a.since,
         before: a.before,
         unread: a.unread === true,
+        kind: a.kind,
+        severity: a.severity,
         limit: a.limit ?? 20,
       })
       return ok({ ...result, summary: notificationSummary() })
