@@ -4,7 +4,7 @@ import type { Command } from 'commander'
 import { runDoctor } from '../../core/doctor.js'
 import { installSkills, skillsStatus, removeSkills } from '../../core/skills.js'
 import { buildOnboardingState, runOnboarding, suggestedAgentPrompt } from '../../core/onboard.js'
-import { providerDisplayName } from '../../utils/display.js'
+import { multiplexerName, providerDisplayName } from '../../utils/display.js'
 
 export function registerSetup(program: Command): void {
   program
@@ -30,7 +30,7 @@ export function registerSetup(program: Command): void {
         const multiplexerMissing = isNativeWindows
           ? 'missing (required; reinstall reevesagents so the optional @lydell/node-pty and @xterm/headless packages install)'
           : 'missing (required; install tmux 3.0+)'
-        console.log(`${(isNativeWindows ? 'winmux' : 'tmux').padEnd(11)}${state.tmuxOk ? 'ok' : multiplexerMissing}`)
+        console.log(`${multiplexerName().padEnd(11)}${state.tmuxOk ? 'ok' : multiplexerMissing}`)
         console.log(`node       ${state.nodeOk ? 'ok' : 'too old (need >=22.12)'}`)
         console.log(`providers  ${state.installedProviders.length > 0 ? state.installedProviders.map(providerDisplayName).join(', ') : 'none installed'}`)
 
@@ -95,17 +95,17 @@ export function registerSkills(program: Command): void {
       try {
         if (verb === 'install') {
           const results = installSkills()
+          if (results.some(r => !r.ok)) process.exitCode = 1
           if (opts.json) { console.log(JSON.stringify(results, null, 2)); return }
           for (const r of results) console.log(`${(r.ok ? 'ok' : '--').padEnd(3)} ${r.label.padEnd(24)} ${r.file}`)
           console.log('\nrestart your CLIs to pick up the skill.')
-          if (results.some(r => !r.ok)) process.exitCode = 1
           return
         }
         if (verb === 'remove') {
           const results = removeSkills()
+          if (results.some(r => !r.ok)) process.exitCode = 1
           if (opts.json) { console.log(JSON.stringify(results, null, 2)); return }
           for (const r of results) console.log(`${(r.ok ? 'ok' : '--').padEnd(3)} ${r.label.padEnd(24)} ${r.message}`)
-          if (results.some(r => !r.ok)) process.exitCode = 1
           return
         }
         if (verb === 'status') {

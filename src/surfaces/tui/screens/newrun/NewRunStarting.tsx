@@ -28,33 +28,32 @@ export function NewRunStarting() {
   const [retryCount, setRetryCount] = useState(0)
 
   useEffect(() => {
-    const req: StartRunRequest = {
-      name: state.name,
-      working_dir: state.workingDir,
-      root: {
-        provider: state.root.provider,
-        model: state.root.model,
-        auth_mode: state.root.authMode,
-        effort: state.root.effort,
-        task: state.root.prompt,
-        permissions: state.root.permissions,
-        extra_args: coerceExtraArgs(state.root.extraArgs),
-      },
-      workers: state.workers.map(w => ({
-        nickname: w.nickname,
-        provider: w.provider,
-        model: w.model,
-        auth_mode: w.authMode,
-        effort: w.effort,
-        task: w.prompt,
-        working_dir: w.workingDir,
-        permissions: w.permissions,
-        extra_args: coerceExtraArgs(w.extraArgs),
-      })),
-      preset_name: state.presetName,
-    }
-
     try {
+      const req: StartRunRequest = {
+        name: state.name,
+        working_dir: state.workingDir,
+        root: {
+          provider: state.root.provider,
+          model: state.root.model,
+          auth_mode: state.root.authMode,
+          effort: state.root.effort,
+          task: state.root.prompt,
+          permissions: state.root.permissions,
+          extra_args: coerceExtraArgs(state.root.extraArgs),
+        },
+        workers: state.workers.map(w => ({
+          nickname: w.nickname,
+          provider: w.provider,
+          model: w.model,
+          auth_mode: w.authMode,
+          effort: w.effort,
+          task: w.prompt,
+          working_dir: w.workingDir,
+          permissions: w.permissions,
+          extra_args: coerceExtraArgs(w.extraArgs),
+        })),
+        preset_name: state.presetName,
+      }
       const result = startRun(req)
       const runId = result.run.id
       const timer = setTimeout(() => {

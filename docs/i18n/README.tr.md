@@ -1,5 +1,12 @@
 <p align="center"><a href="https://reevesagents.com/tr/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: yapay zekâ kodlama asistanlarını birlikte çalıştırın"></a></p>
 
+<h1 align="center">Bir yapay zekâdan diğerini çalıştıran #1 ücretsiz ve açık kaynak proje</h1>
+
+<p align="center">
+  Claude Code, Codex, Kimi, OpenCode, Hermes ve 22 kodlama agent'ı daha MCP ile birbirini çalıştırabilir.<br>
+  <b>İsterseniz hepsini CLI, TUI, Web UI veya MCP üzerinden yan yana çalıştırın.</b>
+</p>
+
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dt/reevesagents" alt="toplam npm indirmesi" /></a>
@@ -46,7 +53,7 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
@@ -58,10 +65,10 @@
 [English](../../README.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · **Türkçe** · [Русский](README.ru.md) · [简体中文](README.zh-Hans.md) · [العربية](README.ar.md)
 
 ReevesAgents, AI kodlama CLI'leri için yerel bir çalışma alanıdır. Claude Code,
-Codex, OpenCode, Hermes, Kimi, DeepSeek, Qwen, Pi, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
+Codex, OpenCode, Hermes, Oh My Hermes (`omh`), Kimi, DeepSeek, Qwen, Pi, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
 Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
 Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-Rovo Dev CLI ve diğer sağlayıcı CLI'lerini tmux içinde yan yana çalıştırır. Onu
+Rovo CLI ve diğer sağlayıcı CLI'lerini tmux içinde yan yana çalıştırır. Onu
 sıradan bir CLI/TUI/Web UI olarak kullanabilir ya da isteğe bağlı MCP'sini
 bağlayarak bir agent'ın geri kalanları başlatmasını, okumasını, yönlendirmesini
 ve durdurmasını sağlayabilirsiniz.
@@ -69,6 +76,12 @@ ve durdurmasını sağlayabilirsiniz.
 Sağlayıcı girişi her sağlayıcı CLI'sinin kendi içinde kalır. ReevesAgents kendi durumunu
 `~/.reeves` altındaki birkaç düz JSON dosyasında tutar ve yalnızca siz ya da bağlı bir CLI
 onu kullanırken çalışır.
+
+Oh My Hermes (`omh`) kendi TUI'sini açar. Model ve onay politikası OMH'nin
+içinden ayarlanır. ReevesAgents, OMH için başlangıçta ilk görevi yapıştırmaz ve
+Enter'a basmaz: görevi pane'e kendiniz yazın ya da açıkça
+`reevesagents send <agent-id> "text"` ve ardından `reevesagents key <agent-id> enter`
+ile gönderin.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="Altın çerçeveli lider panel, ince altın tellerle sekiz parlayan cam panele bağlı; run'daki her araç için bir panel">
 
@@ -134,8 +147,8 @@ durumu listeler: kurulu mu, giriş yapılmış mı (Ollama için: erişilebilir 
 <details>
 <summary><strong>Kurulum</strong></summary>
 
-ReevesAgents için Node.js `22.12+`, tmux `3.0+` ve kurulu, girişi yapılmış en az bir
-desteklenen sağlayıcı CLI'si gerekir. macOS, Linux ve WSL üzerinde çalışır.
+ReevesAgents için Node.js `22.12+`, macOS, Linux ve WSL üzerinde tmux `3.0+` ve kurulu, girişi yapılmış en az bir
+desteklenen sağlayıcı CLI'si gerekir. Windows 10 1809 ve sonrası, yerleşik winmux çoklayıcısı ile yerel olarak çalışır; tmux gerekmez.
 
 ```sh
 # Homebrew
@@ -199,6 +212,7 @@ Argümansız çalıştırıldığında TUI açılır.
 | `agents [run-id]` | Tüm run'lardaki ya da tek bir run'daki agent'ları listeler. |
 | `open <id>` | Bir run'ın ya da agent'ın tmux penceresine geçer. |
 | `peek <agent-id>` | Bir agent'ın son çıktısını yazdırır. |
+| `wait <agent-id>` | Bir agent boşta kalana kadar bekler, ardından son çıktısını yazdırır. |
 | `send <agent-id> <text...>` | Bir agent'a metni göndermeden yapıştırır. |
 | `key <agent-id> <key>` | `enter`, `escape`, ok tuşları, `tab`, `space`, `backspace` ya da `ctrl-c` gönderir. |
 | `interrupt <agent-id>` | Bir agent'a Ctrl-C gönderir. |
@@ -218,9 +232,12 @@ Argümansız çalıştırıldığında TUI açılır.
 | `mcp` | MCP sunucusunu stdio üzerinden başlatır. Bunu host CLI'ler çalıştırır. |
 | `config [key] [value]` | Düzenlenebilir ayarları gösterir ya da günceller. |
 | `presets` | Kayıtlı run ön ayarlarını listeler. |
+| `show-preset <name>` | Kayıtlı bir ön ayarda yapılandırılmış agent'ları gösterir. |
 | `save-preset` | Canlı bir run'ı ön ayar olarak kaydeder. |
 | `start-preset` | Bir ön ayardan run başlatır. |
 | `delete-preset` | Bir ön ayarı siler. |
+| `flow` | Bir run için geliştirme, inceleme ve düzeltme akışını yürütür (`start`, `status`, `tick`). |
+| `notifications` | Bildirim günlüğünü gösterir: son olaylar, en yenisi önce (`list`, `read`). |
 | `delete` | Sonlanmış bir agent kaydını siler. Onay ister. |
 | `delete-run` | Sonlanmış bir run'ı siler ve arşivler. Onay ister. |
 | `history` | Arşivlenmiş run'ları listeler. |

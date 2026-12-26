@@ -642,21 +642,21 @@ export const PROVIDER_REGISTRY: Record<Provider, ProviderDef> = {
   },
   rovo: {
     id: 'rovo',
-    bin: 'acli',
-    displayName: 'Rovo Dev CLI',
+    // Rovo CLI, which replaces Rovo Dev CLI (`acli rovodev run`).
+    bin: 'rovo',
+    displayName: 'Rovo CLI',
     color: '#3f7fd0', // muted Atlassian blue
-    aliases: ['rovo', 'rovo dev', 'rovo-dev', 'rovodev'],
+    aliases: ['rovo', 'rovo cli', 'rovo-cli', 'rovo dev', 'rovo-dev', 'rovodev'],
     models: ROVO_MODELS,
     modelSource: ROVO_MODEL_SOURCE,
     helpRequirements: [
       { feature: 'skip permissions', tokens: ['--yolo'] },
     ],
-    helpArgs: ['rovodev', 'run', '--help'],
+    helpArgs: ['run', '--help'],
     buildArgs: ({ permissions }) => {
-      // `run` without an instruction is the interactive session. It has no
-      // launch model flag (/models in the TUI or agent.modelId in config).
-      // The help text is behind Atlassian login, so doctor warns until signed in.
-      const args: string[] = ['rovodev', 'run']
+      // `run` without an instruction is the interactive session. No model flag
+      // is passed (/models in the TUI or agent.modelId in config).
+      const args: string[] = ['run']
       if (permissions === 'skip') args.push('--yolo')
       return args
     },

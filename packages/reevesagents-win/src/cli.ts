@@ -9,6 +9,8 @@ import { attach, attachAll, detach, hostStatus, restartHint, verifyServerLaunch 
 import { startWinMcpServer } from './mcp/server.js'
 import { REEVESAGENTS_WIN_VERSION } from './version.js'
 
+const ATTACHABLE_HOST_KEYS = 'cc, codex, kimi, qwen, agy, hermes, grok'
+
 const program = new Command()
 
 program
@@ -18,13 +20,22 @@ program
   .addHelpText('after', `
 First steps:
   reevesagents-win doctor       check Node, the ConPTY binding, and which provider CLIs are installed
-  reevesagents-win attach <cli> give a host CLI (cc, codex, kimi, qwen, hermes, grok) the agent-control tools over MCP
+  reevesagents-win attach <cli> give a host CLI (${ATTACHABLE_HOST_KEYS}; opencode requires manual MCP configuration) the agent-control tools over MCP
   reevesagents-win mcp          run the MCP server over stdio (host CLIs launch this for you)`)
 
 function printChecks(checks: ReturnType<typeof runDoctor>['checks']): void {
   for (const check of checks) {
     const mark = check.status === 'ok' ? 'ok  ' : check.status === 'warn' ? 'warn' : 'FAIL'
     console.log(`  [${mark}] ${check.name}: ${check.detail}`)
+  }
+}
+
+// An unknown host key throws. With --json, report it as a failed result so stdout stays valid JSON.
+function resultOrFailure<T>(key: string, run: () => T) {
+  try {
+    return run()
+  } catch (error) {
+    return { key, label: key, ok: false, message: error instanceof Error ? error.message : String(error) }
   }
 }
 
@@ -64,13 +75,27 @@ program
 
 program
   .command('attach')
-  .argument('[cli]', 'host key (cc, codex, kimi, qwen, hermes, grok); omit to attach all installed hosts')
+  .argument('[cli]', `host key (${ATTACHABLE_HOST_KEYS}; opencode requires manual MCP configuration); omit to attach all installed automatic hosts`)
   .description('attach the reevesagents-win MCP to a host CLI, then verify it can launch')
   .option('--force', 'update an existing Grok user registration in place')
-  .action(async (cli: string | undefined, opts: { force?: boolean }) => {
+  .option('--json', 'output raw JSON')
+  .action(async (cli: string | undefined, opts: { force?: boolean; json?: boolean }) => {
+    if (opts.json) {
+      const results = cli ? [resultOrFailure(cli, () => attach(cli, opts.force))] : attachAll(opts.force)
+      if (results.length === 0) {
+        console.log(JSON.stringify({ ok: true, attached: [], verify: null }, null, 2))
+        return
+      }
+      const verify = await verifyServerLaunch()
+      const ok = results.some(result => result.ok) && verify.ok
+      console.log(JSON.stringify({ ok, attached: results, verify }, null, 2))
+      if (!ok) process.exitCode = 1
+      return
+    }
     const results = cli ? [attach(cli, opts.force)] : attachAll(opts.force)
     if (results.length === 0) {
       console.log('no drivable host CLIs are installed')
+      process.exitCode = 1
       return
     }
     for (const result of results) {
@@ -84,9 +109,16 @@ program
 
 program
   .command('detach')
-  .argument('<cli>', 'host key (cc, codex, kimi, qwen, hermes, grok)')
+  .argument('<cli>', `host key (${ATTACHABLE_HOST_KEYS}; opencode must be removed manually)`)
   .description('detach the reevesagents-win MCP from a host CLI')
-  .action((cli: string) => {
+  .option('--json', 'output raw JSON')
+  .action((cli: string, opts: { json?: boolean }) => {
+    if (opts.json) {
+      const result = resultOrFailure(cli, () => detach(cli))
+      console.log(JSON.stringify(result, null, 2))
+      if (!result.ok) process.exitCode = 1
+      return
+    }
     const result = detach(cli)
     console.log(`  ${result.ok ? 'ok' : 'FAIL'} ${result.label}: ${result.message}`)
     if (!result.ok) process.exitCode = 1
@@ -111,6 +143,7 @@ program
     printChecks(checks)
     if (results.length === 0) {
       console.log('no drivable host CLIs are installed; install one and re-run setup')
+      process.exitCode = 1
       return
     }
     for (const result of results) {

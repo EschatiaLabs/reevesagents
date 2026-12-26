@@ -882,6 +882,15 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
     }
     return
   }
+  if (method === 'GET' && path === '/api/language') {
+    // The same payload `/api/state` carries, for a client whose state request failed.
+    try {
+      sendJson(res, 200, webLanguagePayload())
+    } catch (err) {
+      sendJson(res, 400, { error: errMessage(err) })
+    }
+    return
+  }
   if (method === 'POST' && path === '/api/language') {
     try {
       const body = await readJsonBody(req)

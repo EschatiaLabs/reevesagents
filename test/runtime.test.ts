@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { Provider } from '../src/core/types.js'
 import { PROVIDERS } from '../src/core/providers.js'
@@ -20,6 +20,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   delete process.env.REEVES_REGISTRY
   delete process.env.REEVES_CONFIG
   if (savedTmux === undefined) delete process.env.TMUX
@@ -71,6 +72,70 @@ class FakeDriver implements RuntimeDriver {
 }
 
 describe('agent-run runtime', () => {
+  it('persists an absolute directory when a run starts with a relative path', async () => {
+    const driver = new FakeDriver()
+    const { startRun, spawnWorker } = await import('../src/core/runtime.js')
+    const { readRun, listAgents } = await import('../src/core/runs.js')
+    const { run } = startRun({
+      name: 'relative directory',
+      working_dir: relative(process.cwd(), tmpDir),
+      root: { provider: 'cc', model: '', task: '' },
+    }, { driver, available })
+    expect(readRun(run.id).working_dir).toBe(tmpDir)
+    spawnWorker({ run_id: run.id, provider: 'cc', model: '', task: '' }, { driver, available })
+    expect(listAgents(run.id).map(agent => agent.working_dir)).toEqual([tmpDir, tmpDir])
+    for (const { args } of driver.calls.filter(call => call.args[0] === 'new-window')) {
+      expect(args[args.indexOf('-c') + 1]).toBe(tmpDir)
+    }
+  })
+
+  it('rolls back only the new batch when the second launch fails', async () => {
+    const driver = new FakeDriver()
+    const { startRun, spawnWorkers } = await import('../src/core/runtime.js')
+    const { readRun, listAgents } = await import('../src/core/runs.js')
+    const { run } = startRun({
+      name: 'existing', working_dir: tmpDir, root: { provider: 'cc', model: '', task: '' },
+    }, { driver, available })
+    const agents = listAgents(run.id)
+    const windows = new Set(driver.windows)
+    const original = driver.tmux.bind(driver)
+    vi.spyOn(driver, 'tmux').mockImplementation((args, input) => {
+      if (args[0] === 'new-window' && driver.nextWindow === 3) throw new Error('launch failed')
+      return original(args, input)
+    })
+
+    expect(() => spawnWorkers(['one', 'two'].map(nickname => ({
+      run_id: run.id, provider: 'cc' as const, model: '', task: '', nickname,
+    })), { driver, available })).toThrow('launch failed')
+    expect(driver.windows).toEqual(windows)
+    expect(listAgents(run.id)).toEqual(agents)
+    expect(readRun(run.id)).toEqual(run)
+  })
+
+  it.each(['metadata', 'record write'])('cleans up an untracked window after a %s failure', async failure => {
+    const driver = new FakeDriver()
+    const { startRun, spawnWorker } = await import('../src/core/runtime.js')
+    const runs = await import('../src/core/runs.js')
+    const { run } = startRun({
+      name: 'existing', working_dir: tmpDir, root: { provider: 'cc', model: '', task: '' },
+    }, { driver, available })
+    const agents = runs.listAgents(run.id)
+    const windows = new Set(driver.windows)
+    if (failure === 'record write') {
+      vi.spyOn(runs, 'writeAgent').mockImplementation(() => { throw new Error('record write failed') })
+    } else {
+      const original = driver.tmux.bind(driver)
+      vi.spyOn(driver, 'tmux').mockImplementation((args, input) => {
+        const output = original(args, input)
+        return args[0] === 'new-window' ? 'invalid metadata' : output
+      })
+    }
+    expect(() => spawnWorker({ run_id: run.id, provider: 'cc', model: '', task: '' }, { driver, available })).toThrow()
+    expect(driver.windows).toEqual(windows)
+    expect(runs.listAgents(run.id)).toEqual(agents)
+    expect(runs.readRun(run.id)).toEqual(run)
+  })
+
   it('parses stable tmux window and pane ids', async () => {
     const { parseTmuxIds } = await import('../src/core/runtime.js')
     expect(parseTmuxIds('@12 %34')).toEqual({ windowId: '@12', paneId: '%34', panePid: undefined })

@@ -6,6 +6,16 @@ import type { RunRecord } from '../../src/core/types.js'
 
 const waitForInput = () => new Promise(resolve => setTimeout(resolve, 75))
 
+// History, then Runs, then the main menu, which lists Current Run while a run is selected.
+async function expectNoCurrentRunAtHome(stdin: { write: (_data: string) => void }, lastFrame: () => string | undefined) {
+  stdin.write('\u001B')
+  await waitForInput()
+  stdin.write('\u001B')
+  await waitForInput()
+  expect(lastFrame() ?? '').toContain('Main Menu')
+  expect(lastFrame() ?? '').not.toContain('Current Run')
+}
+
 const mockRun: RunRecord = {
   id: 'run-1',
   name: 'test-run',
@@ -74,6 +84,7 @@ describe('RunStop screen', () => {
     expect(runtime.openReeves).toHaveBeenCalledWith('run-1')
     expect(runtime.stopRun).toHaveBeenCalledWith('run-1')
     expect(lastFrame() ?? '').toContain('History')
+    await expectNoCurrentRunAtHome(stdin, lastFrame)
     unmount()
   })
 
@@ -95,6 +106,7 @@ describe('RunStop screen', () => {
 
     expect(runs.archiveAndRemoveRun).toHaveBeenCalledWith('run-1', 'ended')
     expect(lastFrame() ?? '').toContain('History')
+    await expectNoCurrentRunAtHome(stdin, lastFrame)
     unmount()
   })
 })

@@ -73,16 +73,18 @@ Two guards protect the record, because the sweep stores text that comes from a p
   `src/core/runs.ts` redacts the field again on every write. The MCP `list` output and the
   Web state therefore never see an unredacted detail.
 
-The sweep runs in three places, all throttled through the same module marker:
+The sweep runs in four places, all throttled through the same module marker:
 
 - the **TUI Runs screen** (`src/surfaces/tui/screens/Runs.tsx`, 2 s tick), so attention is
   kept current even when the browser panel was never opened (the Web UI starts on demand);
 - the **Web UI server** (`startWebServer`, every 2.5 s), with or without a browser
   attached, because the point is to alert an operator who is **not** looking at that tab;
 - the **MCP `list` tool** (`src/surfaces/mcp/server.ts`), so an MCP-only setup, which runs
-  neither of the two above, still gets a badge and clears a stale one.
+  neither of the two above, still gets a badge and clears a stale one;
+- the **CLI `agents` command** (`src/surfaces/cli/agents.ts`), before it lists, so a
+  shell-only setup sees the current state too.
 
-None of the call sites is a daemon: all three reuse the throttle pattern of
+None of the call sites is a daemon: all four reuse the throttle pattern of
 `src/core/reaper.ts`. One record that cannot be written (a run archived mid-sweep) is
 caught per agent, so the rest of the fleet is still swept and a UI tick cannot die on it.
 
@@ -99,6 +101,8 @@ caught per agent, so the rest of the fleet is still swept and a UI tick cannot d
   status slot (`source: "approval"`), so the two channels read the same way.
 - **TUI**: the Runs screen drives the sweep but draws no badge of its own. The state is in
   the record, so the MCP `list` output returns it unchanged.
+- **CLI**: `reevesagents agents` adds `needs approval` or `needs answer` to the line of an
+  agent that waits, before its note. With `--json` the `attention` field is returned as stored.
 
 ## What a detector must not rely on
 

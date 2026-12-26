@@ -11,7 +11,7 @@ that lives in the [online user guide](https://reevesagents.com/docs/).
 - A free, local workspace where your AI coding agents (Claude Code, Codex,
   Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code,
   Letta Code, Mistral Vibe, Grok Build, Kiro CLI, Factory Droid, Qoder CLI,
-  Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, Rovo Dev CLI, and more) work
+  Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, Rovo CLI, and more) work
   side by side on your machine.
 - One agent can create and drive the others through the MCP. For example, a
   Claude Code session can run Codex and Claude Code agents on separate tasks.
@@ -33,7 +33,7 @@ that lives in the [online user guide](https://reevesagents.com/docs/).
   OpenCode, Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, or
-  Rovo Dev CLI.
+  Rovo CLI.
 
 ## Tools
 
@@ -158,6 +158,14 @@ exported for typed callers.
   blocks until the pane is idle, then prints the last lines once. Exit codes: 0 idle, 1 timeout,
   2 the provider has no verified busy signal, 3 the agent or its pane is gone.
 - Jump into an agent's tmux pane: `reevesagents open <agent>`.
+  Inside the pane, press `Ctrl-b` and then a key. On native Windows, `open` attaches through
+  winmux, which reads these keys itself; tmux uses the same defaults on macOS, Linux and WSL.
+  - `Ctrl-b d`: detach and return to your shell. The agent keeps running.
+  - `Ctrl-b n`: switch to the next window.
+  - `Ctrl-b p`: switch to the previous window.
+  - `Ctrl-b 0` to `9`: switch to the window with that number.
+  - `Ctrl-b Ctrl-b`: send a literal `Ctrl-b` to the agent.
+  winmux ignores any other key after the prefix.
 - Stop a whole run: `reevesagents stop <run> --yes`.
 - Stop a single agent: `reevesagents kill <agent> --yes`.
 - See what agents are asking for: `reevesagents approvals`, then

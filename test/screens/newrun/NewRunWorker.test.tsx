@@ -1,9 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { render } from 'ink-testing-library'
+import { loadConfig, saveConfig } from '../../../src/core/config.js'
 import { NewRunWorker } from '../../../src/surfaces/tui/screens/newrun/NewRunWorker.js'
 import * as RouterModule from '../../../src/surfaces/tui/router.js'
 import * as WizardModule from '../../../src/surfaces/tui/contexts/WizardContext.js'
 import { ToastProvider } from '../../../src/surfaces/tui/contexts/ToastContext.js'
+import { LanguageProvider } from '../../../src/surfaces/tui/contexts/LanguageContext.js'
 import { WizardProvider } from '../../../src/surfaces/tui/contexts/WizardContext.js'
 
 vi.mock('../../../src/surfaces/tui/router.js')
@@ -126,5 +131,32 @@ describe('NewRunWorker', () => {
 
     const output = lastFrame()!
     expect(output).not.toContain('Auth')
+  })
+
+  it('shows the launch flags field in the selected language', () => {
+    const configDir = mkdtempSync(join(tmpdir(), 'reeves-new-run-worker-'))
+    vi.stubEnv('REEVES_CONFIG', join(configDir, 'config.json'))
+    try {
+      const config = loadConfig()
+      config.global.language = 'de'
+      saveConfig(config)
+      const { lastFrame, unmount } = render(
+        <LanguageProvider>
+          <ToastProvider>
+            <WizardProvider>
+              <NewRunWorker />
+            </WizardProvider>
+          </ToastProvider>
+        </LanguageProvider>
+      )
+      const output = lastFrame()
+      unmount()
+
+      expect(output).toContain('Zusätzliche Flags')
+      expect(output).not.toContain('Extra Args')
+    } finally {
+      vi.unstubAllEnvs()
+      rmSync(configDir, { recursive: true, force: true })
+    }
   })
 })

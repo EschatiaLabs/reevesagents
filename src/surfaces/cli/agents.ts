@@ -1,6 +1,7 @@
 // Agent I/O commands: peek, kill, send, key, interrupt, delete, agents.
 
 import type { Command } from 'commander'
+import { sweepAttentionThrottled } from '../../core/attention.js'
 import { loadConfig } from '../../core/config.js'
 import { compactText } from '../../core/compact-text.js'
 import {
@@ -9,7 +10,7 @@ import {
 } from '../../core/runtime.js'
 import { listAgents, deleteAgent } from '../../core/runs.js'
 import { normalizeProvider } from '../../core/providers.js'
-import type { Provider, TaskStatus } from '../../core/types.js'
+import type { AttentionReason, Provider, TaskStatus } from '../../core/types.js'
 import { providerDisplayName } from '../../utils/display.js'
 import { parseIntegerOption, resolveAgent, resolveRun, requireDestructiveConfirmation } from './helpers.js'
 
@@ -193,11 +194,16 @@ export function registerDelete(program: Command): void {
     .command('delete <agent-id>')
     .description('delete an ended agent')
     .option('-y, --yes', 'confirm delete')
+    .option('--json', 'output JSON')
     .action((id, opts) => {
       try {
         requireDestructiveConfirmation(opts, 'delete agent')
         const agent = resolveAgent(id)
         const deleted = deleteAgent(agent.id)
+        if (opts.json) {
+          console.log(JSON.stringify(deleted, null, 2))
+          return
+        }
         console.log(`deleted ${deleted.id.slice(0, 8)}  ${deleted.nickname}`)
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))
@@ -207,6 +213,12 @@ export function registerDelete(program: Command): void {
 }
 
 const TASK_STATUSES: readonly TaskStatus[] = ['queued', 'working', 'done', 'failed', 'blocked']
+
+const ATTENTION_LABELS: Record<AttentionReason, string> = {
+  approval: 'needs approval',
+  input: 'needs answer',
+  question: 'has question',
+}
 
 function parseTaskStatus(value: string): TaskStatus {
   const status = value.trim().toLowerCase()
@@ -236,6 +248,9 @@ export function registerAgents(program: Command): void {
         const status = opts.status === undefined ? undefined : parseTaskStatus(opts.status)
         const provider = opts.provider === undefined ? undefined : parseProviderOption(opts.provider)
         const run = runId ? resolveRun(runId) : undefined
+        // A shell-only setup has no TUI tick or Web UI server, so without this call the stored
+        // attention would never be detected or cleared. MCP `list` does the same.
+        sweepAttentionThrottled()
         const agents = listAgents(run?.id)
           .filter(agent => (status === undefined || agent.task_status === status)
             && (provider === undefined || agent.provider === provider))
@@ -251,7 +266,8 @@ export function registerAgents(program: Command): void {
           const note = agent.task_note.trim()
           const effort = agent.effort && agent.effort !== 'default' ? `  effort ${agent.effort}` : ''
           const authMode = agent.auth_mode === 'api-key' ? '  api-key' : ''
-          console.log(`${agent.id.slice(0, 8)}  ${agent.run_id.slice(0, 8)}  ${agent.role.padEnd(6)}  ${agent.task_status.padEnd(7)}  ${providerDisplayName(agent.provider).padEnd(14)}  ${(agent.model || 'default').padEnd(16)}  ${agent.nickname}${effort}${authMode}${note ? `  ${note}` : ''}`)
+          const attention = agent.attention ? `  ${ATTENTION_LABELS[agent.attention.reason]}` : ''
+          console.log(`${agent.id.slice(0, 8)}  ${agent.run_id.slice(0, 8)}  ${agent.role.padEnd(6)}  ${agent.task_status.padEnd(7)}  ${providerDisplayName(agent.provider).padEnd(14)}  ${(agent.model || 'default').padEnd(16)}  ${agent.nickname}${effort}${authMode}${attention}${note ? `  ${note}` : ''}`)
         }
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))

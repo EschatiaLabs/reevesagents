@@ -179,6 +179,8 @@ export function RunOutput() {
       })
       return
     }
+    // The focused footer handles ← → itself.
+    if (selected?.type === 'pagination' && (key.leftArrow || key.rightArrow)) return
     if (key.leftArrow && totalPages > 1) {
       setPage(p => Math.max(1, p - 1))
       setSelectedIdx(0)

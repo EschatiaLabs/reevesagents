@@ -12,11 +12,11 @@ import { useToast } from '../../contexts/ToastContext.js'
 import { translatePhrase } from '../../../../i18n/catalog.js'
 import { useLanguage } from '../../contexts/LanguageContext.js'
 import { colors, space } from '../../utils/tokens.js'
-import { modelBadgeLabel, modelColor, providerColor, providerDisplayName } from '../../../../utils/display.js'
+import { modelBadgeLabel, modelColor, multiplexerText, providerColor, providerDisplayName } from '../../../../utils/display.js'
 import { loadConfig } from '../../../../core/config.js'
 import { findAgent, readRun } from '../../../../core/runs.js'
 import { peekAgent, openAgent } from '../../../../core/runtime.js'
-import type { AgentRecord } from '../../../../core/types.js'
+import type { AgentRecord, RunRecord } from '../../../../core/types.js'
 const DETAIL_LINES = 50
 const ACTION_LABEL_WIDTH = Math.max('Refresh Now'.length, 'Open Agent'.length, 'Back'.length)
 
@@ -36,14 +36,14 @@ export function AgentOutput() {
   const visibleLineCount = compactBody
     ? Math.max(1, Math.min(DETAIL_LINES, bodyRows - 6))
     : Math.max(3, Math.min(DETAIL_LINES, bodyRows - 8))
-  const [agent] = useState<AgentRecord | null>(() =>
+  const [agent, setAgent] = useState<AgentRecord | null>(() =>
     selectedAgentId ? (() => { try { return findAgent(selectedAgentId) } catch { return null } })() : null
   )
-  const [run] = useState<any | null>(() =>
+  const [run, setRun] = useState<RunRecord | null>(() =>
     agent ? (() => { try { return readRun(agent.run_id) } catch { return null } })() : null
   )
   const [output, setOutput] = useState(() =>
-    agent ? (() => { try { return peekAgent(agent.id, DETAIL_LINES) } catch { return '(error fetching output)' } })() : ''
+    agent && run ? (() => { try { return peekAgent(agent.id, DETAIL_LINES) } catch { return '(error fetching output)' } })() : ''
   )
   const [selectedIdx, setSelectedIdx] = useState(0)
   const [page, setPage] = useState(Number.MAX_SAFE_INTEGER)
@@ -69,9 +69,27 @@ export function AgentOutput() {
   const actionItems = items.filter((item): item is Extract<SelectableItem, { type: 'action' }> => item.type === 'action')
 
   function refreshOutput(): void {
-    if (!agent) return
+    if (!selectedAgentId) {
+      setAgent(null)
+      setRun(null)
+      setOutput('')
+      return
+    }
+    let nextAgent: AgentRecord
+    let nextRun: RunRecord
     try {
-      const peek = peekAgent(agent.id, DETAIL_LINES)
+      nextAgent = findAgent(selectedAgentId)
+      nextRun = readRun(nextAgent.run_id)
+    } catch {
+      setAgent(null)
+      setRun(null)
+      setOutput('')
+      return
+    }
+    setAgent(nextAgent)
+    setRun(nextRun)
+    try {
+      const peek = peekAgent(nextAgent.id, DETAIL_LINES)
       setOutput(peek)
     } catch {
       setOutput('(error fetching output)')
@@ -80,9 +98,10 @@ export function AgentOutput() {
 
   useEffect(() => {
     refreshOutput()
+    if (!selectedAgentId) return
     const timer = setInterval(refreshOutput, loadConfig().global.peek_interval_ms)
     return () => clearInterval(timer)
-  }, [agent?.id])
+  }, [selectedAgentId])
 
   useEffect(() => {
     setPage(totalPages)
@@ -123,6 +142,8 @@ export function AgentOutput() {
       setSelectedIdx(idx => Math.min(items.length - 1, idx + 1))
       return
     }
+    // The focused footer handles ← → itself.
+    if (selected?.type === 'pagination' && (key.leftArrow || key.rightArrow)) return
     if (key.leftArrow && totalPages > 1) {
       setPage(Math.max(1, activePage - 1))
       setSelectedIdx(0)
@@ -167,14 +188,14 @@ export function AgentOutput() {
   const isHeadless = !!agent.headless
   const isAgentEnded = agent.ended_at !== null
   const canOpenAgent = !isAgentEnded && !isHeadless && !!agent.tmux_window_id
-  const openDisabledHint = isAgentEnded ? 'agent has ended' : 'no tmux window'
+  const openDisabledHint = isAgentEnded ? 'agent has ended' : multiplexerText('no tmux window')
   let statusContext = `${agent.nickname} · ${t('runtime.output')}`
   if (selected?.type === 'pagination') {
     statusContext = t('runtime.outputPageNav', { page: activePage, total: totalPages })
   } else if (selected?.type === 'action') {
     const actionLabels: Record<RowItem, string> = {
       RefreshNow: 'fetch output now',
-      OpenCLI: canOpenAgent ? 'switch tmux to this agent window' : openDisabledHint,
+      OpenCLI: canOpenAgent ? multiplexerText('switch tmux to this agent window') : openDisabledHint,
       Back: 'return to agent detail',
     }
     statusContext = actionLabels[selected.action]
@@ -249,7 +270,7 @@ export function AgentOutput() {
 
           const hints: Record<RowItem, string> = {
             RefreshNow: 'fetch output now',
-            OpenCLI: canOpenAgent ? 'switch tmux to this agent window' : openDisabledHint,
+            OpenCLI: canOpenAgent ? multiplexerText('switch tmux to this agent window') : openDisabledHint,
             Back: 'return to agent detail',
           }
 
