@@ -1,3 +1,6 @@
+import { pauseFlow, resumeFlow } from '../src/core/flow-control.js'
+import { setConfigValues } from '../src/core/config.js'
+import { readNotifications } from '../src/core/notifications.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -1398,5 +1401,115 @@ describe('the tick asks for the review instead of holding dev_busy (block 74)', 
 
     expect(step(ports, { head: 'bbb222' }).decision.reason).toBe('dev_busy')
     expect(ports.send).not.toHaveBeenCalled()
+  })
+})
+
+describe('Codex dispatch reserve', () => {
+  function prepare(provider: Provider = 'codex') {
+    seedApprovalRun(provider)
+    seed(makeState({ roles: { dev: 'other', review: 'dev-1' } }))
+    return makePorts()
+  }
+
+  function heldReview(timeout: number, awaiting = false) {
+    seedApprovalRun()
+    setConfigValues({ codex_reserve_percent: 10 })
+    seed(makeState({
+      state: 'reviewing', roles: { dev: 'other', review: 'dev-1' },
+      review_started_at: NOW - 1000, review_timeout_sec: timeout,
+      claim: { head: 'aaa111', verdict: null, verdict_count: 0, verdict_applied: false, spec_id: null },
+    }))
+    const ports = makePorts({ peek: () => verdictCapture(1, 'ACCEPT') })
+    const options = { head: 'aaa111', verdict_evidence: undefined, readUsage: () => null }
+    if (awaiting) expect(step(makePorts(), options).decision.reason).toBe('awaiting_verdict')
+    const first = step(ports, options)
+    expect(first.state.pending?.kind).toBe('request_review')
+    expect(first.state.pending?.usage_hold).toBeDefined()
+    return { ports, options }
+  }
+
+  it('clears a usage hold on returning to the same awaiting_verdict and eventually times out', () => {
+    const { options } = heldReview(30, true)
+    const now = NOW + 60_000
+    const ports = makePorts()
+    const tick = (time: number) => step(ports, {
+      ...options, now: time, readUsage: () => ({ readAt: time, primary: { usedPercent: 5 } }),
+    })
+    expect(tick(now).decision.reason).toBe('awaiting_verdict')
+    const saved = readFlow('run-1')
+    expect(saved.pending).toBeNull()
+    expect(saved.review_started_at).toBe(now - 1000)
+    expect(tick(now + 28_999).decision.reason).toBe('awaiting_verdict')
+    expect(tick(now + 29_000).decision.reason).toBe('review_timeout')
+    expect(ports.send).not.toHaveBeenCalled()
+  })
+
+  it('excludes held time from review evidence after manual pause and resume', () => {
+    const { ports, options } = heldReview(30)
+    const now = NOW + 60_000
+    pauseFlow('run-1', { now })
+    expect(readFlow('run-1').pending).toBeNull()
+    resumeFlow('run-1', { now })
+    const result = step(ports, { ...options, now, readUsage: () => ({ readAt: now, primary: { usedPercent: 5 } }) })
+    expect(result.observations.verdict_evidence?.elapsed_ms).toBe(1000)
+    expect(result.decision.reason).toBe('review_unsubstantiated')
+    expect(ports.send).toHaveBeenCalledOnce()
+  })
+
+  it('does not count a held re-ask as evidence for a premature ACCEPT', () => {
+    const { ports, options } = heldReview(300)
+    const again = step(ports, { ...options, now: NOW + 60_000 })
+    expect(again.observations.verdict_evidence?.elapsed_ms).toBe(1000)
+    expect(again.decision.reason).toBe('usage_hold')
+    expect(again.state.state).toBe('reviewing')
+    expect(ports.send).not.toHaveBeenCalled()
+  })
+
+  it('does not time out an unsent request and restarts the clock on delivery', () => {
+    const { ports, options } = heldReview(30)
+    const now = NOW + 120_000
+    const waiting = step(ports, { ...options, now })
+    expect(waiting.decision.reason).toBe('usage_hold')
+    expect(flowBadge(waiting.state, now).review_overdue).toBe(false)
+    const sent = step(ports, { ...options, now, readUsage: () => ({ readAt: now, primary: { usedPercent: 5 } }) })
+    expect(sent.decision.reason).toBe('review_unsubstantiated')
+    expect(sent.state.review_started_at).toBe(now)
+    expect(ports.send).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the same unsent claim beyond the TTL, notifies once, then sends once', () => {
+    const ports = prepare()
+    setConfigValues({ codex_reserve_percent: 10 })
+    const first = step(ports, { readUsage: () => ({ readAt: NOW, primary: { usedPercent: 5 }, secondary: { usedPercent: 90 } }) })
+    expect(first.decision.reason).toBe('usage_hold')
+    expect(first.state.pending?.usage_hold?.remaining).toBe(10)
+    const now = NOW + 100_000
+    const held = step(ports, { now, readUsage: () => ({ readAt: NOW, primary: { usedPercent: 0 } }) })
+    expect(held.state.pending?.op_id).toBe(first.state.pending?.op_id)
+    expect(held.state.pending?.usage_hold?.reason).toBe('unknown')
+    expect(readNotifications().events.filter(e => e.kind === 'flow.usage_hold')).toHaveLength(1)
+    expect(ports.send).not.toHaveBeenCalled()
+    const open = step(ports, { now, readUsage: () => ({ readAt: now, primary: { usedPercent: 89 } }) })
+    expect(open.state.pending).toBeNull()
+    expect(open.status).toBe('applied')
+    expect(ports.send).toHaveBeenCalledTimes(1)
+  })
+
+  it('never resumes a manual pause and never checks usage by default or for Claude', () => {
+    const readUsage = vi.fn(() => null)
+    const ports = prepare()
+    step(ports, { readUsage })
+    expect(readUsage).not.toHaveBeenCalled()
+    setConfigValues({ codex_reserve_percent: 10 })
+    const other = prepare('cc')
+    step(other, { readUsage })
+    expect(other.send).toHaveBeenCalledOnce()
+    expect(readUsage).not.toHaveBeenCalled()
+    const guarded = prepare()
+    step(guarded, { readUsage })
+    pauseFlow('run-1')
+    expect(step(guarded, { readUsage }).state.state).toBe('paused')
+    expect(readUsage).toHaveBeenCalledOnce()
+    expect(guarded.send).not.toHaveBeenCalled()
   })
 })

@@ -3,6 +3,11 @@
 // Generic tmux probing comes from core/tmux.ts; this file encodes only policy.
 
 import { spawnTmux, execTmux, exactSession, sessionExists, windowByName, windowIds } from '../../core/tmux.js'
+import { multiplexerName } from '../../utils/display.js'
+
+export function launchErrorText(err: unknown): string {
+  return `${multiplexerName()} launch error: ${err instanceof Error ? err.message : String(err)}\n`
+}
 
 function isTuiCommand(command: string): boolean {
   return command === 'node' || command === 'reevesagents'

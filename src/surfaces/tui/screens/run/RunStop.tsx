@@ -11,7 +11,7 @@ import { openReeves, stopRun } from '../../../../core/runtime.js'
 import { translatePhrase } from '../../../../i18n/catalog.js'
 
 export function RunStop() {
-  const { selectedRunId, pop, resetStack } = useRouter()
+  const { selectedRunId, setSelectedRunId, setSelectedAgentId, pop, resetStack } = useRouter()
   const { toast } = useToast()
   const { t, language } = useLanguage()
 
@@ -36,19 +36,26 @@ export function RunStop() {
     )
   }
 
+  // The run has left the live list, so a kept selection would point at a missing record.
+  function openHistory(): void {
+    setSelectedRunId(null)
+    setSelectedAgentId(null)
+    resetStack('RunHistory')
+  }
+
   function handleConfirm(): void {
     if (!run) return
     try {
       if (run.status === 'ended' || run.ended_at !== null) {
         archiveAndRemoveRun(run.id, 'ended')
         toast(t('runStop.deletedToast', { name: run.name }), 'info')
-        resetStack('RunHistory')
+        openHistory()
         return
       }
       try { openReeves(selectedRunId!) } catch { /* no attached tmux client */ }
       stopRun(selectedRunId!)
       toast(t('history.movedToast', { name: run.name }), 'info')
-      resetStack('RunHistory')
+      openHistory()
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), 'error')
     }

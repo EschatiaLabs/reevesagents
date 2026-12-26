@@ -7,13 +7,13 @@ export function registerConfig(program: Command): void {
   program
     .command('config [key] [value]')
     .description(`show config, get one value, or set one (keys: ${CONFIG_FIELDS.map(field => field.key).join(', ')})`)
-    .option('--json', 'output JSON for show or get')
+    .option('--json', 'output JSON')
     .action((key: string | undefined, value: string | undefined, opts) => {
       try {
         if (key !== undefined && value !== undefined) {
           const cfg = setConfigValues({ [key]: parseConfigValue(key, value) })
           const saved = cfg.global as unknown as Record<string, unknown>
-          console.log(`${key} = ${String(saved[key])}`)
+          console.log(opts.json ? JSON.stringify(saved[key]) : `${key} = ${String(saved[key])}`)
           return
         }
         const cfg = loadConfig()

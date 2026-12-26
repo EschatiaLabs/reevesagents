@@ -44,5 +44,7 @@ export function isAllowedOrigin(originHeader: string | undefined, port: number):
   }
   const host = stripBrackets(url.hostname).toLowerCase()
   if (!LOOPBACK_HOSTS.has(host)) return false
-  return url.port === String(port)
+  const effectivePort =
+    url.port || (url.protocol === 'http:' ? '80' : url.protocol === 'https:' ? '443' : '')
+  return effectivePort === String(port)
 }

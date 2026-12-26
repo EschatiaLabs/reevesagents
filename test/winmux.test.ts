@@ -1,8 +1,13 @@
 // Pure unit tests for src/core/winmux.ts — runnable on every platform.
+import { EventEmitter } from 'node:events'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  attachResizeListener,
+  bindAttachSocketCleanup,
+  detachAttachClient,
   expandFormat,
+  formatWindowList,
   isStreamingCommand,
   nextWindowIndex,
   parseArgs,
@@ -12,6 +17,8 @@ import {
   translateKeys,
   winmuxPipeName,
   winmuxStatePath,
+  type AttachClientEntry,
+  type AttachSocketLike,
   type WMSession,
 } from '../src/core/winmux.js'
 
@@ -120,6 +127,27 @@ describe('formats', () => {
   })
 })
 
+describe('window list', () => {
+  const s = mkSession({
+    name: 'run',
+    windows: [{ id: '@1', name: 'claude', index: 1 }, { id: '@0', name: 'reeves', index: 0 }],
+    current: '@1',
+  })
+
+  it('lists windows by index and marks the current one', () => {
+    expect(formatWindowList(s, 80)).toBe('[run] 0:reeves 1:claude*')
+  })
+
+  it('moves the mark when the current window changes', () => {
+    expect(formatWindowList({ ...s, currentWindowId: '@0' }, 80)).toBe('[run] 0:reeves* 1:claude')
+  })
+
+  it('cuts the text to the terminal width', () => {
+    expect(formatWindowList(s, 12)).toBe('[run] 0:reev')
+    expect(formatWindowList(s, 0)).toBe('')
+  })
+})
+
 describe('keys', () => {
   it('translates names, C-chars, and passes other tokens literally', () => {
     expect(translateKeys(['Enter'], false)).toBe('\r')
@@ -155,5 +183,129 @@ describe('misc', () => {
     expect(winmuxStatePath('C:\\tmp')).toContain('winmux.json')
     expect(winmuxPipeName('C:\\tmp')).toMatch(/^\\\\\.\\pipe\\reeves-winmux-[0-9a-f]{12}$/)
     expect(winmuxPipeName('C:\\tmp')).not.toBe(winmuxPipeName('C:\\other'))
+  })
+})
+
+describe('attachResizeListener', () => {
+  it('sends initial and subsequent resize frames when stdout is a TTY and detaches cleanly', () => {
+    const writes: string[] = []
+    const socket = { destroyed: false, write: (chunk: string) => writes.push(chunk) }
+    const emitter = new EventEmitter()
+    const stdout = Object.assign(emitter, { isTTY: true, columns: 100, rows: 30 })
+
+    const detach = attachResizeListener(socket, stdout)
+    expect(writes).toEqual([JSON.stringify({ t: 'r', cols: 100, rows: 30 }) + '\n'])
+
+    stdout.columns = 140
+    stdout.rows = 45
+    stdout.emit('resize')
+    expect(writes).toEqual([
+      JSON.stringify({ t: 'r', cols: 100, rows: 30 }) + '\n',
+      JSON.stringify({ t: 'r', cols: 140, rows: 45 }) + '\n',
+    ])
+
+    detach()
+    stdout.columns = 80
+    stdout.rows = 24
+    stdout.emit('resize')
+    expect(writes).toHaveLength(2)
+  })
+
+  it('does not send frames or register a listener when stdout is not a TTY', () => {
+    const writes: string[] = []
+    const socket = { destroyed: false, write: (chunk: string) => writes.push(chunk) }
+    const emitter = new EventEmitter()
+    const stdout = Object.assign(emitter, { isTTY: false, columns: 100, rows: 30 })
+
+    const detach = attachResizeListener(socket, stdout)
+    expect(emitter.listenerCount('resize')).toBe(0)
+    stdout.emit('resize')
+    expect(writes).toEqual([])
+    detach()
+  })
+
+  it('reserves the status row in every resize frame', () => {
+    const writes: string[] = []
+    const socket = { destroyed: false, write: (chunk: string) => writes.push(chunk) }
+    const emitter = new EventEmitter()
+    const stdout = Object.assign(emitter, { isTTY: true, columns: 100, rows: 30 })
+
+    const detach = attachResizeListener(socket, stdout, 1)
+    stdout.rows = 45
+    stdout.emit('resize')
+
+    expect(writes).toEqual([
+      JSON.stringify({ t: 'r', cols: 100, rows: 29 }) + '\n',
+      JSON.stringify({ t: 'r', cols: 100, rows: 44 }) + '\n',
+    ])
+    detach()
+  })
+})
+
+describe('attach lifecycle cleanup', () => {
+  class FakeSocket extends EventEmitter implements AttachSocketLike {
+    destroyed = false
+    destroy(): this {
+      this.destroyed = true
+      return this
+    }
+  }
+
+  it('removes the client and decrements session.attached on clean end/close', () => {
+    const s = mkSession({ name: 'run', attached: 1 })
+    const sock = new FakeSocket()
+    let clients: AttachClientEntry<FakeSocket>[] = [{ socket: sock, session: 'run' }]
+    bindAttachSocketCleanup(sock, () => {
+      clients = detachAttachClient(clients, [s], sock)
+    })
+
+    sock.emit('end')
+    sock.emit('close')
+
+    expect(clients).toHaveLength(0)
+    expect(s.attached).toBe(0)
+    expect(sock.destroyed).toBe(true)
+  })
+
+  it('does not decrement twice or below zero on error followed by close', () => {
+    const s = mkSession({ name: 'run', attached: 1 })
+    const sock = new FakeSocket()
+    let clients: AttachClientEntry<FakeSocket>[] = [{ socket: sock, session: 'run' }]
+    bindAttachSocketCleanup(sock, () => {
+      clients = detachAttachClient(clients, [s], sock)
+    })
+
+    sock.emit('error', new Error('reset'))
+    sock.emit('close')
+    sock.emit('end')
+
+    expect(clients).toHaveLength(0)
+    expect(s.attached).toBe(0)
+  })
+
+  it('keeps explicit detach idempotent when socket close fires afterward', () => {
+    const s = mkSession({ name: 'run', attached: 2 })
+    const sock1 = new FakeSocket()
+    const sock2 = new FakeSocket()
+    let clients: AttachClientEntry<FakeSocket>[] = [
+      { socket: sock1, session: 'run' },
+      { socket: sock2, session: 'run' },
+    ]
+    const detach = (sock: FakeSocket): void => {
+      clients = detachAttachClient(clients, [s], sock)
+    }
+    bindAttachSocketCleanup(sock1, () => detach(sock1))
+    bindAttachSocketCleanup(sock2, () => detach(sock2))
+
+    // Explicit detach of sock1 followed by its close event
+    detach(sock1)
+    sock1.emit('close')
+    expect(s.attached).toBe(1)
+    expect(clients).toHaveLength(1)
+
+    // Clean close of sock2
+    sock2.emit('close')
+    expect(s.attached).toBe(0)
+    expect(clients).toHaveLength(0)
   })
 })

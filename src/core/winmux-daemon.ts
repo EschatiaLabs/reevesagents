@@ -20,6 +20,8 @@ import {
   type Socket,
 } from 'node:net'
 import {
+  bindAttachSocketCleanup,
+  detachAttachClient,
   expandFormat,
   nextWindowIndex,
   paneCommandName,
@@ -162,13 +164,29 @@ function currentPane(clientOrSession: string): Pane | undefined {
   return w ? panes.get(w.paneId) : undefined
 }
 
+// {t:'w'} frame: the session's windows for the client's status line
+function windowListFrame(s: WMSession): string {
+  const w = { name: s.name, windows: s.windows, currentWindowId: currentWindow(s)?.id ?? '' }
+  return JSON.stringify({ t: 'w', w }) + '\n'
+}
+
+// a window was created or closed: grouped sessions share windows, so refresh every client
+function refreshWindowLists(): void {
+  for (const c of clients) {
+    const s = liveSession(c.session)
+    if (!s) continue
+    try { c.socket.write(windowListFrame(s)) } catch { /* socket gone */ }
+  }
+}
+
 function broadcastWindowChange(s: WMSession): void {
   const pane = currentPane(s.name)
   const payload = '\x1b[2J\x1b[H' + (pane?.ring ?? '')
   const frame = JSON.stringify({ t: 'o', d: Buffer.from(payload, 'utf8').toString('base64') }) + '\n'
+  const list = windowListFrame(s)
   for (const c of clients) {
     if (c.session === s.name) {
-      try { c.socket.write(frame) } catch { /* socket gone */ }
+      try { c.socket.write(frame + list) } catch { /* socket gone */ }
     }
   }
 }
@@ -219,6 +237,7 @@ async function mknewPane(shellCommand: string | null, cwd: string, _paneEnv: { T
     closePane(pane)
     killPaneRefs(pane.id)
     collectEmpty()
+    refreshWindowLists()
   })
   return pane
 }
@@ -331,6 +350,7 @@ async function handle(argv: string[], req: Request): Promise<Reply | { streamSes
         }
       }
       if (!bools.has('d')) s.currentWindowId = win.id
+      refreshWindowLists()
       if (bools.has('P')) {
         const fmt = strs.F || '#{session_name}:#{window_index}'
         return { code: 0, stdout: expandFormat(fmt, fmtContext(s, win, pane.id)) + '\n', stderr: '' }
@@ -380,6 +400,7 @@ async function handle(argv: string[], req: Request): Promise<Reply | { streamSes
       closePane(panes.get(w.paneId)!)
       killPaneRefs(w.paneId)
       collectEmpty()
+      refreshWindowLists()
       return { code: 0, stdout: '', stderr: '' }
     }
 
@@ -555,12 +576,7 @@ function killSession(s: WMSession): void {
 }
 
 function detachClients(socket: Socket): void {
-  const c = clients.find(x => x.socket === socket)
-  if (!c) return
-  const s = liveSession(c.session)
-  if (s && s.attached > 0) s.attached--
-  clients = clients.filter(x => x !== c)
-  try { socket.destroy() } catch { /* gone */ }
+  clients = detachAttachClient(clients, sessions, socket)
 }
 
 function handleStreamFrame(line: string, socket: Socket): void {
@@ -610,6 +626,7 @@ async function handleLine(line: string, socket: Socket): Promise<Reply | typeof 
     if (pane) {
       socket.write(JSON.stringify({ t: 'o', d: Buffer.from(pane.ring, 'utf8').toString('base64') }) + '\n')
     }
+    socket.write(windowListFrame(s))
     return STREAM_OPEN
   }
   if (result.stderr && !result.stderr.endsWith('\n')) result.stderr += '\n'
@@ -693,7 +710,7 @@ export async function runDaemon(): Promise<void> {
         })
       }
     })
-    socket.on('error', () => detachClients(socket))
+    bindAttachSocketCleanup(socket, () => detachClients(socket))
   })
   await new Promise<void>((resolve, reject) => {
     server!.once('listening', resolve)

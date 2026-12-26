@@ -340,6 +340,15 @@ export function nextWindowIndex(windows: WMWindow[]): number {
   return windows.reduce((max, w) => Math.max(max, w.index), -1) + 1
 }
 
+// Status line shown while attached, tmux style: '[run] 0:reeves 1:claude*'.
+// '*' marks the current window; the text is cut to the terminal width.
+export function formatWindowList(session: Pick<WMSession, 'name' | 'windows' | 'currentWindowId'>, cols: number): string {
+  const wins = [...session.windows].sort((a, b) => a.index - b.index)
+  const items = wins.map(w => `${w.index}:${w.name}${w.id === session.currentWindowId ? '*' : ''}`)
+  const text = `[${session.name}] ${items.join(' ')}`
+  return text.slice(0, Math.max(0, cols))
+}
+
 // pane_current_command: basename of the pane's spawned command's first token,
 // .exe stripped; 'cmd' for interactive panes (no shell-command given).
 export function paneCommandName(shellCommand: string | null): string {
@@ -349,4 +358,67 @@ export function paneCommandName(shellCommand: string | null): string {
   const token = quoted?.[1] ?? trimmed.split(/\s+/)[0] ?? ''
   const norm = token.replace(/\\/g, '/')
   return norm.slice(norm.lastIndexOf('/') + 1).replace(/\.exe$/i, '') || 'cmd'
+}
+
+export interface WinmuxResizeSocket {
+  destroyed?: boolean
+  write(_chunk: string): unknown
+}
+
+export interface WinmuxResizeStdout {
+  isTTY?: boolean
+  columns?: number
+  rows?: number
+  on(_event: 'resize', _listener: () => void): unknown
+  off(_event: 'resize', _listener: () => void): unknown
+}
+
+// Sends an initial resize frame and forwards subsequent stdout `resize` events
+// while attached to a TTY; returns a cleanup callback to detach the listener.
+export function attachResizeListener(socket: WinmuxResizeSocket, stdout: WinmuxResizeStdout, reservedRows = 0): () => void {
+  if (!stdout.isTTY) return () => {}
+  const sendResize = () => {
+    if (socket.destroyed) return
+    try {
+      const rows = Math.max(1, (stdout.rows ?? 24) - reservedRows)
+      socket.write(JSON.stringify({ t: 'r', cols: stdout.columns ?? 80, rows }) + '\n')
+    } catch { /* socket gone */ }
+  }
+  sendResize()
+  stdout.on('resize', sendResize)
+  return () => {
+    stdout.off('resize', sendResize)
+  }
+}
+
+// ---------------------------------------------------------------- attach lifecycle
+
+export interface AttachSocketLike {
+  on(_event: 'error' | 'end' | 'close', _listener: () => void): unknown
+  destroy(): unknown
+}
+
+export interface AttachClientEntry<S extends AttachSocketLike = AttachSocketLike> {
+  socket: S
+  session: string
+}
+
+export function bindAttachSocketCleanup(socket: Pick<AttachSocketLike, 'on'>, onDetach: () => void): void {
+  socket.on('error', onDetach)
+  socket.on('end', onDetach)
+  socket.on('close', onDetach)
+}
+
+export function detachAttachClient<S extends AttachSocketLike>(
+  clients: AttachClientEntry<S>[],
+  sessions: WMSession[],
+  socket: S,
+): AttachClientEntry<S>[] {
+  const client = clients.find(x => x.socket === socket)
+  if (!client) return clients
+  const session = sessions.find(s => s.name === client.session)
+  if (session && session.attached > 0) session.attached--
+  const next = clients.filter(x => x !== client)
+  try { socket.destroy() } catch { /* gone */ }
+  return next
 }

@@ -334,12 +334,12 @@ describe('buildCommand: extended providers', () => {
   })
 
   describe('rovo', () => {
-    it('launch command starts with acli', () => {
-      expect(buildCommand({ provider: 'rovo', permissions: 'ask', model: '' })).toEqual(['acli', 'rovodev', 'run'])
+    it('launches the Rovo CLI, not acli rovodev', () => {
+      expect(buildCommand({ provider: 'rovo', permissions: 'ask', model: '' })).toEqual(['rovo', 'run'])
     })
 
     it('skip permissions uses --yolo', () => {
-      expect(buildCommand({ provider: 'rovo', permissions: 'skip', model: '' })).toEqual(['acli', 'rovodev', 'run', '--yolo'])
+      expect(buildCommand({ provider: 'rovo', permissions: 'skip', model: '' })).toEqual(['rovo', 'run', '--yolo'])
     })
 
     it('has no launch model flag, so the model knob adds nothing', () => {

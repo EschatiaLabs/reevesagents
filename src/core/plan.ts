@@ -599,6 +599,8 @@ export function setItemStatus(plan: Plan, input: SetStatusInput): { plan: Plan, 
     const engineOwned = item.id === input.id && manualTargets(item.status).includes(input.status)
     if (!(intervened && engineOwned)) throw humanRefusal(item, input.status)
   }
+  // `block_reason` below is the engine's reason for the block this move ends. Kept, it would explain the next block by hand:
+  // a false `rounds_exhausted` incident, or an answered agent question that puts an item the owner parked back in work.
   const at = isoAt(input)
 
   if ((input.status === 'done' || input.status === 'skipped') && input.yes !== true) {
@@ -627,6 +629,7 @@ export function setItemStatus(plan: Plan, input: SetStatusInput): { plan: Plan, 
             ...entry,
             status: input.status,
             owner_action: deriveOwnerAction(input.status),
+            block_reason: null,
             updated_at: at,
             ...(input.status === 'done' ? { closed_by: 'operator' as const } : {}),
           }
@@ -644,6 +647,7 @@ export function setItemStatus(plan: Plan, input: SetStatusInput): { plan: Plan, 
           ...entry,
           status: input.status,
           owner_action: deriveOwnerAction(input.status),
+          block_reason: null,
           updated_at: at,
           ...(input.status === 'done' ? { closed_by: 'operator' as const } : {}),
         }

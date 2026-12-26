@@ -7,7 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createFlowState } from '../src/core/flow.js'
@@ -240,6 +240,26 @@ describe('the mark is best effort, and retried when it could not be written (blo
     expect(result.status).toBe('applied')
   })
 
+  it('marks a plan whose filename starts with two dots but stays inside the project', () => {
+    writeFileSync(join(repo, '..plan.md'), DOC, 'utf-8')
+    git('add', '--', '..plan.md')
+    git('commit', '-qm', 'docs: add a dot-dot plan')
+    const created = createPlan({ run_id: 'run-1', source_path: '..plan.md', text: DOC, now: NOW, at: AT })
+    const plan: Plan = {
+      ...created.plan,
+      items: created.plan.items.map(item => (item.id === 'P1.1' ? { ...item, status: 'reviewing' as const } : item)),
+    }
+    seed(plan, reviewingState())
+
+    const outcome = markPlanItems({ repo, source_path: plan.source_path, ids: ['P1.1'], plan, tree_clean: true })
+
+    expect(outcome.failures).toEqual([])
+    expect(outcome.marked).toEqual([{ id: 'P1.1', line: 3 }])
+    expect(readFileSync(join(repo, '..plan.md'), 'utf-8')).toContain('- [x] **P1.1** — first item')
+    expect(git('log', '-1', '--format=%s')).toBe('chore(flow): mark P1.1 done in the plan')
+    expect(git('status', '--porcelain')).toBe('')
+  })
+
   it('refuses a document outside the project, and says so', () => {
     const outside = join(root, 'elsewhere.md')
     writeFileSync(outside, DOC, 'utf-8')
@@ -262,6 +282,30 @@ describe('the mark is best effort, and retried when it could not be written (blo
     expect(again.marked).toEqual([])
     expect(again.already).toEqual(['P1.1'])
     expect(git('rev-parse', 'HEAD')).toBe(head)
+  })
+
+  it('restores the document and its index entry when the commit is rejected', () => {
+    seed(planWith(['P1.1', 'P1.2']), reviewingState())
+    // A hook that refuses every commit: `git add` has already staged the ticked document when the commit fails.
+    const hook = join(repo, '.git', 'hooks', 'pre-commit')
+    writeFileSync(hook, '#!/bin/sh\nexit 1\n', 'utf-8')
+    chmodSync(hook, 0o755)
+
+    const outcome = markPlanItems({
+      repo, source_path: DOC_PATH, ids: ['P1.1', 'P1.2'], plan: readPlan('run-1'), tree_clean: true,
+    })
+
+    // The ticked bytes are gone from the worktree and from the index, so a retry is not blocked by a dirty tree.
+    expect(document()).toBe(DOC)
+    expect(() => git('diff', '--exit-code')).not.toThrow()
+    expect(() => git('diff', '--cached', '--exit-code')).not.toThrow()
+    expect(git('status', '--porcelain')).toBe('')
+    expect(outcome.marked).toEqual([])
+    expect(outcome.sha).toBeNull()
+    expect(outcome.failures).toEqual([
+      { id: 'P1.1', reason: expect.stringContaining('git commit failed') },
+      { id: 'P1.2', reason: expect.stringContaining('git commit failed') },
+    ])
   })
 
   it('never ticks a line that belongs to another item', () => {

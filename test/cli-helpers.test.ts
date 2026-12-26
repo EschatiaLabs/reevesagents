@@ -67,6 +67,12 @@ describe.each(['run', 'agent'] as const)('resolve %s', kind => {
     expect(() => resolve(prefix)).toThrow('alpha-1')
     expect(() => resolve(prefix)).toThrow('alpha-22')
   })
+  it.each(['', ' '])('rejects the empty id %j even when only one record exists', id => {
+    rmSync(registry, { recursive: true, force: true })
+    writeRun(run('run', 'container'))
+    if (kind === 'agent') writeAgent(agent('only', 'solo'))
+    expect(() => resolve(id)).toThrow(`${kind} id is required`)
+  })
   it('rejects an unknown id', () => expect(() => resolve('missing')).toThrow(`${kind} not found: missing`))
 })
 

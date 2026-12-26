@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { archiveAndRemoveRun, writeRun, writeAgent } from '../../src/core/runs.js'
@@ -68,6 +68,24 @@ function makeAgent(id: string, runId: string, overrides: Partial<AgentRecord> = 
 describe('buildWebState', () => {
   it('returns no runs on empty state', () => {
     expect(buildWebState()).toEqual({ runs: [], history: [], approvals: [] })
+  })
+
+  it('shows the oldest pending approval of an agent on its tile', () => {
+    writeRun(makeRun('r1'))
+    writeAgent(makeAgent('planner', 'r1'))
+    const dir = join(tmpDir, 'runs', 'r1', 'approvals')
+    mkdirSync(dir, { recursive: true })
+    for (const [id, action, requested_at] of [
+      ['a1', 'deploy', '2026-01-01T00:01:00.000Z'],
+      ['a2', 'publish', '2026-01-01T00:05:00.000Z'],
+    ] as const) {
+      writeFileSync(join(dir, `${id}.json`), JSON.stringify({
+        id, run_id: 'r1', agent_id: 'planner', action, summary: action, details: {}, risk: 'medium', status: 'pending', requested_at,
+      }))
+    }
+
+    const tile = buildWebState({ liveTmuxTarget: () => true }).runs[0]!.terminals[0]!
+    expect(tile.attention).toEqual({ reason: 'approval', detail: 'deploy', since: '2026-01-01T00:01:00.000Z', source: 'approval' })
   })
 
   it('groups terminals under their run with monogram and provider color', () => {
@@ -306,5 +324,21 @@ describe('web flow badge', () => {
     expect(def.auth_mode).toBe('default')
     expect(tuned.effort).toBe('high')
     expect(tuned.auth_mode).toBe('api-key')
+  })
+
+  it('preserves Unicode letters in agent monograms and falls back for punctuation-only nicknames', () => {
+    writeRun(makeRun('r1'))
+    writeAgent(makeAgent('cjk', 'r1', { role: 'root', provider: 'codex', nickname: '分析' }))
+    writeAgent(makeAgent('ar', 'r1', { role: 'worker', provider: 'codex', nickname: 'أحمد' }))
+    writeAgent(makeAgent('accent', 'r1', { role: 'worker', provider: 'codex', nickname: 'Élodie' }))
+    writeAgent(makeAgent('expands', 'r1', { role: 'worker', provider: 'codex', nickname: 'aß' }))
+    writeAgent(makeAgent('punct', 'r1', { role: 'worker', provider: 'codex', nickname: '---' }))
+
+    const terminals = buildWebState({ liveTmuxTarget: () => true }).runs[0]!.terminals
+    expect(terminals.find(t => t.id === 'cjk')!.monogram).toBe('分析')
+    expect(terminals.find(t => t.id === 'ar')!.monogram).toBe('أح')
+    expect(terminals.find(t => t.id === 'accent')!.monogram).toBe('ÉL')
+    expect(terminals.find(t => t.id === 'expands')!.monogram).toBe('AS')
+    expect(terminals.find(t => t.id === 'punct')!.monogram).toBe('CO')
   })
 })

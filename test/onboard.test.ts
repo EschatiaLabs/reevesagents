@@ -96,4 +96,17 @@ describe('onboarding state', () => {
     expect(state.tmuxOk).toBe(false)
     expect(state.ready).toBe(false)
   })
+
+  it('returns skill, attachment, and verification results from one onboarding call', async () => {
+    wireEnv({ installed: new Set() })
+    const { buildOnboardingState, runOnboarding } = await import('../src/core/onboard.js')
+    const state = buildOnboardingState()
+    const result = await runOnboarding()
+    const document = { ...state, skills: result.skills, attached: result.attached, verify: result.verify }
+
+    expect(document.skills.length).toBe(3)
+    expect(document.attached).toEqual([])
+    expect(document.verify).toBeNull()
+    expect(document.ready).toBe(false)
+  })
 })

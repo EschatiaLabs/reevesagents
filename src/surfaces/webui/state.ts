@@ -3,6 +3,7 @@
 // Invariant: read-only. This never writes state and reuses the same registry the
 // TUI and CLI read, so the web UI is a viewer, not a second source of truth.
 
+import { usageText } from '../../core/codex-reserve.js'
 import {
   listRuns,
   listAgents,
@@ -149,8 +150,8 @@ export interface WebProvider {
 
 function monogram(nickname: string, provider: string): string {
   const base = (nickname || provider).trim()
-  const alnum = base.replace(/[^A-Za-z0-9]/g, '')
-  return (alnum.slice(0, 2) || provider.slice(0, 2)).toUpperCase()
+  const alnum = Array.from(base.replace(/[^\p{L}\p{N}]/gu, ''))
+  return Array.from((alnum.slice(0, 2).join('') || Array.from(provider).slice(0, 2).join('')).toUpperCase()).slice(0, 2).join('')
 }
 
 function webFlow(
@@ -175,7 +176,7 @@ function webFlow(
     status: badge.status,
     rounds: badge.rounds,
     max_rounds: badge.max_rounds,
-    label: view.label,
+    label: badge.usage_hold ? 'Codex · ' + (badge.usage_hold.remaining === null ? 'usage unknown' : badge.usage_hold.remaining + '% left · held') : view.label,
     attention: badge.attention,
     attention_label: flowAttentionText(t, badge),
     review_overdue: badge.review_overdue,
@@ -185,7 +186,7 @@ function webFlow(
     plan_label: view.plan_label,
     work_total: options.work?.total ?? 0,
     done_kind: doneKind,
-    detail: view.detail,
+    detail: badge.usage_hold ? usageText(badge.usage_hold) : view.detail,
   }
 }
 
@@ -198,8 +199,8 @@ export function buildWebState(options: WebStateOptions = {}): WebState {
   const pendingApprovals = listRunApprovals(undefined, 'pending')
   const pendingByAgent = new Map<string, (typeof pendingApprovals)[number]>()
   for (const approval of pendingApprovals) {
-    // One tile, one badge: the oldest pending request per agent wins.
-    if (!pendingByAgent.has(approval.agent_id)) pendingByAgent.set(approval.agent_id, approval)
+    // One tile, one badge: the oldest pending request per agent wins. The list is newest first, so the last write is the oldest.
+    pendingByAgent.set(approval.agent_id, approval)
   }
   const runs = listRuns().map<WebRun>(run => {
     runNameById.set(run.id, run.name)

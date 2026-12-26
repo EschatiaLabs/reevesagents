@@ -1,5 +1,44 @@
 # Changelog
 
+## [2.11.0](https://github.com/EschatiaLabs/reevesagents/compare/v2.10.0...v2.11.0) (2026-12-22)
+
+
+### Features
+
+* **cli:** add --json output to send, key, and interrupt ([#599](https://github.com/EschatiaLabs/reevesagents/issues/599)) ([d2a2e9a](https://github.com/EschatiaLabs/reevesagents/commit/d2a2e9a4af1cfadfac475617f59e6981ab0aadfe))
+* **cli:** add --json to stop and kill ([#567](https://github.com/EschatiaLabs/reevesagents/issues/567)) ([9666e78](https://github.com/EschatiaLabs/reevesagents/commit/9666e782cb643b509b5dabb206a080cc823088d3))
+* **cli:** add --status and --limit options to `reevesagents history` ([#583](https://github.com/EschatiaLabs/reevesagents/issues/583)) ([676e5bf](https://github.com/EschatiaLabs/reevesagents/commit/676e5bff86a3b4f0d24f40ed5713e7972f2da62b)), closes [#536](https://github.com/EschatiaLabs/reevesagents/issues/536)
+* **cli:** add --status and --provider filters to `reevesagents agents` ([#561](https://github.com/EschatiaLabs/reevesagents/issues/561)) ([4d9ab76](https://github.com/EschatiaLabs/reevesagents/commit/4d9ab768ca08810dd49e0392b4d120af2b4c18c5)), closes [#545](https://github.com/EschatiaLabs/reevesagents/issues/545)
+* **cli:** filter approvals by run and status ([#586](https://github.com/EschatiaLabs/reevesagents/issues/586)) ([f0006f9](https://github.com/EschatiaLabs/reevesagents/commit/f0006f9313d8c0a286dc7d27f085a32ac4d09a9f))
+* **cli:** filter providers by availability ([#576](https://github.com/EschatiaLabs/reevesagents/issues/576)) ([#578](https://github.com/EschatiaLabs/reevesagents/issues/578)) ([defe6c5](https://github.com/EschatiaLabs/reevesagents/commit/defe6c532d2e38a4d19529c213068c4162c67b78))
+* **cli:** filter runs by status and name ([#575](https://github.com/EschatiaLabs/reevesagents/issues/575)) ([#577](https://github.com/EschatiaLabs/reevesagents/issues/577)) ([b8e070a](https://github.com/EschatiaLabs/reevesagents/commit/b8e070aea43fe99a66120ea1e51088f2b7199ede))
+* **cli:** show the configuration of one saved preset ([#585](https://github.com/EschatiaLabs/reevesagents/issues/585)) ([6557f81](https://github.com/EschatiaLabs/reevesagents/commit/6557f81aa2615ff43ddaf152af3df8b4bf93418b))
+* **cli:** show which agents wait on a human in agents ([#645](https://github.com/EschatiaLabs/reevesagents/issues/645)) ([f0a3cc8](https://github.com/EschatiaLabs/reevesagents/commit/f0a3cc892a3cb4d98b4a0b4f384d485bb02ea0ed))
+* **cli:** show which providers honor --effort and --auth-mode ([#584](https://github.com/EschatiaLabs/reevesagents/issues/584)) ([9f841f9](https://github.com/EschatiaLabs/reevesagents/commit/9f841f9fedb887d9c3fb7d17f991dc0130febecf)), closes [#538](https://github.com/EschatiaLabs/reevesagents/issues/538)
+* **web:** check archived tmux terminals before opening them from History ([#568](https://github.com/EschatiaLabs/reevesagents/issues/568)) ([82e57e3](https://github.com/EschatiaLabs/reevesagents/commit/82e57e31eb7e29b7894aaaeb72687862565dbef2))
+
+
+### Bug Fixes
+
+* **cli:** accept provider aliases in attach and detach ([#532](https://github.com/EschatiaLabs/reevesagents/issues/532)) ([#573](https://github.com/EschatiaLabs/reevesagents/issues/573)) ([79be067](https://github.com/EschatiaLabs/reevesagents/commit/79be067d22bd3bbe6511a01b70ed04f69400d934))
+* **cli:** default wait --lines to peek_lines and update MCP guide ([#589](https://github.com/EschatiaLabs/reevesagents/issues/589)) ([40a63b6](https://github.com/EschatiaLabs/reevesagents/commit/40a63b67d569e48cc9b315749707a2e8ce04b9e7))
+* **cli:** include the failure reason in wait --json output ([#597](https://github.com/EschatiaLabs/reevesagents/issues/597)) ([77b0b2b](https://github.com/EschatiaLabs/reevesagents/commit/77b0b2b04612dc02f15288c29bf6a57bece8b99d))
+* **cli:** match notification runs by id prefix or name ([#587](https://github.com/EschatiaLabs/reevesagents/issues/587)) ([af3ecc6](https://github.com/EschatiaLabs/reevesagents/commit/af3ecc6d5117de8d60b895cc653b2dd1736842ba))
+* **cli:** report command failures without a fatal prefix ([#560](https://github.com/EschatiaLabs/reevesagents/issues/560)) ([c8d2f19](https://github.com/EschatiaLabs/reevesagents/commit/c8d2f19baaaaf0c6fe5cfb8b70266b84a0ef0b51))
+* **cli:** show winmux guidance in setup on native Windows ([#571](https://github.com/EschatiaLabs/reevesagents/issues/571)) ([50f09d8](https://github.com/EschatiaLabs/reevesagents/commit/50f09d847a3f1f36b9999b3b4791cd394d07b771))
+* **i18n:** translate the remaining TUI and Config labels ([#644](https://github.com/EschatiaLabs/reevesagents/issues/644)) ([73b8a30](https://github.com/EschatiaLabs/reevesagents/commit/73b8a30738d906af08da21f259689891a1d6f732))
+* **mcp:** accept provider aliases in the spawn tool ([#580](https://github.com/EschatiaLabs/reevesagents/issues/580)) ([c090d02](https://github.com/EschatiaLabs/reevesagents/commit/c090d02cbd3c3a3c0b6f68555c71565287375a0e)), closes [#526](https://github.com/EschatiaLabs/reevesagents/issues/526)
+* **mcp:** respect XDG_CONFIG_HOME for OpenCode config ([#590](https://github.com/EschatiaLabs/reevesagents/issues/590)) ([7ac7dc9](https://github.com/EschatiaLabs/reevesagents/commit/7ac7dc91d327cd3c27b465eba8c434d310d37f39))
+* **mcp:** update stop tool description to reference history tools ([#579](https://github.com/EschatiaLabs/reevesagents/issues/579)) ([0766126](https://github.com/EschatiaLabs/reevesagents/commit/07661261cfa2995daeeeb8a3c0c5e9294fbe7734))
+* **presets:** sort saved presets by normalized name ([#598](https://github.com/EschatiaLabs/reevesagents/issues/598)) ([bbcb13c](https://github.com/EschatiaLabs/reevesagents/commit/bbcb13c52c54229bab2584ad4c98388b625fae2e))
+* record effort and auth_mode only when supported by provider ([#564](https://github.com/EschatiaLabs/reevesagents/issues/564)) ([c3df992](https://github.com/EschatiaLabs/reevesagents/commit/c3df992d3a66d3681c4149175b4b5152163e8ffa))
+* **tui:** localize agent counts and pagination in Run History ([#591](https://github.com/EschatiaLabs/reevesagents/issues/591)) ([bbb5296](https://github.com/EschatiaLabs/reevesagents/commit/bbb5296b1aca97c7b41c781db4a1105cdac66496))
+* **tui:** localize the terminal resize message ([#574](https://github.com/EschatiaLabs/reevesagents/issues/574)) ([e290ff4](https://github.com/EschatiaLabs/reevesagents/commit/e290ff49d7ff9e054758bec83e9dec97227b9a60))
+* **tui:** translate the crash fallback in every locale ([#600](https://github.com/EschatiaLabs/reevesagents/issues/600)) ([6e747bd](https://github.com/EschatiaLabs/reevesagents/commit/6e747bd6ddeb5b4c883e8795d5132826d9b82532)), closes [#596](https://github.com/EschatiaLabs/reevesagents/issues/596)
+* **tui:** translate the default status bar key legend ([#602](https://github.com/EschatiaLabs/reevesagents/issues/602)) ([13d5e87](https://github.com/EschatiaLabs/reevesagents/commit/13d5e875d964a8c71b7953b40dcb450ae416c01e))
+* **web:** translate doctor check statuses ([#588](https://github.com/EschatiaLabs/reevesagents/issues/588)) ([6a2b96e](https://github.com/EschatiaLabs/reevesagents/commit/6a2b96e65679c0e987add10de50fd12914efb69c))
+* **webui:** stop the port fallback at 65535 ([#523](https://github.com/EschatiaLabs/reevesagents/issues/523)) ([62797c8](https://github.com/EschatiaLabs/reevesagents/commit/62797c8855dcff19dd9110c954bf599e8a75f5f7)), closes [#515](https://github.com/EschatiaLabs/reevesagents/issues/515)
+
 ## [2.10.0](https://github.com/EschatiaLabs/reevesagents/compare/v2.9.1...v2.10.0) (2026-12-19)
 
 
