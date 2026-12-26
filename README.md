@@ -287,7 +287,7 @@ Yes. Since 2.1.0 it runs natively on Windows 10 1809 and later through the built
 <details>
 <summary><b>Can I script it?</b></summary>
 
-Yes. `spawn`, `runs`, `agents`, `providers` and `doctor` accept `--json`, and `REEVES_REGISTRY` and `REEVES_CONFIG` keep a scripted run away from your own `~/.reeves`.
+Yes. List commands like `runs` and actions like `add` support `--json`. To check a command in your version, look for `--json` in its help (for example, `reevesagents add --help`). `REEVES_REGISTRY` and `REEVES_CONFIG` keep a scripted run away from your own `~/.reeves`.
 </details>
 
 <details>
