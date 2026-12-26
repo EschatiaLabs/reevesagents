@@ -9,7 +9,7 @@ Option brauchst: Das steht im [Online-Handbuch](https://reevesagents.com/de/docs
 ## Was ReevesAgents ist
 
 - Ein kostenloser, lokaler Arbeitsbereich, in dem deine KI-Coding-Agenten
-  (Claude Code, Codex, Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush,
+  (Claude Code, Codex, Hermes, Oh My Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush,
   Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
   Rovo CLI und weitere) Seite an Seite auf deiner Maschine arbeiten.
@@ -33,7 +33,7 @@ Option brauchst: Das steht im [Online-Handbuch](https://reevesagents.com/de/docs
 - Node.js 22.12 oder neuer.
 - tmux 3.0 oder neuer (auf nativem Windows nicht nötig; winmux kommt mit reevesagents).
 - Mindestens eine Provider-CLI installiert und angemeldet: Claude Code, Codex,
-  OpenCode, Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
+  OpenCode, Hermes, Oh My Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI oder
   Rovo CLI.

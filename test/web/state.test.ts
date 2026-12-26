@@ -6,7 +6,8 @@ import { archiveAndRemoveRun, writeRun, writeAgent } from '../../src/core/runs.j
 import { createFlowState } from '../../src/core/flow.js'
 import { saveFlow } from '../../src/core/flow-store.js'
 import { reconcileFlowIncidents } from '../../src/core/flow-incidents.js'
-import type { FlowDecision, FlowObservations } from '../../src/core/flow.js'
+import { usageText, type UsageHold } from '../../src/core/codex-reserve.js'
+import type { FlowDecision, FlowObservations, FlowState } from '../../src/core/flow.js'
 import { buildWebState, listWebProviders } from '../../src/surfaces/webui/state.js'
 import { PROVIDERS } from '../../src/core/providers.js'
 import { providerColor, providerDisplayName } from '../../src/utils/display.js'
@@ -187,7 +188,7 @@ describe('listWebProviders', () => {
 })
 
 describe('web flow badge', () => {
-  function seedFlow(overrides: { state?: 'idle' | 'reviewing' | 'fixing' | 'escalated' | 'done', rounds?: number, review_started_at?: number | null } = {}): void {
+  function seedFlow(overrides: { state?: 'idle' | 'reviewing' | 'fixing' | 'escalated' | 'done', rounds?: number, review_started_at?: number | null, pending?: FlowState['pending'] } = {}): void {
     const flow = {
       ...createFlowState({
         run_id: 'r1',
@@ -289,6 +290,37 @@ describe('web flow badge', () => {
     expect(overdue.attention).toBe('review_timeout')
     expect(overdue.review_overdue).toBe(true)
     expect(overdue.attention_label).toBe('review timed out')
+  })
+
+  it('translates a Codex usage hold and keeps English as it was', () => {
+    writeRun(makeRun('r1'))
+    writeAgent(makeAgent('planner', 'r1', { role: 'root' }))
+    const checked = Date.parse('2026-01-01T00:00:00.000Z')
+    const reset = Date.parse('2026-01-01T05:00:00.000Z')
+    const card = (language: 'en' | 'de', usage_hold?: UsageHold) => {
+      seedFlow({ state: 'reviewing', rounds: 2, pending: usage_hold
+        ? { op_id: 'op', kind: 'request_review', target: 'review', head: null, spec_id: null, at: checked, usage_hold }
+        : null })
+      return buildWebState({ liveTmuxTarget: () => true, language, now: checked }).runs[0]!.flow!
+    }
+    const unknown: UsageHold = { reason: 'unknown', remaining: null, reset: null, checked, reserve: 10 }
+    const reserve: UsageHold = { reason: 'reserve', remaining: 5, reset, checked, reserve: 10 }
+
+    expect(card('en', unknown)).toMatchObject({ label: 'Codex · usage unknown', detail: usageText(unknown) })
+    expect(card('en', reserve)).toMatchObject({ label: 'Codex · 5% left · held', detail: usageText(reserve) })
+    expect(card('de', unknown)).toMatchObject({
+      label: 'Codex · Nutzung unbekannt',
+      detail: 'Codex · Nutzung unbekannt · geprüft 2026-01-01T00:00:00.000Z',
+    })
+    expect(card('de', reserve)).toMatchObject({
+      label: 'Codex · 5% übrig · zurückgehalten',
+      detail: 'Codex · 5% übrig (Reserve 10%) · Zurücksetzung 2026-01-01T05:00:00.000Z · geprüft 2026-01-01T00:00:00.000Z',
+    })
+    for (const hold of [unknown, reserve]) {
+      const { label, detail } = card('de', hold)
+      expect(`${label} ${detail}`).not.toMatch(/usage unknown|% left|\bheld\b|\bresets\b|\bchecked\b|\{\{/)
+    }
+    expect(card('de')).toMatchObject({ label: 'Flow: Review (2/6)', detail: null })
   })
 
   it('is derived on every snapshot and never written into the run record', () => {

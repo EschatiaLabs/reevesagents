@@ -423,9 +423,32 @@ describe('handleAgentMcpTool', () => {
     })
   })
 
+  const TOOL_DESCRIPTION_BUDGET = 20934
+
+  describe('multiplexer wording', () => {
+    const originalPlatform = process.platform
+    afterEach(() => {
+      Object.defineProperty(process, 'platform', { value: originalPlatform, configurable: true })
+      vi.resetModules()
+    })
+
+    // The text is built at module load, so the platform is set before a fresh import.
+    it.each([['win32', 'winmux'], ['linux', 'tmux'], ['darwin', 'tmux']])('names the %s multiplexer as %s', async (platform, name) => {
+      Object.defineProperty(process, 'platform', { value: platform, configurable: true })
+      vi.resetModules()
+      const { MCP_TOOLS, MCP_INSTRUCTIONS, readMcpResource } = await import('../src/surfaces/mcp/server.js')
+      const texts = ['spawn', 'kill', 'stop', 'list', 'open', 'doctor', 'reap'].map(tool => MCP_TOOLS.find(t => t.name === tool)!.description)
+      texts.push(MCP_INSTRUCTIONS, readMcpResource('reevesagents://guide').text)
+      for (const text of texts) expect(text).toMatch(new RegExp(`\\b${name}\\b`))
+      expect(JSON.stringify(MCP_TOOLS).length).toBeLessThanOrEqual(TOOL_DESCRIPTION_BUDGET)
+      if (name === 'winmux') expect(JSON.stringify([MCP_TOOLS, texts])).not.toMatch(/\btmux\b/i)
+      else expect(JSON.stringify([MCP_TOOLS, texts])).not.toContain('winmux')
+    })
+  })
+
   describe('tool description size', () => {
-    // 20916 characters over 40 tools, measured on this tree. It is up from 20884 because #662 made the
-    // run_id description of spawn say when the session run is used, from 20851 because #695 added
+    // 20934 characters over 40 tools on Windows, 20916 elsewhere, measured on this tree. It is up from 20884 because
+    // #662 made the run_id description of spawn say when the session run is used, from 20851 because #695 added
     // the status and limit filters to list_history, from 20818 because #686 added
     // the kind and severity filters to list_notifications, and from 20789 because #685 added
     // the risk filter to list_approvals. Before that it went up from 20471 because #376
@@ -433,12 +456,10 @@ describe('handleAgentMcpTool', () => {
     // review_evidence_retries, dispatch_confirm_seconds, agent_pulse_ms); get_config now points at
     // set_config instead of listing fields, which pays back part of it. The budget is that measured
     // size, so any growth fails the test and the number has to be raised on purpose.
-    const BUDGET = 20916
-
     // Every attached host pays for these on every session. Raise the budget on purpose, not by accident.
     it('keeps the serialized tool list within its budget', async () => {
       const { MCP_TOOLS } = await import('../src/surfaces/mcp/server.js')
-      expect(JSON.stringify(MCP_TOOLS).length).toBeLessThanOrEqual(BUDGET)
+      expect(JSON.stringify(MCP_TOOLS).length).toBeLessThanOrEqual(TOOL_DESCRIPTION_BUDGET)
     })
 
     it('documents that stop archives runs to history instead of delete_run', async () => {
