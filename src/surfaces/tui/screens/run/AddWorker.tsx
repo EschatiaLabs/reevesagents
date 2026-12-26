@@ -19,7 +19,7 @@ import { readRun } from '../../../../core/runs.js'
 import { spawnWorker } from '../../../../core/runtime.js'
 import { PROVIDERS, providerSupportsAuthMode, providerSupportsEffort, coerceExtraArgs } from '../../../../core/providers.js'
 import { modelDisplayName } from '../../../../core/model-catalog.js'
-import { modelBadgeLabel, modelColor, providerColor, providerDisplayName } from '../../../../utils/display.js'
+import { modelBadgeLabel, modelColor, multiplexerText, providerColor, providerDisplayName } from '../../../../utils/display.js'
 import type { Permissions, Provider, AuthMode, Effort } from '../../../../core/types.js'
 
 const PERMISSIONS_VALUES: Permissions[] = ['ask', 'skip']
@@ -63,7 +63,7 @@ export function AddWorker() {
   const options = useModelOptions(draft.provider)
   const fields: Field[] = (() => {
     const list: Field[] = [
-      { kind: 'text', id: 'nickname', label: 'Nickname', value: draft.nickname, helpText: 'tmux window name; letters, digits, dashes', required: true },
+      { kind: 'text', id: 'nickname', label: 'Nickname', value: draft.nickname, helpText: multiplexerText('tmux window name; letters, digits, dashes'), required: true },
       { kind: 'picker', id: 'provider', label: 'Provider', current: draft.provider, values: PROVIDERS, display: providerDisplayName(draft.provider) },
       {
         kind: 'picker',

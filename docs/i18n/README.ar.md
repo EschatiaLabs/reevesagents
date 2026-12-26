@@ -1,5 +1,12 @@
 <p align="center"><a href="https://reevesagents.com/ar/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: شغّل مساعدي البرمجة بالذكاء الاصطناعي معًا"></a></p>
 
+<h1 align="center">المشروع المجاني ومفتوح المصدر &lrm;#1 لتشغيل ذكاء اصطناعي من خلال آخر</h1>
+
+<p align="center">
+  يمكن لـ Claude Code وCodex وKimi وOpenCode وHermes و22 وكيل برمجة آخر أن يشغّل بعضها بعضًا عبر MCP.<br>
+  <b>أو شغّلها جنبًا إلى جنب من خلال CLI أو TUI أو Web UI أو MCP.</b>
+</p>
+
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dt/reevesagents" alt="إجمالي التنزيلات من npm" /></a>
@@ -46,7 +53,7 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
@@ -58,10 +65,10 @@
 [English](../../README.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [简体中文](README.zh-Hans.md) · **العربية**
 
 ReevesAgents مساحة عمل محلية لأدوات CLI للبرمجة بالذكاء الاصطناعي. يشغّل
-Claude Code وCodex وOpenCode وHermes وKimi وDeepSeek وQwen وPi وAider
+Claude Code وCodex وOpenCode وHermes وOh My Hermes (`omh`) وKimi وDeepSeek وQwen وPi وAider
 وGemini CLI وAntigravity CLI وCline CLI وCrush وGoose وKilo Code وLetta Code وMistral Vibe
 وGrok Build وKiro CLI وFactory Droid وQoder CLI وWarp وJunie CLI
-وGitHub Copilot CLI وCursor CLI وRovo Dev CLI وغيرها من أدوات CLI للمزوّدين
+وGitHub Copilot CLI وCursor CLI وRovo CLI وغيرها من أدوات CLI للمزوّدين
 جنبًا إلى جنب داخل tmux. تستطيع استخدامه أداة CLI/TUI/Web UI عادية، أو ربط خادم
 MCP الاختياري الخاص به حتى يتمكن وكيل واحد من إنشاء البقية وقراءة مخرجاتهم
 وتوجيههم وإيقافهم.
@@ -69,6 +76,11 @@ MCP الاختياري الخاص به حتى يتمكن وكيل واحد من 
 يبقى تسجيل الدخول إلى كل مزوّد داخل أداة CLI الخاصة به. ويحفظ ReevesAgents حالته
 في بضعة ملفات JSON صِرفة تحت `~/.reeves`، ولا يعمل إلا حين تستخدمه أنت أو أداة CLI
 مربوطة به.
+
+يفتح Oh My Hermes (`omh`) واجهة TUI خاصة به، ويُضبط النموذج وسياسة الموافقات
+من داخل OMH نفسه. ولا يلصق ReevesAgents أي مهمة أولية لـ OMH ولا يضغط Enter عند
+التشغيل: اكتب المهمة بنفسك في اللوحة، أو أرسلها صراحةً بالأمر
+`reevesagents send <agent-id> "text"` ثم `reevesagents key <agent-id> enter`.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="لوحة قائدة بإطار ذهبي تتصل بخيوط ذهبية رفيعة بثماني لوحات زجاجية مضيئة، لوحة لكل أداة في التشغيلة">
 
@@ -135,8 +147,8 @@ Ollama نماذج محلية أو سحابية من الطرفية. يستدعي
 <details>
 <summary><strong>التثبيت</strong></summary>
 
-يحتاج ReevesAgents إلى Node.js `22.12+` وtmux `3.0+`، وأداة CLI مدعومة واحدة على
-الأقل من أحد المزوّدين، مثبّتة ومسجَّل الدخول فيها. ويعمل على macOS وLinux وWSL.
+يحتاج ReevesAgents إلى Node.js `22.12+` وtmux `3.0+` على macOS وLinux وWSL، وأداة CLI مدعومة واحدة على
+الأقل من أحد المزوّدين، مثبّتة ومسجَّل الدخول فيها. ويعمل Windows 10 الإصدار 1809 أو أحدث أصلًا عبر أداة winmux المدمجة، ولا يحتاج إلى tmux.
 
 ```sh
 # Homebrew
@@ -200,6 +212,7 @@ reevesagents doctor
 | `agents [run-id]` | يسرد الوكلاء في كل التشغيلات أو داخل تشغيلة واحدة. |
 | `open <id>` | ينتقل إلى نافذة tmux لتشغيلة أو لوكيل. |
 | `peek <agent-id>` | يطبع أحدث مخرجات وكيل واحد. |
+| `wait <agent-id>` | ينتظر حتى يصبح وكيل واحد خاملًا، ثم يطبع أحدث مخرجاته. |
 | `send <agent-id> <text...>` | يلصق نصًا في وكيل من دون إرساله. |
 | `key <agent-id> <key>` | يرسل `enter` أو `escape` أو الأسهم أو `tab` أو `space` أو `backspace` أو `ctrl-c`. |
 | `interrupt <agent-id>` | يرسل Ctrl-C إلى وكيل واحد. |
@@ -219,9 +232,12 @@ reevesagents doctor
 | `mcp` | يشغّل خادم MCP عبر stdio. تشغّله الأدوات المضيفة بنفسها. |
 | `config [key] [value]` | يعرض الإعدادات القابلة للتعديل أو يغيّرها. |
 | `presets` | يسرد الإعدادات المسبقة المحفوظة للتشغيلات. |
+| `show-preset <name>` | يعرض الوكلاء المضبوطين في إعداد مسبق محفوظ. |
 | `save-preset` | يحفظ تشغيلة حية إعدادًا مسبقًا. |
 | `start-preset` | يبدأ تشغيلة من إعداد مسبق. |
 | `delete-preset` | يحذف إعدادًا مسبقًا. |
+| `flow` | يشغّل مسار التطوير والمراجعة والإصلاح لتشغيلة (`start` و`status` و`tick`). |
+| `notifications` | يعرض سجل الإشعارات: أحدث الأحداث أولًا (`list` و`read`). |
 | `delete` | يحذف سجل وكيل واحد منتهٍ. يتطلب تأكيدًا. |
 | `delete-run` | يحذف تشغيلة منتهية ويؤرشفها. يتطلب تأكيدًا. |
 | `history` | يسرد التشغيلات المؤرشفة. |

@@ -116,7 +116,7 @@ para uma lista legível por máquina). Qualquer alias serve como fornecedor numa
 | `junie`    | Junie CLI          | `junie cli`, `junie-cli`, `jetbrains junie`    |
 | `copilot`  | GitHub Copilot CLI | `copilot cli`, `copilot-cli`, `github copilot` |
 | `cursor`   | Cursor CLI         | `cursor cli`, `cursor-cli`, `cursor-agent`     |
-| `rovo`     | Rovo Dev CLI       | `rovo dev`, `rovo-dev`, `rovodev`              |
+| `rovo`     | Rovo CLI           | `rovo-cli`, `rovo dev`, `rovo-dev`, `rovodev`  |
 
 ## Observar e orientar agentes em execução
 

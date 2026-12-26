@@ -25,6 +25,7 @@ import {
   nowMs,
   readAgent,
   readRun,
+  removeAgent,
   removeRun,
   updateAgent,
   updateRun,
@@ -481,6 +482,7 @@ function createAgentWindow(
   const permissions = config.permissions ?? cfg.global.default_permissions
   const shellCommand = terminalShellCommand(config, permissions)
   const nickname = config.nickname || providerDisplayName(config.provider)
+  const previousWindows = new Set(driver.tmux(['list-windows', '-t', `=${tmuxSession}`, '-F', '#{window_id}']).trim().split(/\s+/))
   const output = driver.tmux([
     'new-window',
     '-d',
@@ -495,11 +497,30 @@ function createAgentWindow(
     workingDir,
     shellCommand,
   ])
-  const agent = newAgentRecord(id, runId, tmuxSession, role, config, workingDir, parseTmuxIds(output), permissions)
-  if (driver === realDriver && process.platform !== 'win32') agent.terminal_identity = terminalIdentity(agent)
-  writeAgent(agent)
-  sendDelayedStartupInput(driver, agent, config, readyDelayMs)
-  return agent
+  let windowId: string | undefined
+  try {
+    const ids = parseTmuxIds(output)
+    windowId = ids.windowId
+    const agent = newAgentRecord(id, runId, tmuxSession, role, config, workingDir, ids, permissions)
+    if (driver === realDriver && process.platform !== 'win32') agent.terminal_identity = terminalIdentity(agent)
+    writeAgent(agent)
+    sendDelayedStartupInput(driver, agent, config, readyDelayMs)
+    return agent
+  } catch (err) {
+    try {
+      const created = driver.tmux(['list-windows', '-t', `=${tmuxSession}`, '-F', '#{window_id}'])
+        .trim().split(/\s+/).filter(id => /^@\d+$/.test(id) && !previousWindows.has(id))
+      // A partial metadata response can still identify our window. With no id,
+      // only use a single new window; do not choose between concurrent launches.
+      windowId ??= output.trim().match(/^@\d+\b/)?.[0]
+      const target = windowId
+        ? created.includes(windowId) ? windowId : undefined
+        : created.length === 1 ? created[0] : undefined
+      if (target) driver.tmux(['kill-window', '-t', target])
+    } catch { /* preserve the launch error if the server has disappeared */ }
+    try { removeAgent(runId, id) } catch { /* preserve the launch error */ }
+    throw err
+  }
 }
 
 function validateAgents(configs: AgentLaunchConfig[], available: Record<Provider, boolean>): void {
@@ -731,6 +752,26 @@ export function spawnWorker(request: SpawnWorkerRequest, options: RuntimeOptions
     request.ready_delay_ms ?? cfg.global.ready_delay_ms,
     driver,
   )
+}
+
+export function spawnWorkers(requests: SpawnWorkerRequest[], options: RuntimeOptions = {}): AgentRecord[] {
+  const driver = options.driver ?? realDriver
+  const agents: AgentRecord[] = []
+  try {
+    for (const request of requests) agents.push(spawnWorker(request, options))
+    return agents
+  } catch (err) {
+    for (const agent of agents.reverse()) {
+      try {
+        if (windowInSession(driver, agent.tmux_session, agent.tmux_window_id)) {
+          driver.tmux(['kill-window', '-t', agent.tmux_window_id])
+        }
+      } catch { /* continue rolling back the rest of the batch */ }
+      lastPasteAtByPane.delete(agent.tmux_pane_id)
+      try { removeAgent(agent.run_id, agent.id) } catch { /* preserve the launch error */ }
+    }
+    throw err
+  }
 }
 
 export function openReeves(runId: string, options: RuntimeOptions = {}): void {
@@ -988,6 +1029,103 @@ export function waitForAgentIdle(
     if (driver === realDriver) sleepSync(pause)
     else driver.delay(() => {}, pause)
   }
+}
+
+export interface RunWaitEntry {
+  agent_id: string
+  state: WaitState
+  reason?: string
+  // The last n lines, read once when the agent resolved: on idle the tail the caller waited for,
+  // on timeout the tail it saw at the deadline.
+  output: string
+}
+
+export interface RunWaitResult {
+  entries: RunWaitEntry[]
+  // The worst state across agents, in exit-code order: gone beats no_detector, which beats
+  // timeout, which beats idle. A script that reads the exit code gets the most serious reason.
+  state: WaitState
+}
+
+const WAIT_STATE_ORDER: Record<WaitState, number> = { idle: 0, timeout: 1, no_detector: 2, gone: 3 }
+
+// Block until every live agent in a run is idle, under one shared deadline, then read each tail
+// once. A script that starts a team with `spawn` calls this once instead of `wait` per agent and
+// gets a single answer for the whole run; each agent still resolves the moment it goes idle.
+export function waitForRunIdle(
+  runId: string,
+  options: { timeoutSeconds?: number, lines?: number, intervalMs?: number, driver?: RuntimeDriver } = {},
+): RunWaitResult {
+  const driver = options.driver ?? realDriver
+  const timeoutSeconds = Number.isFinite(options.timeoutSeconds) && (options.timeoutSeconds as number) >= 0
+    ? Math.floor(options.timeoutSeconds as number)
+    : WAIT_DEFAULT_TIMEOUT_SECONDS
+  const lines = Number.isFinite(options.lines) && (options.lines as number) > 0
+    ? Math.floor(options.lines as number)
+    : loadConfig().global.peek_lines
+  const intervalMs = Number.isFinite(options.intervalMs) && (options.intervalMs as number) > 0
+    ? Math.floor(options.intervalMs as number)
+    : WAIT_POLL_MS
+
+  const entries: RunWaitEntry[] = []
+  const pending: AgentRecord[] = []
+  for (const agent of listAgents(runId)) {
+    if (agent.ended_at) {
+      // A finished agent's pane is gone by design, not a failure: waiting
+      // only covers agents that are still alive.
+      continue
+    }
+    if (agent.headless || !agent.tmux_pane_id) {
+      entries.push({ agent_id: agent.id, state: 'no_detector', reason: 'agent is headless - it has no pane to watch', output: '' })
+      continue
+    }
+    if (!providerHasBusyDetector(agent.provider)) {
+      entries.push({
+        agent_id: agent.id,
+        state: 'no_detector',
+        reason: `${providerDisplayName(agent.provider)} has no verified busy signal, so idle cannot be observed`,
+        output: '',
+      })
+      continue
+    }
+    pending.push(agent)
+  }
+
+  const deadline = Date.now() + timeoutSeconds * 1000
+  while (pending.length > 0) {
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const agent = pending[i]!
+      const state = paneBusy(agent.id, { driver })
+      if (state === 'idle') {
+        entries.push({ agent_id: agent.id, state: 'idle', output: peekAgent(agent.id, lines, { driver }) })
+        pending.splice(i, 1)
+        continue
+      }
+      if (paneDiagnosis(agent.id) === 'stale_pane') {
+        entries.push({ agent_id: agent.id, state: 'gone', reason: 'agent pane no longer exists (the run may have been stopped)', output: '' })
+        pending.splice(i, 1)
+        continue
+      }
+    }
+    if (pending.length === 0) break
+    const now = Date.now()
+    if (now >= deadline) {
+      for (const agent of pending) {
+        entries.push({ agent_id: agent.id, state: 'timeout', output: peekAgent(agent.id, lines, { driver }) })
+      }
+      pending.length = 0
+      break
+    }
+    const pause = Math.min(intervalMs, deadline - now)
+    if (driver === realDriver) sleepSync(pause)
+    else driver.delay(() => {}, pause)
+  }
+
+  const state = entries.reduce<WaitState>(
+    (worst, entry) => (WAIT_STATE_ORDER[entry.state] > WAIT_STATE_ORDER[worst] ? entry.state : worst),
+    'idle',
+  )
+  return { entries, state }
 }
 
 // A stall retry needs stronger evidence than a normal dispatch: inspecting must not cancel copy mode,

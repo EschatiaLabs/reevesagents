@@ -1,9 +1,9 @@
 {
   "name": "reevesagents-win",
-  "version": "2.10.0",
+  "version": "2.11.0",
   "description": "MCP-only, ConPTY-driven agent-control server for native Windows: spawn and drive AI CLIs without tmux or WSL",
   "type": "module",
-  "packageManager": "pnpm@10.34.9",
+  "packageManager": "pnpm@10.34.10",
   "bin": {
     "reevesagents-win": "dist/cli.js"
   },
@@ -24,6 +24,7 @@
   "dependencies": {
     "@lydell/node-pty": "1.2.0-beta.18",
     "@modelcontextprotocol/sdk": "^1.32.1",
+    "@xterm/headless": "6.0.0",
     "commander": "^15.0.0",
     "strip-ansi": "^7.1.0"
   },

@@ -2,10 +2,20 @@
 
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import { render } from 'ink-testing-library'
+import { writeFileSync } from 'node:fs'
 import { Router } from '../../src/surfaces/tui/router.js'
 import * as runsState from '../../src/core/runs.js'
 import * as runtime from '../../src/core/runtime.js'
 import type { RunRecord, AgentRecord } from '../../src/core/types.js'
+import { loadConfig, saveConfig } from '../../src/core/config.js'
+import { translate } from '../../src/i18n/catalog.js'
+import { LANGUAGE_OPTIONS } from '../../src/i18n/languages.js'
+
+const originalPlatform = process.platform
+
+function setPlatform(value: typeof originalPlatform): void {
+  Object.defineProperty(process, 'platform', { value, configurable: true })
+}
 
 const waitForInput = () => new Promise(resolve => setTimeout(resolve, 75))
 
@@ -102,6 +112,7 @@ describe('Run hub screen', () => {
 
   afterEach(() => {
     delete process.env.REEVES_RUN_ID
+    setPlatform(originalPlatform)
   })
 
   it('renders breadcrumb with run name', () => {
@@ -123,11 +134,31 @@ describe('Run hub screen', () => {
     const frame = lastFrame() ?? ''
 
     expect(frame).toContain('running')
-    expect(frame).toContain('2')
+    expect(frame).toContain('2 agents')
+    unmount()
+  })
+
+  it('uses the singular when only the lead agent is running', () => {
+    const [lead] = runsState.listAgents('run-1')
+    vi.mocked(runsState.listAgents).mockReturnValueOnce([lead])
+    const { lastFrame, unmount } = render(<Router initialScreen="Run" />)
+    const frame = lastFrame() ?? ''
+    expect(frame).toMatch(/\b1 agent\b/)
+    expect(frame).not.toContain('1 agents')
+    unmount()
+  })
+
+  it('shows the agent count in German', () => {
+    writeFileSync(process.env.REEVES_CONFIG!, JSON.stringify({ version: 2, global: { language: 'de' } }))
+    const { lastFrame, unmount } = render(<Router initialScreen="Run" />)
+    const frame = lastFrame() ?? ''
+    expect(frame).toContain('2 Agenten')
+    expect(frame).not.toContain('2 agents')
     unmount()
   })
 
   it('includes primary action rows', () => {
+    setPlatform('linux')
     const { lastFrame, unmount } = render(
       <Router initialScreen="Run" />
     )
@@ -137,6 +168,19 @@ describe('Run hub screen', () => {
     expect(frame).toContain('Output')
     expect(frame).toContain('Switch to tmux tabs')
     expect(frame).toContain('Add Agent')
+    unmount()
+  })
+
+  it('names winmux in the open action on native Windows', () => {
+    setPlatform('win32')
+    const { lastFrame, unmount } = render(
+      <Router initialScreen="Run" />
+    )
+    const frame = lastFrame() ?? ''
+
+    expect(frame).toContain('Switch to winmux tabs')
+    expect(frame).toContain('switch to winmux tabs for this run')
+    expect(frame).not.toContain('to tmux')
     unmount()
   })
 
@@ -227,5 +271,27 @@ describe('Run hub screen', () => {
       <Router initialScreen="Runs" />
     )
     unmount()
+  })
+
+  it.each(LANGUAGE_OPTIONS.map(option => option.code))('renders the missing-run message in %s', language => {
+    const config = loadConfig()
+    config.global.language = language
+    saveConfig(config)
+    vi.mocked(runsState.readRun).mockImplementation(() => {
+      throw new Error('not found')
+    })
+
+    const { lastFrame, unmount } = render(
+      <Router initialScreen="Run" />
+    )
+
+    try {
+      const frame = lastFrame() ?? ''
+      expect(frame).toContain(translate(language, 'run.notFound'))
+      if (language === 'en') expect(frame).toContain('Run not found.')
+      else expect(frame).not.toContain('Run not found.')
+    } finally {
+      unmount()
+    }
   })
 })

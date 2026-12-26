@@ -1,11 +1,17 @@
 // Tests for AgentTask screen: status display, action availability.
 // Note: selectedAgentId routing requires full app context, so we test error handling.
 
-import { describe, expect, it, beforeEach, vi } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
+import { stripVTControlCharacters } from 'node:util'
 import { render } from 'ink-testing-library'
-import { Router } from '../../src/surfaces/tui/router.js'
+import { Router, RouterContext } from '../../src/surfaces/tui/router.js'
+import { AgentTask } from '../../src/surfaces/tui/screens/run/AgentTask.js'
+import { loadConfig, saveConfig } from '../../src/core/config.js'
+import { LanguageProvider } from '../../src/surfaces/tui/contexts/LanguageContext.js'
+import { ToastProvider } from '../../src/surfaces/tui/contexts/ToastContext.js'
 import * as runsState from '../../src/core/runs.js'
 import type { AgentRecord, RunRecord } from '../../src/core/types.js'
+import type { RouterContextValue } from '../../src/surfaces/tui/types.js'
 
 const mockAgent: AgentRecord = {
   id: 'agent-1',
@@ -89,6 +95,211 @@ describe('AgentTask screen', () => {
     )
     const frame = lastFrame() ?? ''
     expect(frame).toContain('ReevesAgents')
+    unmount()
+  })
+})
+
+describe('AgentTask live refresh', () => {
+  function makeRouter(selectedAgentId: string | null = 'agent-1'): RouterContextValue {
+    return {
+      screen: 'AgentTask',
+      push: vi.fn(),
+      pop: vi.fn(),
+      forward: vi.fn(),
+      replace: vi.fn(),
+      resetStack: vi.fn(),
+      selectedRunId: 'run-1',
+      setSelectedRunId: vi.fn(),
+      selectedAgentId,
+      setSelectedAgentId: vi.fn(),
+      selectedCheckName: null,
+      setSelectedCheckName: vi.fn(),
+      selectedWorkerIdx: null,
+      setSelectedWorkerIdx: vi.fn(),
+      canBack: true,
+      canForward: false,
+    }
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+    vi.mocked(runsState.findAgent).mockReturnValue(mockAgent)
+    vi.mocked(runsState.readRun).mockReturnValue(mockRun)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('refreshes task status and note on interval and stops polling on unmount', async () => {
+    const router = makeRouter()
+    const { lastFrame, unmount } = render(
+      <RouterContext.Provider value={router}>
+        <ToastProvider>
+          <AgentTask />
+        </ToastProvider>
+      </RouterContext.Provider>,
+    )
+
+    expect(lastFrame() ?? '').toContain('working')
+    expect(lastFrame() ?? '').toContain('reviewing module.ts')
+
+    vi.mocked(runsState.findAgent).mockReturnValue({
+      ...mockAgent,
+      task_status: 'done',
+      task_note: 'completed review',
+      ended_at: '2026-05-22T10:10:00Z',
+    })
+
+    const callsAfterMount = vi.mocked(runsState.findAgent).mock.calls.length
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(vi.mocked(runsState.findAgent).mock.calls.length).toBe(callsAfterMount)
+    expect(lastFrame() ?? '').toContain('reviewing module.ts')
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(vi.mocked(runsState.findAgent).mock.calls.length).toBe(callsAfterMount + 1)
+    await vi.advanceTimersByTimeAsync(75)
+
+    const updated = lastFrame() ?? ''
+    expect(updated).toContain('done')
+    expect(updated).toContain('completed review')
+    expect(updated).not.toContain('reviewing module.ts')
+
+    const findCallsBeforeUnmount = vi.mocked(runsState.findAgent).mock.calls.length
+    const runCallsBeforeUnmount = vi.mocked(runsState.readRun).mock.calls.length
+    unmount()
+
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(vi.mocked(runsState.findAgent).mock.calls.length).toBe(findCallsBeforeUnmount)
+    expect(vi.mocked(runsState.readRun).mock.calls.length).toBe(runCallsBeforeUnmount)
+  })
+
+  it('switches to Agent not found with a focused working Back action when removed on refresh', async () => {
+    const router = makeRouter()
+    const { stdin, lastFrame, unmount } = render(
+      <RouterContext.Provider value={router}>
+        <ToastProvider>
+          <AgentTask />
+        </ToastProvider>
+      </RouterContext.Provider>,
+    )
+
+    expect(lastFrame() ?? '').toContain('analyze code')
+
+    vi.mocked(runsState.findAgent).mockImplementation(() => {
+      throw new Error('not found')
+    })
+
+    await vi.advanceTimersByTimeAsync(5000)
+    const frame = stripVTControlCharacters(lastFrame() ?? '')
+    expect(frame).toContain('Agent not found.')
+    const backLine = frame.split('\n').find(line => line.includes('Back')) ?? ''
+    expect(backLine).toContain('❯')
+
+    stdin.write('\r')
+    await vi.advanceTimersByTimeAsync(75)
+    expect(router.pop).toHaveBeenCalledTimes(1)
+
+    const findCallsBeforeUnmount = vi.mocked(runsState.findAgent).mock.calls.length
+    unmount()
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(vi.mocked(runsState.findAgent).mock.calls.length).toBe(findCallsBeforeUnmount)
+  })
+
+  it('switches to Agent not found with a working Back action when readRun throws on refresh', async () => {
+    const router = makeRouter()
+    const { stdin, lastFrame, unmount } = render(
+      <RouterContext.Provider value={router}>
+        <ToastProvider>
+          <AgentTask />
+        </ToastProvider>
+      </RouterContext.Provider>,
+    )
+
+    vi.mocked(runsState.readRun).mockImplementation(() => {
+      throw new Error('run missing')
+    })
+
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(lastFrame() ?? '').toContain('Agent not found.')
+
+    stdin.write('\r')
+    await vi.advanceTimersByTimeAsync(75)
+    expect(router.pop).toHaveBeenCalledTimes(1)
+
+    const runCallsBeforeUnmount = vi.mocked(runsState.readRun).mock.calls.length
+    unmount()
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(vi.mocked(runsState.readRun).mock.calls.length).toBe(runCallsBeforeUnmount)
+  })
+
+  it('does not poll when selectedAgentId is null', async () => {
+    const router = makeRouter(null)
+    const { lastFrame, unmount } = render(
+      <RouterContext.Provider value={router}>
+        <ToastProvider>
+          <AgentTask />
+        </ToastProvider>
+      </RouterContext.Provider>,
+    )
+
+    expect(lastFrame() ?? '').toContain('Agent not found.')
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(runsState.findAgent).not.toHaveBeenCalled()
+    unmount()
+  })
+
+  it('localizes empty prompt and note fallbacks in German and Turkish and keeps English unchanged', () => {
+    const emptyAgent: AgentRecord = { ...mockAgent, task: '', task_note: '' }
+    vi.mocked(runsState.findAgent).mockReturnValue(emptyAgent)
+
+    const cases = [
+      { language: 'en' as const, prompt: '(no prompt)', note: '(no note)' },
+      { language: 'de' as const, prompt: '(kein Prompt)', note: '(kein Hinweis)' },
+      { language: 'tr' as const, prompt: '(prompt yok)', note: '(not yok)' },
+    ]
+    for (const testCase of cases) {
+      const config = loadConfig()
+      config.global.language = testCase.language
+      saveConfig(config)
+      const { lastFrame, unmount } = render(
+        <LanguageProvider>
+          <RouterContext.Provider value={makeRouter()}>
+            <ToastProvider>
+              <AgentTask />
+            </ToastProvider>
+          </RouterContext.Provider>
+        </LanguageProvider>,
+      )
+      const frame = stripVTControlCharacters(lastFrame() ?? '')
+      expect(frame).toContain(testCase.prompt)
+      expect(frame).toContain(testCase.note)
+      if (testCase.language !== 'en') {
+        expect(frame).not.toContain('(no prompt)')
+        expect(frame).not.toContain('(no note)')
+      }
+      unmount()
+    }
+  })
+
+  it('keeps runtime prompt and note text untouched when localized', () => {
+    const config = loadConfig()
+    config.global.language = 'de'
+    saveConfig(config)
+    vi.mocked(runsState.findAgent).mockReturnValue(mockAgent)
+    const { lastFrame, unmount } = render(
+      <LanguageProvider>
+        <RouterContext.Provider value={makeRouter()}>
+          <ToastProvider>
+            <AgentTask />
+          </ToastProvider>
+        </RouterContext.Provider>
+      </LanguageProvider>,
+    )
+    const frame = stripVTControlCharacters(lastFrame() ?? '')
+    expect(frame).toContain('analyze code')
+    expect(frame).toContain('reviewing module.ts')
     unmount()
   })
 })

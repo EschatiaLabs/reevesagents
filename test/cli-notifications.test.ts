@@ -215,3 +215,126 @@ describe('notifications list --before', () => {
     })
   }
 })
+
+describe('notifications list --kind and --severity', () => {
+  function seedMixed(): { firstSeq: number } {
+    const first = appendNotification({ kind: 'run.created', title: 'run started', run_id: 'run-1', run_name: 'demo' }).event
+    appendNotification({ kind: 'agent.needs_human', title: 'waiting on approval', run_id: 'run-1', run_name: 'demo' })
+    appendNotification({ kind: 'agent.failed', title: 'worker crashed', run_id: 'run-1', run_name: 'demo' })
+    appendNotification({ kind: 'run.stopped', title: 'run stopped', run_id: 'run-1', run_name: 'demo' })
+    appendNotification({ kind: 'probe.failed', title: 'probe failed', run_id: 'run-1', run_name: 'demo' })
+    return { firstSeq: first.seq }
+  }
+
+  it('filters by a single --kind and by repeatable --kind options', async () => {
+    seedMixed()
+
+    const single = await runCli(['notifications', 'list', '--kind', 'agent.failed'])
+    expect(single).toContain('worker crashed')
+    expect(single).not.toContain('run started')
+    expect(single).not.toContain('run stopped')
+    expect(single).toMatch(/1 event · unread 1 · latest seq 5/)
+
+    const repeated = await runCli(['notifications', 'list', '--kind', 'run.created', '--kind', 'run.stopped'])
+    expect(repeated).toContain('run started')
+    expect(repeated).toContain('run stopped')
+    expect(repeated).not.toContain('worker crashed')
+    expect(repeated).not.toContain('waiting on approval')
+    expect(repeated).toMatch(/2 events · unread 2 · latest seq 5/)
+  })
+
+  it('filters by --severity and keeps the footer scoped to matching events', async () => {
+    const { firstSeq } = seedMixed()
+    const { markNotificationsRead } = await import('../src/core/notifications.js')
+    markNotificationsRead(firstSeq + 1)
+
+    const out = await runCli(['notifications', 'list', '--severity', 'warn', '--limit', '1'])
+    expect(out).toContain('probe failed')
+    expect(out).not.toContain('run started')
+    expect(out).not.toContain('worker crashed')
+    expect(out).toMatch(/2 events · unread 1 · latest seq 5/)
+
+    const repeated = await runCli(['notifications', 'list', '--severity', 'warn', '--severity', 'error', '--json'])
+    const payload = JSON.parse(repeated) as { events: Array<{ title: string }>, total: number, unread: number }
+    expect(payload.events.map(event => event.title)).toEqual(['probe failed', 'worker crashed', 'waiting on approval'])
+    expect(payload.total).toBe(3)
+    expect(payload.unread).toBe(2)
+  })
+
+  it('combines --kind and --severity together', async () => {
+    seedMixed()
+    const out = await runCli([
+      'notifications', 'list',
+      '--kind', 'agent.needs_human', '--kind', 'agent.failed',
+      '--severity', 'warn',
+      '--json',
+    ])
+    const payload = JSON.parse(out) as { events: Array<{ title: string }>, total: number }
+    expect(payload.events.map(event => event.title)).toEqual(['waiting on approval'])
+    expect(payload.total).toBe(1)
+  })
+
+  it('exits 1 and lists accepted values for an unknown --kind before reading the journal', async () => {
+    vi.resetModules()
+    const notifications = await import('../src/core/notifications.js')
+    const real = notifications.readNotifications
+    let readCalls = 0
+    vi.spyOn(notifications, 'readNotifications').mockImplementation((...args) => {
+      readCalls++
+      return real(...args)
+    })
+    const { program } = await import('../src/surfaces/cli/index.js')
+    program.exitOverride()
+    const err: string[] = []
+    const errSpy = vi.spyOn(console, 'error').mockImplementation((...parts) => { err.push(parts.join(' ')) })
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit(${code ?? 0})`)
+    }) as never)
+    try {
+      await expect(program.parseAsync(['notifications', 'list', '--kind', 'run.created', '--kind', 'made.up'], { from: 'user' }))
+        .rejects.toThrow('process.exit(1)')
+      const message = err.join('\n')
+      expect(message).toContain('--kind')
+      expect(message).toContain('made.up')
+      for (const kind of notifications.NOTIFICATION_KINDS) {
+        expect(message).toContain(kind)
+      }
+      expect(readCalls).toBe(0)
+    } finally {
+      errSpy.mockRestore()
+      exitSpy.mockRestore()
+    }
+  })
+
+  it('exits 1 and lists accepted values for an unknown --severity before reading the journal', async () => {
+    vi.resetModules()
+    const notifications = await import('../src/core/notifications.js')
+    const real = notifications.readNotifications
+    let readCalls = 0
+    vi.spyOn(notifications, 'readNotifications').mockImplementation((...args) => {
+      readCalls++
+      return real(...args)
+    })
+    const { program } = await import('../src/surfaces/cli/index.js')
+    program.exitOverride()
+    const err: string[] = []
+    const errSpy = vi.spyOn(console, 'error').mockImplementation((...parts) => { err.push(parts.join(' ')) })
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit(${code ?? 0})`)
+    }) as never)
+    try {
+      await expect(program.parseAsync(['notifications', 'list', '--severity', 'fatal'], { from: 'user' }))
+        .rejects.toThrow('process.exit(1)')
+      const message = err.join('\n')
+      expect(message).toContain('--severity')
+      expect(message).toContain('fatal')
+      for (const severity of notifications.NOTIFICATION_SEVERITIES) {
+        expect(message).toContain(severity)
+      }
+      expect(readCalls).toBe(0)
+    } finally {
+      errSpy.mockRestore()
+      exitSpy.mockRestore()
+    }
+  })
+})

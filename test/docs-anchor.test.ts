@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
@@ -11,6 +11,7 @@ import { createFlowState } from '../src/core/flow.js'
 import { readFlow, saveFlow } from '../src/core/flow-store.js'
 import { changedPathsBetween, docsOnlySince } from '../src/core/flow-runner.js'
 import { createPlan, savePlan } from '../src/core/plan.js'
+import { program } from '../src/surfaces/cli/index.js'
 
 let repo: string
 let registry: string
@@ -92,5 +93,27 @@ describe('telling a document commit from work (D6)', () => {
     // A head that does not exist in this repository: the diff fails, and the answer must be "cannot tell".
     expect(changedPathsBetween(repo, 'deadbeef'.repeat(5), git(['rev-parse', 'HEAD']).trim())).toBeNull()
     expect(docsOnlySince(state, git(['rev-parse', 'HEAD']).trim())).not.toBe(true)
+  })
+})
+
+const TRANSLATED_READMES = ['ar', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'tr', 'zh-Hans']
+
+// The rows of the command table, which starts at the bare `reevesagents` row.
+function commandRows(lang: string): string[] {
+  const lines = readFileSync(join(process.cwd(), 'docs', 'i18n', `README.${lang}.md`), 'utf-8').split('\n')
+  const start = lines.findIndex(line => line.startsWith('| `reevesagents` |'))
+  expect(start, `README.${lang}.md has no command table`).toBeGreaterThan(-1)
+  const end = lines.findIndex((line, i) => i > start && !line.startsWith('|'))
+  return lines.slice(start, end)
+}
+
+describe('translated README command tables', () => {
+  it.each(TRANSLATED_READMES)('README.%s.md lists every top-level CLI command', (lang) => {
+    const rows = commandRows(lang)
+    const listed = new Set(rows.flatMap(row => [...row.split(' | ')[0].matchAll(/`([^`\s]+)/g)].map(match => match[1])))
+    const missing = program.commands.map(command => command.name()).filter(name => !listed.has(name))
+    expect(missing).toEqual([])
+    expect(rows.some(row => row.startsWith('| `wait <agent-id>` |'))).toBe(true)
+    expect(rows.some(row => row.startsWith('| `show-preset <name>` |'))).toBe(true)
   })
 })

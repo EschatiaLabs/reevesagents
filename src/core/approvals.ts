@@ -213,7 +213,7 @@ export function readRunApproval(runId: string, approvalId: string): RunApproval 
   return readApprovalUnlocked(runId, approvalId)
 }
 
-export function listRunApprovals(runId?: string, status?: ApprovalStatus): RunApproval[] {
+export function listRunApprovals(runId?: string, status?: ApprovalStatus, risk?: ApprovalRisk): RunApproval[] {
   const runIds = runId ? [runId] : listRuns().map(run => run.id)
   const approvals: RunApproval[] = []
 
@@ -236,6 +236,7 @@ export function listRunApprovals(runId?: string, status?: ApprovalStatus): RunAp
 
   return approvals
     .filter(approval => !status || approval.status === status)
+    .filter(approval => !risk || approval.risk === risk)
     .sort((a, b) => new Date(b.requested_at).getTime() - new Date(a.requested_at).getTime())
 }
 
@@ -254,6 +255,8 @@ export function resolveRunApproval(approvalId: string, decision: 'approved' | 'd
 // exact id wins, then a unique prefix; several matches are reported as
 // ambiguous instead of silently picking one.
 function resolveApprovalIdUnlocked(approvalId: string): RunApproval {
+  // An empty id is a prefix of every id, so it would decide the only approval there is.
+  if (approvalId.trim() === '') throw new Error('an approval id is required')
   const approvals = listRunApprovals()
   const exact = approvals.find(item => item.id === approvalId)
   if (exact) return exact

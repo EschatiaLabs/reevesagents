@@ -5,7 +5,7 @@
 import type { Command } from 'commander'
 import { sessionExists, windowIds, execTmux, spawnTmux, tmuxCommand } from '../../core/tmux.js'
 import { shellQuote } from '../../core/provider-launch.js'
-import { assertRunHasRoom, startRun, spawnWorker, stopRun } from '../../core/runtime.js'
+import { assertRunHasRoom, startRun, spawnWorkers, stopRun } from '../../core/runtime.js'
 import { normalizeProvider, PROVIDERS, detectAvailable, coerceExtraArgs } from '../../core/providers.js'
 import {
   autoCleanupRuns,
@@ -17,7 +17,7 @@ import {
   runHasLiveTmuxTarget,
 } from '../../core/runs.js'
 import { sweepAgents, sweepOrphanSessions } from '../../core/reaper.js'
-import { providerDisplayName } from '../../utils/display.js'
+import { multiplexerName, multiplexerText, providerDisplayName } from '../../utils/display.js'
 import { AmbiguousRunIdError, resolveRun, resolveAgent, resolveExactAgent, requireDestructiveConfirmation } from './helpers.js'
 import type { AgentRecord, AuthMode, Effort, Provider, RunRecord } from '../../core/types.js'
 
@@ -156,7 +156,7 @@ function printSpawnHints(run: RunRecord, skip: boolean, agents: readonly AgentRe
   console.log('  reevesagents peek <agent-id> -n 40    read recent output from an agent')
   console.log('  reevesagents send <agent-id> "text"   paste a message into an agent, then')
   console.log('  reevesagents key  <agent-id> enter    submit it')
-  console.log(`  reevesagents runs                     list every run, or  reevesagents open ${run.id.slice(0, 8)}  to open this run in tmux`)
+  console.log(`  reevesagents runs                     list every run, or  reevesagents open ${run.id.slice(0, 8)}  to open this run in ${multiplexerName()}`)
 }
 
 export function printSpawnJson(run: RunRecord, agents: AgentRecord[]): void {
@@ -189,7 +189,7 @@ function spawnIntoRun(
   const extra_args = coerceExtraArgs(opts.extraArgs)
   // Check the whole batch first, so an oversized add starts no agent at all.
   assertRunHasRoom(run.id, parsed.length)
-  const agents = parsed.map(spec => spawnWorker({
+  const agents = spawnWorkers(parsed.map(spec => ({
     run_id: run.id,
     provider: spec.provider,
     nickname: spec.nickname,
@@ -199,7 +199,7 @@ function spawnIntoRun(
     auth_mode,
     effort,
     extra_args,
-  }, { available }))
+  })), { available })
   if (opts.json) { printSpawnJson(run, agents); return }
   console.log(`added ${agents.length} agents to ${run.id.slice(0, 8)}  ${run.name}`)
   for (const agent of agents) printSpawnAgentLine(agent)
@@ -228,7 +228,7 @@ export function registerSpawn(program: Command): void {
         const auth_mode = parseAuthModeOpt(opts.authMode)
         const effort = parseEffortOpt(opts.effort)
         const extra_args = coerceExtraArgs(opts.extraArgs)
-        if (opts.run) {
+        if (opts.run !== undefined) {
           spawnIntoRun(resolveRun(opts.run), parsed, opts, available)
           return
         }
@@ -276,7 +276,7 @@ Example: a Claude Code lead with two Codex and one Kimi worker
   reevesagents spawn cc:lead cc:review codex:api codex:tests kimi:docs \\
     --name "feature x" --prompt "Build feature X. Lead coordinates; each worker takes a slice."
 
-Run "reevesagents doctor" first: it reports tmux, Node, and which provider
+Run "reevesagents doctor" first: it reports ${multiplexerName()}, Node, and which provider
 CLIs are installed and CLI-compatible. Use "reevesagents peek <agent-id>"
 to see whether a provider is waiting for sign-in.`)
 }
@@ -299,7 +299,7 @@ export function registerAdd(program: Command): void {
         }
         const parsed = agentSpecs.map(parseAgentSpec)
         const available = preflightAvailability(parsed.map(spec => spec.provider))
-        const run = opts.run ? resolveRun(opts.run) : latestActiveRun()
+        const run = opts.run === undefined ? latestActiveRun() : resolveRun(opts.run)
         if (!run) {
           throw new Error('no active workspace to add to. Start one with "reevesagents spawn"')
         }
@@ -392,7 +392,7 @@ export function registerReap(program: Command): void {
 export function registerOpen(program: Command): void {
   program
     .command('open <id>')
-    .description('open a run tmux tab set or an agent window')
+    .description(multiplexerText('open a run tmux tab set or an agent window'))
     .action((id) => {
       try {
         openTarget(id)

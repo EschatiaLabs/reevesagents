@@ -8,7 +8,7 @@
 // Nothing here decides anything: the engine owns the transitions, this module only describes them.
 
 import type { FlowState, FlowStatus } from './flow.js'
-import { FlowStateError, reviewPromptTemplateSummary } from './flow.js'
+import { reviewStartAfterHold, FlowStateError, reviewPromptTemplateSummary } from './flow.js'
 import { flowPath, listFlowFiles, readFlow } from './flow-store.js'
 import { readPlan } from './plan.js'
 import { redactSecrets } from './redact.js'
@@ -54,6 +54,7 @@ export interface FlowStatusPayload {
   claim: { head: string, verdict: string | null, verdict_count: number, verdict_applied: boolean, spec_id: string | null }
   // The dispatch in flight: a claim written by a tick that has not settled it yet. This is why a
   // flow can be sitting still while a send is in progress.
+  usage_hold?: import('./codex-reserve.js').UsageHold
   pending: { kind: string, target: string, at: number } | null
   // Why the flow is standing still, and since when (block 64). `reason` is the engine's own word (`tree_dirty`,
   // `head_unchanged`, `awaiting_verdict`, …) and `detail` the human sentence a detailed hold carries. Null when the flow
@@ -176,6 +177,7 @@ export function flowStatusPayload(state: FlowState, path = flowPath(state.run_id
       verdict_applied: state.claim.verdict_applied,
       spec_id: state.claim.spec_id,
     },
+    usage_hold: state.pending?.usage_hold,
     pending: state.pending
       ? { kind: state.pending.kind, target: state.pending.target, at: state.pending.at }
       : null,
@@ -255,6 +257,7 @@ export interface PlanAttention {
 }
 
 export interface FlowBadge {
+  usage_hold?: import('./codex-reserve.js').UsageHold
   status: FlowStatus
   rounds: number
   max_rounds: number
@@ -287,9 +290,10 @@ export function flowBadge(
 ): FlowBadge {
   const queueDepth = state.specs.filter(spec => !state.dispatched_specs.includes(spec.id)).length
   const lostSpec = lostQueuedSpec(state)
+  const started = reviewStartAfterHold(state, now)
   const overdue = state.state === 'reviewing'
-    && state.review_started_at !== null
-    && now - state.review_started_at >= state.review_timeout_sec * 1000
+    && started !== null
+    && now - started >= state.review_timeout_sec * 1000
   // `escalated` and a timed-out review outrank the plan: they are pipeline problems, and the plan waiting is the
   // normal "somebody has to write a brief" case. A dispatch that was never confirmed is a pipeline problem too — the
   // round has not started — so it outranks the plan and sits below the two that need a human's decision (block 69).
@@ -308,6 +312,7 @@ export function flowBadge(
   const incidentAttention = incidentSummary && incidentSummary.open > 0 ? 'incident' as const : null
   const specLost = lostSpec ? 'spec_lost' as const : null
   return {
+    usage_hold: state.pending?.usage_hold,
     status: state.state,
     rounds: state.rounds,
     max_rounds: state.max_rounds,
@@ -403,6 +408,7 @@ export function flowSectionLines(state: FlowState, options: FlowSectionOptions =
   if (badge.attention === 'review_timeout') lines.push('attention review timed out')
   else if (badge.attention === 'escalated') lines.push('attention rounds spent — approve or deny in Approvals')
   else if (badge.attention === 'dev_stalled') lines.push(`attention dev stalled · retry ${state.dev_stall_attempts}/${state.dev_stall_max_attempts}`)
+  else if (badge.attention === 'dispatch_unconfirmed') lines.push('attention dispatch not confirmed — check the agent pane')
   else if (badge.attention === 'plan_waiting') lines.push('attention waiting for you')
   // Where the next move comes from: the external driver, reported by its own last pass — never by a setting the
   // panel does not own.

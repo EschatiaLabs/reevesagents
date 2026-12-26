@@ -128,6 +128,12 @@ describe('the schema', () => {
     expect(fileUrl.detail).toContain('file.ts')
   })
 
+  it('drops the tilde with the rest of a home-relative path', () => {
+    const { event } = appendNotification(valid({ title: 'wrote ~/work/app/notes.md', detail: '(~/work/app/a.ts), log:~/logs/today/b.log' }))
+    expect(event.title).toBe('wrote notes.md')
+    expect(event.detail).toBe('(a.ts), log:b.log')
+  })
+
   it('shortens a path whose directory has a space', () => {
     // `My Project` is an ordinary checkout name here: a component class without a space stops the match at `My`
     // and leaves the rest of the tree in the event.
@@ -324,6 +330,50 @@ describe('the log', () => {
     expect(read.events).toHaveLength(1)
     expect(read.total).toBe(3)
     expect(read.unread).toBe(2)
+  })
+
+  it('filters by kind and severity and keeps total and unread scoped to the match', () => {
+    const first = appendNotification(valid({ kind: 'run.created', title: 'started' })).event
+    appendNotification(valid({ kind: 'agent.needs_human', title: 'needs human' }))
+    appendNotification(valid({ kind: 'agent.failed', title: 'crashed' }))
+    appendNotification(valid({ kind: 'run.stopped', title: 'stopped' }))
+    appendNotification(valid({ kind: 'probe.failed', title: 'probe warn' }))
+
+    markNotificationsRead(first.seq)
+
+    const failed = readNotifications({ kind: 'agent.failed' })
+    expect(failed.events.map(event => event.title)).toEqual(['crashed'])
+    expect(failed.total).toBe(1)
+    expect(failed.unread).toBe(1)
+
+    const lifecycle = readNotifications({ kind: ['run.created', 'run.stopped'] })
+    expect(lifecycle.events.map(event => event.title)).toEqual(['stopped', 'started'])
+    expect(lifecycle.total).toBe(2)
+    expect(lifecycle.unread).toBe(1)
+
+    const warnings = readNotifications({ severity: 'warn', limit: 1 })
+    expect(warnings.events.map(event => event.title)).toEqual(['probe warn'])
+    expect(warnings.total).toBe(2)
+    expect(warnings.unread).toBe(2)
+
+    const highSeverity = readNotifications({ severity: ['warn', 'error'] })
+    expect(highSeverity.events.map(event => event.title)).toEqual(['probe warn', 'crashed', 'needs human'])
+    expect(highSeverity.total).toBe(3)
+    expect(highSeverity.unread).toBe(3)
+
+    // Kind and severity compose together and with `before`.
+    const combined = readNotifications({ kind: ['agent.needs_human', 'agent.failed'], severity: 'warn' })
+    expect(combined.events.map(event => event.title)).toEqual(['needs human'])
+    expect(combined.total).toBe(1)
+
+    const pagedWarn = readNotifications({ severity: 'warn', before: warnings.events[0]!.seq })
+    expect(pagedWarn.events.map(event => event.title)).toEqual(['needs human'])
+    expect(pagedWarn.total).toBe(2)
+  })
+
+  it('rejects unknown kind and severity filters with the accepted values', () => {
+    expect(() => readNotifications({ kind: 'made.up' as never })).toThrow(/unknown kind "made\.up".*agent\.failed/)
+    expect(() => readNotifications({ severity: 'fatal' as never })).toThrow(/unknown severity "fatal".*info, warn, error/)
   })
 })
 
