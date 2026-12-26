@@ -1,5 +1,12 @@
 <p align="center"><a href="https://reevesagents.com/ar/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: شغّل مساعدي البرمجة بالذكاء الاصطناعي معًا"></a></p>
 
+<h1 align="center">المشروع المجاني ومفتوح المصدر &lrm;#1 لتشغيل ذكاء اصطناعي من خلال آخر</h1>
+
+<p align="center">
+  يمكن لـ Claude Code وCodex وKimi وOpenCode وHermes و22 وكيل برمجة آخر أن يشغّل بعضها بعضًا عبر MCP.<br>
+  <b>أو شغّلها جنبًا إلى جنب من خلال CLI أو TUI أو Web UI أو MCP.</b>
+</p>
+
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dt/reevesagents" alt="إجمالي التنزيلات من npm" /></a>

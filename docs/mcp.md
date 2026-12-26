@@ -58,7 +58,7 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
 `send_text`, `send_key`, `list`, `kill` and `stop` (4,482 characters of
-definitions instead of 20,818). The default is the full list, so nothing changes
+definitions instead of 20,851). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
@@ -155,7 +155,7 @@ own CLI only if you explicitly want that worker to spawn more agents.
 - `flow_status`: read the dev -> review -> fix pipeline attached to one run.
 - `flow_add_spec`: queue a block spec file on that pipeline.
 - `flow_incidents`: list and route durable flow incidents with an explicit `action`: `list`, `claim`, `ack` or `resolve` (`resolve` needs a note). It never sends text or keys to an agent pane.
-- `list_notifications`: list recent notification events (newest first, read-only) with optional `run`, `since`, `unread`, and `limit` filters, an exclusive `before` seq cursor for older pages, plus the unread summary.
+- `list_notifications`: list recent notification events (newest first, read-only) with optional `run`, `since`, `unread`, `kind`, `severity`, and `limit` filters (`kind` and `severity` take arrays and match any listed value), an exclusive `before` seq cursor for older pages, plus the unread summary.
   An MCP host cannot append notifications directly, which §2.2 of the notification design deliberately forbids.
 - `flow_plan`: read the plan imported from the project document — progress, what waits for a human, the
   next item, and one item with `item_id`.

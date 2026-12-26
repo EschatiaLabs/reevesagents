@@ -424,13 +424,14 @@ describe('handleAgentMcpTool', () => {
   })
 
   describe('tool description size', () => {
-    // 20818 characters over 40 tools, measured on this tree. It is up from 20789 because #685 added
+    // 20851 characters over 40 tools, measured on this tree. It is up from 20818 because #686 added
+    // the kind and severity filters to list_notifications, and from 20789 because #685 added
     // the risk filter to list_approvals. Before that it went up from 20471 because #376
     // advertised the four config fields set_config already accepted (review_min_seconds,
     // review_evidence_retries, dispatch_confirm_seconds, agent_pulse_ms); get_config now points at
     // set_config instead of listing fields, which pays back part of it. The budget is that measured
     // size, so any growth fails the test and the number has to be raised on purpose.
-    const BUDGET = 20818
+    const BUDGET = 20851
 
     // Every attached host pays for these on every session. Raise the budget on purpose, not by accident.
     it('keeps the serialized tool list within its budget', async () => {

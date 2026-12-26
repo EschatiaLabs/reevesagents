@@ -683,6 +683,35 @@ describe('mcp parity tools', () => {
       }
     })
 
+    it('filters by kind and severity', async () => {
+      const { appendNotification, markNotificationsRead } = await import('../src/core/notifications.js')
+      appendNotification({ kind: 'run.created', severity: 'info', run_id: 'r1', agent_id: 'a1', title: 'one' })
+      appendNotification({ kind: 'agent.needs_human', severity: 'warn', run_id: 'r1', agent_id: 'a1', title: 'two' })
+      markNotificationsRead(2)
+      appendNotification({ kind: 'agent.needs_human', severity: 'error', run_id: 'r2', agent_id: 'a2', title: 'three' })
+      appendNotification({ kind: 'run.stopped', severity: 'info', run_id: 'r1', agent_id: 'a1', title: 'four' })
+
+      const list = async (args: Record<string, unknown>) => {
+        const { events, total, unread } = payload(await call('list_notifications', args))
+        return { seqs: events.map((e: any) => e.seq), total, unread }
+      }
+      expect(await list({ kind: ['agent.needs_human'] })).toEqual({ seqs: [3, 2], total: 2, unread: 1 })
+      expect(await list({ severity: ['error'] })).toEqual({ seqs: [3], total: 1, unread: 1 })
+      expect((await list({ kind: ['run.created', 'run.stopped'] })).seqs).toEqual([4, 1])
+      expect((await list({ severity: ['warn', 'error'] })).seqs).toEqual([3, 2])
+      expect((await list({ kind: ['agent.needs_human'], severity: ['info', 'warn'] })).seqs).toEqual([2])
+      expect((await list({ kind: ['agent.needs_human', 'run.stopped'], run: 'r1', before: 4 })).seqs).toEqual([2])
+      expect((await list({ severity: ['info'], unread: true })).seqs).toEqual([4])
+
+      for (const [bad, accepted] of [[{ kind: ['nope'] }, 'run.created'], [{ severity: ['info', 'fatal'] }, 'info, warn, error']] as const) {
+        const res = await call('list_notifications', bad)
+        expect(res.isError).toBe(true)
+        expect(payload(res).error).toContain(accepted)
+      }
+      expect((await call('list_notifications', { kind: 'run.created' })).isError).toBe(true)
+      expect((await call('list_notifications', { severity: 'warn' })).isError).toBe(true)
+    })
+
     it('pages older events with an exclusive before cursor', async () => {
       const core = await import('../src/core/notifications.js')
       const { appendNotification } = core
