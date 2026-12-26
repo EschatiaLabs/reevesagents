@@ -47,6 +47,7 @@ async function runCli(args: string[]): Promise<{ out: string, code: number }> {
   program.exitOverride()
   const out: string[] = []
   const logSpy = vi.spyOn(console, 'log').mockImplementation((...parts) => { out.push(parts.join(' ')) })
+  process.exitCode = undefined
   try {
     await program.parseAsync(args, { from: 'user' })
     return {
@@ -85,6 +86,90 @@ describe('setup command', () => {
     const linux = JSON.parse(await runSetup(['--json'])) as Record<string, unknown>
     expect(Object.keys(win)).toEqual(Object.keys(linux))
     expect(win.tmuxOk).toBe(false)
+  })
+
+  it('keeps plain setup --json read-only', async () => {
+    const { skillsStatus } = await import('../src/core/skills.js')
+    const before = skillsStatus()
+    const state = JSON.parse(await runSetup(['--json'])) as Record<string, unknown>
+    expect(state).toHaveProperty('tmuxOk')
+    expect(state).not.toHaveProperty('skills')
+    expect(state).not.toHaveProperty('attached')
+    expect(skillsStatus()).toEqual(before)
+  })
+
+  it('runs onboarding once for setup --attach --json and prints one JSON document', async () => {
+    const { out, code } = await runCli(['setup', '--attach', '--json'])
+    const payload = JSON.parse(out) as {
+      tmuxOk: boolean
+      skills: Array<{ ok: boolean }>
+      attached: unknown[]
+      verify: unknown
+    }
+    expect(out.trim().startsWith('{')).toBe(true)
+    expect(out).not.toContain('Setting up...')
+    expect(out).not.toContain('install tmux')
+    expect(out).not.toContain('Two ways to use reevesagents')
+    expect(payload.tmuxOk).toBe(false)
+    expect(payload.skills.length).toBeGreaterThan(0)
+    expect(payload.skills.every(skill => skill.ok)).toBe(true)
+    expect(Array.isArray(payload.attached)).toBe(true)
+    expect(payload).toHaveProperty('verify')
+    // No host CLI is installed in this mock, so attachment cannot succeed.
+    expect(code).toBe(1)
+
+    const { skillsStatus } = await import('../src/core/skills.js')
+    expect(skillsStatus().every(skill => skill.present && skill.current)).toBe(true)
+  })
+
+  it('exits nonzero after printing JSON when attachment verification fails', async () => {
+    vi.resetModules()
+    vi.doMock('../src/core/onboard.js', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('../src/core/onboard.js')>()
+      return {
+        ...actual,
+        runOnboarding: vi.fn(async () => ({
+          skills: [{ key: 'claude', label: 'Claude', file: '/tmp/SKILL.md', ok: true, message: 'installed' }],
+          attached: [{ key: 'cc', label: 'Claude Code', ok: true, message: 'attached' }],
+          verify: { ok: false, detail: 'server did not start' },
+        })),
+      }
+    })
+    try {
+      const { out, code } = await runCli(['setup', '--attach', '--json'])
+      const payload = JSON.parse(out) as { verify: { ok: boolean }; attached: Array<{ ok: boolean }> }
+      expect(payload.attached[0]?.ok).toBe(true)
+      expect(payload.verify.ok).toBe(false)
+      expect(code).toBe(1)
+    } finally {
+      vi.doUnmock('../src/core/onboard.js')
+    }
+  })
+
+  it('exits nonzero after printing JSON when any attachment fails', async () => {
+    vi.resetModules()
+    vi.doMock('../src/core/onboard.js', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('../src/core/onboard.js')>()
+      return {
+        ...actual,
+        runOnboarding: vi.fn(async () => ({
+          skills: [],
+          attached: [
+            { key: 'cc', label: 'Claude Code', ok: true, message: 'attached' },
+            { key: 'codex', label: 'Codex CLI', ok: false, message: 'failed' },
+          ],
+          verify: { ok: true, detail: 'server started' },
+        })),
+      }
+    })
+    try {
+      const { out, code } = await runCli(['setup', '--attach', '--json'])
+      const payload = JSON.parse(out) as { attached: Array<{ ok: boolean }> }
+      expect(payload.attached.map(result => result.ok)).toEqual([true, false])
+      expect(code).toBe(1)
+    } finally {
+      vi.doUnmock('../src/core/onboard.js')
+    }
   })
 })
 

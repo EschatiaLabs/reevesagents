@@ -1858,6 +1858,38 @@ describe('wait and peek option parsing', () => {
   })
 })
 
+describe('wait --run target validation', () => {
+  interface RejectedWithCli { cliErr: string }
+  const captures = (): number => execFileSync.mock.calls.filter(call =>
+    (call as [string, string[]])[0] === 'tmux' && (call as [string, string[]])[1]?.[0] === 'capture-pane').length
+
+  async function expectUsageError(args: string[], message: string): Promise<void> {
+    const before = captures()
+    let caught: Error | null = null
+    try {
+      await runCli(args)
+    } catch (error) {
+      caught = error as Error
+    }
+    expect(caught, `expected ${args.join(' ')} to reject`).not.toBeNull()
+    expect(caught!.message).toContain('process.exit(1)')
+    expect((caught as unknown as RejectedWithCli).cliErr).toContain(message)
+    expect(captures()).toBe(before)   // rejected before any pane work started
+  }
+
+  it('refuses both an agent id and --run', async () => {
+    await expectUsageError(['wait', 'agent-1', '--run', 'rr'], 'either an agent id or --run')
+  })
+
+  it('refuses neither an agent id nor --run', async () => {
+    await expectUsageError(['wait'], 'pass an agent id or --run')
+  })
+
+  it('fails on an unknown run before any wait starts', async () => {
+    await expectUsageError(['wait', '--run', 'ghost'], 'run not found: ghost')
+  })
+})
+
 // `peek --compact` shapes the pane with the same compactText the MCP `read` tool uses.
 describe('peek --compact', () => {
   const pane = ['╭──────╮', 'first', '', '', '', '│      │', 'second', '╰──────╯'].join('\n')
@@ -1886,6 +1918,33 @@ describe('peek --compact', () => {
 
     const { out: compact } = await runCli(['peek', 'rr-root', '--compact', '--json'])
     expect(JSON.parse(compact)).toEqual({ agent_id: 'rr-root', lines: ['first', '', 'second'] })
+  })
+
+  it('exits 1 with the same stderr error in text and --json modes when the pane cannot be read', async () => {
+    const { writeAgent } = await import('../src/core/runs.js')
+    writeAgent(makeAgent('rr-dead', 'rr', { role: 'worker', tmux_pane_id: '%99' }))
+
+    for (const args of [
+      ['peek', 'rr-dead'],
+      ['peek', 'rr-dead', '--json'],
+      ['peek', 'rr-dead', '--json', '--compact'],
+    ]) {
+      await expect(runCli(args)).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: 'no output for agent rr-dead',
+        cliOut: '',
+      })
+    }
+  })
+
+  it('still returns empty lines array in --compact --json mode for a readable border-only pane', async () => {
+    const tmux = execFileSync.getMockImplementation()!
+    execFileSync.mockImplementation((file: string, args: string[]) => (
+      tmuxCmdName([file, args]) === 'capture-pane' ? '╭──────╮\n╰──────╯' : tmux(file, args)
+    ))
+
+    const { out } = await runCli(['peek', 'rr-root', '--compact', '--json'])
+    expect(JSON.parse(out)).toEqual({ agent_id: 'rr-root', lines: [] })
   })
 })
 
