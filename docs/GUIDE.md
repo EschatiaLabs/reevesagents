@@ -315,16 +315,16 @@ closes or blocks is written to `~/.reeves/notifications.jsonl` (append-only, `06
   The watermark only moves forward. With `--json`, the result includes `read_seq`, `changed`, and the notification `summary`.
 
 `kind` says what happened (`run.created`, `run.stopped`, `run.archived`, `agent.needs_human`, `agent.failed`,
-`agent.finished`, `probe.failed`, `flow.escalated`, `flow.review_timeout`, `plan.item_done`, `plan.item_blocked`,
-`plan.item_needs_brief`, `external`) and `severity` says whether it needs you now: `error` — something failed, `warn` — a human is
-required, `info` — progress. The two flow kinds and the three plan kinds are product-only: the ingest route refuses
-them, and it always stores an ingested event as `source: external`, so a supervisor cannot fake "a human is
-required".
+`agent.finished`, `probe.failed`, `flow.escalated`, `flow.review_timeout`, `flow.usage_hold`, `plan.item_done`,
+`plan.item_blocked`, `plan.item_needs_brief`, `plan.item_marked`, `external`) and `severity` says whether it needs you now:
+`error`: something failed, `warn`: a human is required, `info`: progress. The three flow kinds and four plan kinds are
+product-only: the ingest route refuses them, and it always stores an ingested event as `source: external`, so a
+supervisor cannot fake "a human is required".
 
 Read the journal from the CLI above, from `GET /api/notifications` or `GET /api/state` (which
 carries `{latest_seq, unread, latest_ts}`), or select **Logs** in the Web UI. The dialog lets you
-filter by run, show unread entries only, or mark all entries read. When an agent card has unread
-news, `agent_pulse_ms` controls how long it pulses from the notification's timestamp.
+filter by run, kind and severity, show unread entries only, or mark all entries read. When an agent card has unread news,
+`agent_pulse_ms` controls how long it pulses from the notification's timestamp.
 Set it to `0` to turn off the pulse.
 
 ### When the flow escalates
