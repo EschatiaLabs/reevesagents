@@ -322,6 +322,7 @@ describe('AgentOutput screen', () => {
 
   it.each(['de', 'es'] as const)('shows the fixed hints in %s', async language => {
     writeFileSync(process.env.REEVES_CONFIG!, JSON.stringify({ version: 2, global: { language } }))
+    vi.mocked(runtime.peekAgent).mockReturnValue('sample output')
     const live = {
       id: 'agent-1', run_id: 'run-1', nickname: 'root', provider: 'cc', model: 'claude-3-5-sonnet', role: 'root',
       working_dir: '/tmp/test', task: 'test task', task_status: 'working', task_note: '',
