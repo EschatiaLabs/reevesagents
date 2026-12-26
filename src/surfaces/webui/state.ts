@@ -151,7 +151,7 @@ export interface WebProvider {
 function monogram(nickname: string, provider: string): string {
   const base = (nickname || provider).trim()
   const alnum = Array.from(base.replace(/[^\p{L}\p{N}]/gu, ''))
-  return (alnum.slice(0, 2).join('') || Array.from(provider).slice(0, 2).join('')).toUpperCase()
+  return Array.from((alnum.slice(0, 2).join('') || Array.from(provider).slice(0, 2).join('')).toUpperCase()).slice(0, 2).join('')
 }
 
 function webFlow(
