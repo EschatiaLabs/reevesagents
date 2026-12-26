@@ -1,5 +1,12 @@
 <p align="center"><a href="https://reevesagents.com/pt/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: execute assistentes de programação com IA em conjunto"></a></p>
 
+<h1 align="center">O projeto #1 gratuito e de código aberto para executar uma IA através de outra</h1>
+
+<p align="center">
+  O Claude Code, o Codex, o Kimi, o OpenCode, o Hermes e mais 22 agentes de programação podem iniciar-se uns aos outros via MCP.<br>
+  <b>Ou execute-os lado a lado a partir da CLI, da TUI, da Web UI ou do MCP.</b>
+</p>
+
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dt/reevesagents" alt="total de downloads no npm" /></a>

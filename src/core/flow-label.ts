@@ -9,6 +9,7 @@
 // two surfaces start disagreeing about what "2/6" means.
 
 import type { TranslationKey } from '../i18n/catalog.js'
+import type { UsageHold } from './codex-reserve.js'
 import type { FlowBadge } from './flow-view.js'
 import type { WorkView } from './work-items.js'
 
@@ -24,6 +25,21 @@ export function flowBadgeText(t: FlowTranslate, badge: FlowBadge, options: { com
     return t('flow.badge.status', { status })
   }
   return t('flow.badge.rounds', { status, rounds: badge.rounds, max: badge.max_rounds })
+}
+
+// A Codex usage hold replaces the badge label and detail. Mirrors `usageText`, which stays English for the CLI and notifications.
+export function usageHoldText(t: FlowTranslate, hold: UsageHold): { label: string, detail: string } {
+  const { remaining, reserve, reset, checked } = hold
+  const detail = [
+    'Codex',
+    remaining === null ? t('flow.hold.unknown') : t('flow.hold.left_reserve', { remaining, reserve }),
+    ...(reset ? [t('flow.hold.resets', { time: new Date(reset).toISOString() })] : []),
+    t('flow.hold.checked', { time: new Date(checked).toISOString() }),
+  ]
+  return {
+    label: 'Codex · ' + (remaining === null ? t('flow.hold.unknown') : t('flow.hold.left_held', { remaining })),
+    detail: detail.join(' · '),
+  }
 }
 
 // The plan indicator on a run card: tone, label, and whether it should pulse.

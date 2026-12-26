@@ -5,11 +5,11 @@
   </picture>
 </p>
 
-<h1 align="center">Spawn the team. Steer every agent.</h1>
+<h1 align="center">#1 Free and open source project to run AI from other AI</h1>
 
 <p align="center">
-  Open-source workspace that runs AI coding CLIs side by side on your machine.<br>
-  <b>27 CLIs, each in its own tmux window. One of them can drive the rest over MCP.</b>
+  Run Claude Code, Codex, Kimi, OpenCode, Hermes and 22 other coding agents from each other from MCP.<br>
+  <b>Or side by side, from the CLI, TUI, Web UI or MCP.</b>
 </p>
 
 <p align="center">

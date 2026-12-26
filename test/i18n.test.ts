@@ -104,6 +104,8 @@ const INSIGHTS_KEYS = [
   'web.planStatus_queued', 'web.planStatus_in_work', 'web.planStatus_reviewing', 'web.planStatus_done',
   'web.planStatus_blocked_owner', 'web.planStatus_skipped', 'web.planStatus_missing', 'web.planMissingSince',
   'web.ticksNow', 'web.ticksNext', 'web.ticksNone', 'web.ticksWaiting', 'web.logsCount', 'web.logsLoadOlder',
+  'web.logsKind', 'web.logsAllKinds', 'web.filterByKindLabel',
+  'web.logsSeverity', 'web.logsAllSeverities', 'web.filterBySeverityLabel',
 ]
 
 describe('insights dialog key parity', () => {
@@ -171,6 +173,15 @@ describe('i18n key parity', () => {
     }
   })
 
+  it('keeps both placeholders in each localized pagination label', () => {
+    expect(translate('en', 'common.pageOf', { page: 2, total: 4 })).toBe('page 2 of 4')
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      expect(keys['common.pageOf'], `${code} is missing common.pageOf`).toContain('{{page}}')
+      expect(keys['common.pageOf']).toContain('{{total}}')
+      expect(keys['common.pageOf']).not.toBe(en['common.pageOf'])
+    }
+  })
+
   it('defines every flow key in all nine translated locales', () => {
     const flowKeys = Object.keys(en).filter(key => key.startsWith('flow.'))
     // Guard the guard: an empty list would make the loop below pass without checking anything.
@@ -196,6 +207,19 @@ describe('i18n key parity', () => {
       expect(badge).not.toContain('{{')
       // The bare form drops the ratio, not the language.
       expect(translate(option.code, 'flow.badge.status', { status: 'review' })).toContain('review')
+    }
+  })
+})
+
+describe('usage hold placeholders', () => {
+  it('keeps the same placeholders in every locale', () => {
+    const placeholders = (text: string) => (text.match(/\{\{\w+\}\}/g) ?? []).sort()
+    const holdKeys = (Object.keys(en) as TranslationKey[]).filter(key => key.startsWith('flow.hold.'))
+    expect(holdKeys).toHaveLength(5)
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      for (const key of holdKeys) {
+        expect(placeholders(keys[key] ?? ''), `${code}.${key}`).toEqual(placeholders(en[key]))
+      }
     }
   })
 })
@@ -306,6 +330,22 @@ describe('TUI phrase parity', () => {
     'Flow',
     'Checks',
   ]
+
+  it('defines every fixed hint on the Agent Detail and Agent Output screens in every translated locale', () => {
+    const hints = [
+      'view recent output', 'view initial prompt and status', 'switch to this agent window',
+      'agent has ended', 'no tmux window', 'fetch output now',
+      'live peek of the tmux pane', 'no output', 'initial prompt and status', 'switch tmux to this agent window',
+      'stop this agent', 'stop workers first', 'delete stopped agent',
+      'return to agents list', 'return to agent detail',
+    ]
+    for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {
+      for (const hint of hints) {
+        expect(phrases[hint], `${code} is missing "${hint}"`).toBeTruthy()
+        expect(phrases[hint], `${code} "${hint}" still holds the English source`).not.toBe(hint)
+      }
+    }
+  })
 
   it('defines the launch flags field, status hints and section titles in every translated locale', () => {
     for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {

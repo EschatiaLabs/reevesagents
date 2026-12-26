@@ -10,7 +10,7 @@ import { Pagination } from '../../components/Pagination.js'
 import { useRouter } from '../../router.js'
 import { translatePhrase } from '../../../../i18n/catalog.js'
 import { useLanguage } from '../../contexts/LanguageContext.js'
-import { agentCountLabel } from '../../utils/agentLabel.js'
+import { agentCountLabel, taskStatusLabel } from '../../utils/agentLabel.js'
 import { colors } from '../../utils/tokens.js'
 import { glyphs } from '../../utils/glyphs.js'
 import { modelBadgeLabel, modelColor, providerColor, providerDisplayName } from '../../../../utils/display.js'
@@ -222,7 +222,8 @@ export function RunAgents() {
                 primaryWidth={agentLabelWidth}
                 glyph={statusGlyph(agent.task_status)}
                 badges={badges}
-                hint={agent.task_note || agent.task_status}
+                hint={agent.task_note || taskStatusLabel(t, agent.task_status)}
+                verbatim="hint"
               />
             )
           })}
@@ -252,7 +253,8 @@ export function RunAgents() {
                   primaryWidth={agentLabelWidth}
                   glyph={statusGlyph(agent.task_status)}
                   badges={badges}
-                  hint={agent.task_note || agent.task_status}
+                  hint={agent.task_note || taskStatusLabel(t, agent.task_status)}
+                  verbatim="hint"
                 />
               )
             }

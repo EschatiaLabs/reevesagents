@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
+import { writeFileSync } from 'node:fs'
 import { render } from 'ink-testing-library'
 import { Pagination } from '../../src/surfaces/tui/components/Pagination.js'
+import { LanguageProvider } from '../../src/surfaces/tui/contexts/LanguageContext.js'
 
 describe('Pagination', () => {
   it('renders page number and total', () => {
@@ -102,5 +104,19 @@ describe('Pagination', () => {
     )
     const frame = lastFrame()
     expect(frame).toContain('page 42 of 100')
+  })
+
+  it.each([
+    ['de', '‹ Seite 2 von 4 ›'],
+    ['tr', '‹ sayfa 2 / 4 ›'],
+  ])('translates the label using the configured language: %s', (language, label) => {
+    writeFileSync(process.env.REEVES_CONFIG!, JSON.stringify({ version: 2, global: { language } }))
+    const { lastFrame } = render(
+      <LanguageProvider>
+        <Pagination page={2} total={4} />
+      </LanguageProvider>,
+    )
+    expect(lastFrame()).toContain(label)
+    expect(lastFrame()).not.toMatch(/page|of/)
   })
 })

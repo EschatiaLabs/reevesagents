@@ -22,7 +22,7 @@ import { buildCommand } from '../shared/provider-build.js'
 import { PROVIDER_REGISTRY, type ProviderDef } from '../shared/provider-registry.js'
 import { redactSecrets } from '../shared/redact.js'
 import { resolveBin } from './availability.js'
-import { RingBuffer, type OutputBuffer } from './buffer.js'
+import { TerminalBuffer, type OutputBuffer } from './buffer.js'
 import { keyBytes, type AllowedKey } from './keys.js'
 import type { PtyAgentRecord, PtyRunRecord } from './types-win.js'
 import * as reg from './registry.js'
@@ -154,7 +154,7 @@ function normalizePaneOutput(output: string): string {
 }
 
 // Ported verbatim in spirit from src/core/runtime.ts paneLooksReady: the only
-// change is the buffer source (our ring buffer instead of tmux capture-pane). The
+// change is the buffer source (our terminal buffer instead of tmux capture-pane). The
 // ready markers are English-only (same as the unix runtime); a non-English CLI falls
 // through to the idle-output check and the startup timeout, which still delivers the
 // task, just after the full wait rather than on an early ready match.
@@ -221,7 +221,7 @@ function createAgent(runId: string, role: AgentRole, config: WinAgentConfig, inh
     cwd: workingDir,
     env: process.env,
   })
-  const buf = new RingBuffer()
+  const buf = new TerminalBuffer({ cols: PTY_COLS, rows: PTY_ROWS })
   term.onData(data => buf.push(data))
   term.onExit(() => onAgentExit(runId, id))
   live.set(id, { term, buf, runId })
@@ -320,7 +320,9 @@ async function runStartupGate(agentId: string, gate: StartupGate, permissions: P
   for (;;) {
     const l = live.get(agentId)
     if (!l) return false
-    const action = advanceStartupGate(state, startupDetectionText(l.buf.tail(400)), waited, permissions, gate)
+    const text = startupDetectionText(await l.buf.tail(400))
+    if (!live.has(agentId)) return false
+    const action = advanceStartupGate(state, text, waited, permissions, gate)
     if (action.sendKey) l.term.write(keyBytes(action.sendKey))
     if (action.sendTask) return true
     if (action.done) return false
@@ -349,7 +351,7 @@ async function injectStartupTask(agentId: string, runId: string, task: string, p
       for (let waited = 0; waited < STARTUP_READY_TIMEOUT_MS; waited += STARTUP_READY_POLL_MS) {
         const l = live.get(agentId)
         if (!l) return
-        const current = l.buf.tail(80)
+        const current = await l.buf.tail(80)
         if (paneLooksReady(current, previous)) break
         previous = current
         await delay(STARTUP_READY_POLL_MS)
@@ -392,9 +394,9 @@ export function spawnWorker(request: SpawnWorkerRequest): PtyAgentRecord {
   return createAgent(run.id, 'worker', request, run.working_dir)
 }
 
-export function readAgent(agentId: string, lines = 20): string {
+export async function readAgent(agentId: string, lines = 20): Promise<string> {
   const l = own(agentId)
-  return redactSecrets(stripAnsi(l.buf.tail(lines)).trim())
+  return redactSecrets((await l.buf.tail(lines)).trim())
 }
 
 // Paste text at the prompt without submitting, matching the unix send_text contract.

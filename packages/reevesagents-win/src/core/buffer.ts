@@ -1,38 +1,58 @@
-// Output buffering for `read`. tmux capture-pane hands back clean, wrapped lines of
-// the current screen plus scrollback; ConPTY gives us only a live byte stream with
-// no scrollback (node-pty onData), so we keep our own bounded buffer and return its
-// tail. The interface is pluggable so a headless-terminal implementation can drop
-// in later without touching callers.
-//
-// Fidelity limitation: every target here is a full-screen TUI
-// (Ink, Textual). ConPTY repaints regions with cursor-motion escapes, so the raw
-// stream holds many overwrites of the same cells. Stripping ANSI color does not
-// collapse those cursor-motion repaints, so `read` can surface duplicated or
-// partial frames. It is enough to see what an agent is waiting on, but noisy for
-// structured output. A headless xterm grid (feed onData, serialize the last n rows)
-// would reproduce capture-pane fidelity.
+// Output buffering for `read`. tmux capture-pane hands back clean lines of the current
+// screen plus scrollback; ConPTY gives us only a live byte stream. The provider CLIs are
+// full-screen TUIs that repaint cells with cursor-motion escapes, so the stream goes through
+// a headless terminal and `tail` serializes the grid instead of the bytes.
+
+import xtermHeadlessModule from '@xterm/headless'
+// CJS package: named import breaks under ESM interop
+const { Terminal } = xtermHeadlessModule
+
+const SCROLLBACK_ROWS = 2000
 
 export interface OutputBuffer {
   push(_data: string): void
-  tail(_nLines: number): string
+  tail(_nLines: number): Promise<string>
 }
 
-export class RingBuffer implements OutputBuffer {
-  private buf = ''
-  private readonly cap: number
+export interface TerminalBufferOptions {
+  cols: number
+  rows: number
+  scrollback?: number
+}
 
-  constructor(cap = 200_000) {
-    this.cap = cap
+export class TerminalBuffer implements OutputBuffer {
+  private readonly term: InstanceType<typeof Terminal>
+
+  constructor({ cols, rows, scrollback = SCROLLBACK_ROWS }: TerminalBufferOptions) {
+    // The MCP server speaks over stdout, so the terminal must never log there.
+    this.term = new Terminal({ cols, rows, scrollback, allowProposedApi: true, logLevel: 'off' })
   }
 
   push(data: string): void {
-    this.buf += data
-    if (this.buf.length > this.cap) this.buf = this.buf.slice(this.buf.length - this.cap)
+    this.term.write(data)
   }
 
-  tail(nLines: number): string {
+  // The newest n lines, without the blank rows below the last output. A line the terminal
+  // wrapped counts as one, so a secret that crosses the right edge still matches redaction.
+  async tail(nLines: number): Promise<string> {
+    // Writes are parsed asynchronously; this callback runs once everything pushed so far is in.
+    await new Promise<void>(resolve => this.term.write('', resolve))
     const n = Number.isFinite(nLines) && nLines > 0 ? Math.floor(nLines) : 1
-    const lines = this.buf.split('\n')
-    return lines.slice(Math.max(0, lines.length - n)).join('\n')
+    const buffer = this.term.buffer.active
+    const lines: string[] = []
+    let wrapped = ''
+    for (let y = buffer.length - 1; y >= 0 && lines.length < n; y--) {
+      const row = buffer.getLine(y)
+      if (!row) continue
+      // Trailing spaces are padding, except on a row that continues on the next one.
+      const text = row.translateToString(wrapped === '') + wrapped
+      if (row.isWrapped && y > 0) {
+        wrapped = text
+        continue
+      }
+      wrapped = ''
+      if (lines.length > 0 || text !== '') lines.push(text)
+    }
+    return lines.reverse().join('\n')
   }
 }

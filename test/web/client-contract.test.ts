@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { NOTIFICATION_KINDS, NOTIFICATION_SEVERITIES } from '../../src/core/notifications.js'
 
 const clientRoot = join(process.cwd(), 'src/surfaces/webui/client')
 
@@ -247,6 +248,15 @@ describe('insights dialog (Plan + Logs) and the card pulse', () => {
     expect(html).toContain('id="plan-empty"')
     expect(js).toContain('function renderPlan(')
     expect(js).toContain('function showPlanDetail(')
+  })
+
+  it('offers every notification kind and severity in the Logs filters, and an unfiltered choice', () => {
+    const values = (id: string) => {
+      const options = new RegExp(`<select id="${id}"[^>]*>([\\s\\S]*?)</select>`).exec(html)![1]!
+      return [...options.matchAll(/<option value="([^"]*)">/g)].map(match => match[1])
+    }
+    expect(values('logs-filter-kind')).toEqual(['', ...NOTIFICATION_KINDS])
+    expect(values('logs-filter-severity')).toEqual(['', ...NOTIFICATION_SEVERITIES])
   })
 
   it('has the Logs tab: run filter, unread toggle, list, mark-read, live refresh, empty state', () => {

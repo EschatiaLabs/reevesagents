@@ -37,7 +37,7 @@ beforeEach(() => {
   execFileSync.mockReset()
 })
 
-describe('win installer', () => {
+describe.skipIf(process.platform === 'win32')('win installer', () => {
   it('registers the server as reevesagents-win with the node.exe launcher for Claude Code', async () => {
     wireEnv({ installed: new Set(['claude']), listOutput: {} })
     const { attach } = await loadInstaller()

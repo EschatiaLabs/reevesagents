@@ -335,6 +335,29 @@ describe('mcp parity tools', () => {
       expect(payload(after).map((r: any) => r.id)).not.toContain('hist-run')
     })
 
+    it('filters history by status, then applies the limit', async () => {
+      const { writeRun, archiveAndRemoveRun } = await import('../src/core/runs.js')
+      for (const [i, status] of (['stale', 'ended', 'stale', 'ended'] as const).entries()) {
+        writeRun(makeRun(`h${i}`, { status: 'ended', ended_at: `2026-01-01T00:0${i}:00.000Z` }))
+        archiveAndRemoveRun(`h${i}`, status)
+      }
+      const ids = async (args: Record<string, unknown>) => payload(await call('list_history', args)).map((r: any) => r.id)
+      const all = await ids({})
+      expect([...all].sort()).toEqual(['h0', 'h1', 'h2', 'h3'])
+      const stale = all.filter((id: string) => id === 'h0' || id === 'h2')
+      const ended = all.filter((id: string) => id === 'h1' || id === 'h3')
+      expect(await ids({ status: 'stale' })).toEqual(stale)
+      expect(await ids({ status: 'ended' })).toEqual(ended)
+      expect(await ids({ limit: 3 })).toEqual(all.slice(0, 3))
+      expect(await ids({ status: 'stale', limit: 1 })).toEqual(stale.slice(0, 1))
+      expect(await ids({ status: 'ended', limit: 1 })).toEqual(ended.slice(0, 1))
+
+      for (const bad of [{ status: 'live' }, { status: null }, { limit: 0 }, { limit: 1.5 }, { limit: '2' }]) {
+        expect((await call('list_history', bad)).isError).toBe(true)
+      }
+      expect(payload(await call('list_history', { status: 'live' })).error).toContain('ended, stale')
+    })
+
     it('refuses to delete a history record that does not exist', async () => {
       const result = await call('delete_history', { id: 'ghost-history' })
       expect(result.isError).toBe(true)
@@ -681,6 +704,35 @@ describe('mcp parity tools', () => {
         const res = await call('list_notifications', bad)
         expect(res.isError).toBe(true)
       }
+    })
+
+    it('filters by kind and severity', async () => {
+      const { appendNotification, markNotificationsRead } = await import('../src/core/notifications.js')
+      appendNotification({ kind: 'run.created', severity: 'info', run_id: 'r1', agent_id: 'a1', title: 'one' })
+      appendNotification({ kind: 'agent.needs_human', severity: 'warn', run_id: 'r1', agent_id: 'a1', title: 'two' })
+      markNotificationsRead(2)
+      appendNotification({ kind: 'agent.needs_human', severity: 'error', run_id: 'r2', agent_id: 'a2', title: 'three' })
+      appendNotification({ kind: 'run.stopped', severity: 'info', run_id: 'r1', agent_id: 'a1', title: 'four' })
+
+      const list = async (args: Record<string, unknown>) => {
+        const { events, total, unread } = payload(await call('list_notifications', args))
+        return { seqs: events.map((e: any) => e.seq), total, unread }
+      }
+      expect(await list({ kind: ['agent.needs_human'] })).toEqual({ seqs: [3, 2], total: 2, unread: 1 })
+      expect(await list({ severity: ['error'] })).toEqual({ seqs: [3], total: 1, unread: 1 })
+      expect((await list({ kind: ['run.created', 'run.stopped'] })).seqs).toEqual([4, 1])
+      expect((await list({ severity: ['warn', 'error'] })).seqs).toEqual([3, 2])
+      expect((await list({ kind: ['agent.needs_human'], severity: ['info', 'warn'] })).seqs).toEqual([2])
+      expect((await list({ kind: ['agent.needs_human', 'run.stopped'], run: 'r1', before: 4 })).seqs).toEqual([2])
+      expect((await list({ severity: ['info'], unread: true })).seqs).toEqual([4])
+
+      for (const [bad, accepted] of [[{ kind: ['nope'] }, 'run.created'], [{ severity: ['info', 'fatal'] }, 'info, warn, error']] as const) {
+        const res = await call('list_notifications', bad)
+        expect(res.isError).toBe(true)
+        expect(payload(res).error).toContain(accepted)
+      }
+      expect((await call('list_notifications', { kind: 'run.created' })).isError).toBe(true)
+      expect((await call('list_notifications', { severity: 'warn' })).isError).toBe(true)
     })
 
     it('pages older events with an exclusive before cursor', async () => {

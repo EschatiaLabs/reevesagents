@@ -1,11 +1,14 @@
 // Tests for AgentOutput screen: output peek display, refresh, actions.
 
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
+import { writeFileSync } from 'node:fs'
 import { stripVTControlCharacters } from 'node:util'
 import { render } from 'ink-testing-library'
 import { Router, RouterContext } from '../../src/surfaces/tui/router.js'
 import { AgentOutput } from '../../src/surfaces/tui/screens/run/AgentOutput.js'
 import { ToastProvider } from '../../src/surfaces/tui/contexts/ToastContext.js'
+import { LanguageProvider } from '../../src/surfaces/tui/contexts/LanguageContext.js'
+import { translatePhrase } from '../../src/i18n/catalog.js'
 import * as runsState from '../../src/core/runs.js'
 import * as runtime from '../../src/core/runtime.js'
 import type { RunRecord, AgentRecord } from '../../src/core/types.js'
@@ -315,6 +318,52 @@ describe('AgentOutput screen', () => {
 
     expect(runtime.openAgent).not.toHaveBeenCalled()
     unmount()
+  })
+
+  it.each(['de', 'es'] as const)('shows the fixed hints in %s', async language => {
+    writeFileSync(process.env.REEVES_CONFIG!, JSON.stringify({ version: 2, global: { language } }))
+    vi.mocked(runtime.peekAgent).mockReturnValue('sample output')
+    const live = {
+      id: 'agent-1', run_id: 'run-1', nickname: 'root', provider: 'cc', model: 'claude-3-5-sonnet', role: 'root',
+      working_dir: '/tmp/test', task: 'test task', task_status: 'working', task_note: '',
+      tmux_session: 'reeves-123', tmux_window_id: '1', tmux_pane_id: '0', ended_at: null,
+    } as unknown as AgentRecord
+    vi.mocked(runsState.readRun).mockReturnValue({ id: 'run-1', name: 'test-run' } as RunRecord)
+    const router = { screen: 'AgentOutput', selectedAgentId: 'agent-1' } as RouterContextValue
+    // Every frame while the cursor moves down the rows, so each status-line hint is seen too.
+    const walk = async (agent: AgentRecord): Promise<string> => {
+      vi.mocked(runsState.findAgent).mockReturnValue(agent)
+      const { stdin, lastFrame, unmount } = render(
+        <LanguageProvider>
+          <RouterContext.Provider value={router}>
+            <ToastProvider>
+              <AgentOutput />
+            </ToastProvider>
+          </RouterContext.Provider>
+        </LanguageProvider>,
+      )
+      const frames = [lastFrame() ?? '']
+      for (let step = 0; step < 2; step++) {
+        stdin.write('\u001B[B')
+        await waitForInput()
+        frames.push(lastFrame() ?? '')
+      }
+      unmount()
+      return frames.join('\n')
+    }
+
+    const expectTranslated = (shown: string, hints: string[]): void => {
+      for (const hint of hints) {
+        expect(shown).not.toContain(hint)
+        expect(shown).toContain(translatePhrase(language, hint))
+      }
+    }
+    const shown = await walk(live)
+    expectTranslated(shown, ['fetch output now', 'switch tmux to this agent window', 'return to agent detail'])
+    // Provider output is runtime text and stays as it is.
+    expect(shown).toContain('sample output')
+    expectTranslated(await walk({ ...live, ended_at: '2026-05-22T10:10:00Z' }), ['agent has ended'])
+    expectTranslated(await walk({ ...live, tmux_window_id: null } as unknown as AgentRecord), ['no tmux window'])
   })
 })
 

@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  attachResizeListener,
   bindAttachSocketCleanup,
   detachAttachClient,
   expandFormat,
@@ -182,6 +183,62 @@ describe('misc', () => {
     expect(winmuxStatePath('C:\\tmp')).toContain('winmux.json')
     expect(winmuxPipeName('C:\\tmp')).toMatch(/^\\\\\.\\pipe\\reeves-winmux-[0-9a-f]{12}$/)
     expect(winmuxPipeName('C:\\tmp')).not.toBe(winmuxPipeName('C:\\other'))
+  })
+})
+
+describe('attachResizeListener', () => {
+  it('sends initial and subsequent resize frames when stdout is a TTY and detaches cleanly', () => {
+    const writes: string[] = []
+    const socket = { destroyed: false, write: (chunk: string) => writes.push(chunk) }
+    const emitter = new EventEmitter()
+    const stdout = Object.assign(emitter, { isTTY: true, columns: 100, rows: 30 })
+
+    const detach = attachResizeListener(socket, stdout)
+    expect(writes).toEqual([JSON.stringify({ t: 'r', cols: 100, rows: 30 }) + '\n'])
+
+    stdout.columns = 140
+    stdout.rows = 45
+    stdout.emit('resize')
+    expect(writes).toEqual([
+      JSON.stringify({ t: 'r', cols: 100, rows: 30 }) + '\n',
+      JSON.stringify({ t: 'r', cols: 140, rows: 45 }) + '\n',
+    ])
+
+    detach()
+    stdout.columns = 80
+    stdout.rows = 24
+    stdout.emit('resize')
+    expect(writes).toHaveLength(2)
+  })
+
+  it('does not send frames or register a listener when stdout is not a TTY', () => {
+    const writes: string[] = []
+    const socket = { destroyed: false, write: (chunk: string) => writes.push(chunk) }
+    const emitter = new EventEmitter()
+    const stdout = Object.assign(emitter, { isTTY: false, columns: 100, rows: 30 })
+
+    const detach = attachResizeListener(socket, stdout)
+    expect(emitter.listenerCount('resize')).toBe(0)
+    stdout.emit('resize')
+    expect(writes).toEqual([])
+    detach()
+  })
+
+  it('reserves the status row in every resize frame', () => {
+    const writes: string[] = []
+    const socket = { destroyed: false, write: (chunk: string) => writes.push(chunk) }
+    const emitter = new EventEmitter()
+    const stdout = Object.assign(emitter, { isTTY: true, columns: 100, rows: 30 })
+
+    const detach = attachResizeListener(socket, stdout, 1)
+    stdout.rows = 45
+    stdout.emit('resize')
+
+    expect(writes).toEqual([
+      JSON.stringify({ t: 'r', cols: 100, rows: 29 }) + '\n',
+      JSON.stringify({ t: 'r', cols: 100, rows: 44 }) + '\n',
+    ])
+    detach()
   })
 })
 

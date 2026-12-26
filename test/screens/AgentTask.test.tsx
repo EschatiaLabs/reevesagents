@@ -1,14 +1,15 @@
-// Tests for AgentTask screen: status display, action availability.
-// Note: selectedAgentId routing requires full app context, so we test error handling.
+// Agent prompt and task status display across the run screens.
 
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import { stripVTControlCharacters } from 'node:util'
 import { render } from 'ink-testing-library'
 import { Router, RouterContext } from '../../src/surfaces/tui/router.js'
-import { AgentTask } from '../../src/surfaces/tui/screens/run/AgentTask.js'
-import { loadConfig, saveConfig } from '../../src/core/config.js'
 import { LanguageProvider } from '../../src/surfaces/tui/contexts/LanguageContext.js'
 import { ToastProvider } from '../../src/surfaces/tui/contexts/ToastContext.js'
+import { RunAgents } from '../../src/surfaces/tui/screens/run/RunAgents.js'
+import { AgentDetail } from '../../src/surfaces/tui/screens/run/AgentDetail.js'
+import { AgentTask } from '../../src/surfaces/tui/screens/run/AgentTask.js'
+import { loadConfig, saveConfig } from '../../src/core/config.js'
 import * as runsState from '../../src/core/runs.js'
 import type { AgentRecord, RunRecord } from '../../src/core/types.js'
 import type { RouterContextValue } from '../../src/surfaces/tui/types.js'
@@ -54,9 +55,58 @@ vi.mock('../../src/core/runs.js', async () => {
   return {
     ...actual,
     findAgent: vi.fn(() => mockAgent),
+    listAgents: vi.fn(() => [mockAgent]),
     readRun: vi.fn(() => mockRun),
     updateAgent: vi.fn(),
   }
+})
+
+describe('localized task status', () => {
+  afterEach(() => {
+    vi.mocked(runsState.findAgent).mockReset()
+    vi.mocked(runsState.listAgents).mockReset()
+  })
+
+  function frame(Screen: typeof AgentTask, agent: AgentRecord) {
+    vi.mocked(runsState.findAgent).mockReturnValue(agent)
+    vi.mocked(runsState.listAgents).mockReturnValue([agent])
+    const router = { selectedRunId: agent.run_id, selectedAgentId: agent.id } as RouterContextValue
+    const { lastFrame, unmount } = render(
+      <RouterContext.Provider value={router}>
+        <LanguageProvider><ToastProvider><Screen /></ToastProvider></LanguageProvider>
+      </RouterContext.Provider>,
+    )
+    const text = stripVTControlCharacters(lastFrame() ?? '')
+    unmount()
+    return text
+  }
+
+  it.each([
+    ['de', 'queued', 'wartet'],
+    ['es', 'working', 'trabajando'],
+    ['de', 'done', 'fertig'],
+    ['es', 'failed', 'falló'],
+    ['de', 'blocked', 'blockiert'],
+  ] as const)('shows %s translations for %s in the list, detail and prompt', (language, status, label) => {
+    const cfg = loadConfig()
+    cfg.global.language = language
+    saveConfig(cfg)
+    // Keep the header short enough for the full translated status at 100 columns.
+    const agent: AgentRecord = { ...mockAgent, provider: 'codex', task_status: status, task_note: '' }
+    expect(frame(RunAgents, agent)).toContain(label)
+    expect(frame(AgentDetail, agent)).toContain(label)
+    // Both the header metadata and the status row show the same label.
+    expect(frame(AgentTask, agent).split('\n').filter(line => line.includes(label))).toHaveLength(2)
+  })
+
+  it('keeps notes verbatim even when the text matches a UI phrase', () => {
+    const cfg = loadConfig()
+    cfg.global.language = 'de'
+    saveConfig(cfg)
+    const agent = { ...mockAgent, task_note: 'Back' }
+    expect(frame(RunAgents, agent)).toContain('Back')
+    expect(frame(AgentTask, agent)).toContain('Back')
+  })
 })
 
 describe('AgentTask screen', () => {

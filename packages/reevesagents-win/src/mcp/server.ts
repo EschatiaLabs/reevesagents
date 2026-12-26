@@ -206,7 +206,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'read',
-    description: 'Read one agent\'s recent terminal output, ANSI-stripped and secret-redacted. Use it to see what the agent printed or is waiting on. Defaults to the last 20 lines.',
+    description: 'Read one agent\'s recent terminal output as rendered on its screen, secret-redacted. Use it to see what the agent printed or is waiting on. Defaults to the last 20 lines.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -215,9 +215,9 @@ const TOOLS: ToolDef[] = [
       },
       required: ['agent_id'],
     },
-    handler: (a) => {
+    handler: async (a) => {
       const lines = typeof a.lines === 'number' && a.lines > 0 ? Math.floor(a.lines) : 20
-      return ok(readAgent(String(a.agent_id), lines))
+      return ok(await readAgent(String(a.agent_id), lines))
     },
   },
   {
@@ -379,7 +379,7 @@ Agents are children of this MCP server process, not a detached daemon. They live
 - send_text types but does not submit; always follow it with send_key enter.
 - Omit run_id on spawn to add agents to the run you started; pass run_id to target a specific run.
 - list shows every run and agent with a live flag; read shows recent output (20 lines by default).
-- read output is a best-effort tail of the raw ConPTY stream; a full-screen TUI may show repainted frames.`
+- read returns the end of the agent's rendered screen and scrollback, so a repainted TUI shows only its current frame.`
 
 function listMcpResources() {
   return [

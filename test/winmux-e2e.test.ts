@@ -154,20 +154,21 @@ d('winmux e2e', () => {
     })
     const exited = new Promise<number>(resolve => { proc.onExit(({ exitCode }) => resolve(exitCode)) })
     try {
-      const waitAttached = (want: string): string => {
+      // On Windows node-pty starts the process from the event loop, so the wait must not block it.
+      const waitAttached = async (want: string): Promise<string> => {
         const deadline = Date.now() + 15_000
         let val = ''
         while (Date.now() < deadline) {
           val = cli(['display-message', '-p', '-t', '=detach-test', '#{session_attached}']).stdout.trim()
           if (val === want) return val
-          spawnSync('ping', ['-n', '2', '127.0.0.1'], { stdio: 'ignore' })
+          await new Promise(resolve => setTimeout(resolve, 500))
         }
         return val
       }
-      expect(waitAttached('1')).toBe('1')
+      expect(await waitAttached('1')).toBe('1')
       proc.write('\x02d') // Ctrl-b d
       expect(await exited).toBe(0)
-      expect(waitAttached('0')).toBe('0')
+      expect(await waitAttached('0')).toBe('0')
     } finally {
       try { proc.kill() } catch { /* already exited */ }
       cli(['kill-session', '-t', '=detach-test'])
