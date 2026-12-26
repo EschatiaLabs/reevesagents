@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -138,6 +138,24 @@ describe('mcp installer', () => {
   })
 
   describe('isAttached regex coverage', () => {
+    it('recognizes a real server name surrounded by terminal colors', async () => {
+      wireEnv({
+        installed: new Set(['claude']),
+        listOutput: { claude: '\u001b[32mreevesagents\u001b[0m: server - Connected' },
+      })
+      const { hostStatus } = await loadInstaller()
+      expect(hostStatus().find(host => host.key === 'cc')!.attached).toBe(true)
+    })
+
+    it.each(['myreevesagents', 'other-reevesagents', '_reevesagents'])('does not count %s as attached', async name => {
+      wireEnv({
+        installed: new Set(['claude']),
+        listOutput: { claude: `${name}: some other server - ✓ Connected` },
+      })
+      const { hostStatus } = await loadInstaller()
+      expect(hostStatus().find(host => host.key === 'cc')!.attached).toBe(false)
+    })
+
     it('does NOT count a reevesagents-prefixed sibling as attached', async () => {
       // A differently-named sibling whose name only differs by a suffix (here
       // reevesagents-extras) must be rejected by the negative lookahead in the
@@ -286,6 +304,81 @@ describe('mcp installer', () => {
       expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(false)
     })
 
+    it('reports a disabled opencode entry as detached and enables it on re-attach', async () => {
+      wireEnv({ installed: new Set(['opencode']), listOutput: {} })
+      const dir = join(process.env.REEVES_HOME!, '.config', 'opencode')
+      mkdirSync(dir, { recursive: true })
+      const cfgPath = join(dir, 'opencode.json')
+      writeFileSync(cfgPath, JSON.stringify({
+        mcp: { reevesagents: { type: 'local', command: ['reevesagents', 'mcp'], enabled: false } },
+      }), 'utf-8')
+      const { attach, hostStatus } = await loadInstaller()
+
+      // OpenCode never loads a disabled server, so the host is not usable.
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(false)
+
+      attach('opencode')
+      expect(JSON.parse(readFileSync(cfgPath, 'utf-8')).mcp.reevesagents.enabled).toBe(true)
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+    })
+
+    it('still reports an opencode entry as attached when enabled is true or absent', async () => {
+      wireEnv({ installed: new Set(['opencode']), listOutput: {} })
+      const dir = join(process.env.REEVES_HOME!, '.config', 'opencode')
+      mkdirSync(dir, { recursive: true })
+      const cfgPath = join(dir, 'opencode.json')
+      const { hostStatus } = await loadInstaller()
+
+      writeFileSync(cfgPath, JSON.stringify({ mcp: { reevesagents: { type: 'local', command: ['x'], enabled: true } } }), 'utf-8')
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+
+      // OpenCode's default is on, so an entry that never says is attached too.
+      writeFileSync(cfgPath, JSON.stringify({ mcp: { reevesagents: { type: 'local', command: ['x'] } } }), 'utf-8')
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+    })
+
+    describe('opencode config dir', () => {
+      // test/setup.ts sets REEVES_HOME, which wins over XDG_CONFIG_HOME, so these
+      // cases clear it and point the home and XDG dirs at temp dirs instead.
+      const keys = ['REEVES_HOME', 'XDG_CONFIG_HOME', 'HOME', 'USERPROFILE'] as const
+      let saved: Record<string, string | undefined>
+      let tmp: string
+      beforeEach(() => {
+        saved = Object.fromEntries(keys.map(k => [k, process.env[k]]))
+        tmp = mkdtempSync(join(tmpdir(), 'reeves-opencode-xdg-'))
+        delete process.env.REEVES_HOME
+        delete process.env.XDG_CONFIG_HOME
+        process.env.HOME = join(tmp, 'home')
+        process.env.USERPROFILE = join(tmp, 'home')
+      })
+      afterEach(() => {
+        for (const k of keys) {
+          if (saved[k] === undefined) delete process.env[k]
+          else process.env[k] = saved[k]
+        }
+        rmSync(tmp, { recursive: true, force: true })
+      })
+
+      it('uses $XDG_CONFIG_HOME/opencode when XDG_CONFIG_HOME is set', async () => {
+        process.env.XDG_CONFIG_HOME = join(tmp, 'xdg')
+        wireEnv({ installed: new Set(['opencode']), listOutput: {} })
+        const { attach, hostStatus } = await loadInstaller()
+
+        expect(attach('opencode').ok).toBe(true)
+        expect(existsSync(join(tmp, 'xdg', 'opencode', 'opencode.json'))).toBe(true)
+        expect(existsSync(join(tmp, 'home', '.config', 'opencode', 'opencode.json'))).toBe(false)
+        expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+      })
+
+      it('falls back to ~/.config/opencode when XDG_CONFIG_HOME is unset', async () => {
+        wireEnv({ installed: new Set(['opencode']), listOutput: {} })
+        const { attach } = await loadInstaller()
+
+        expect(attach('opencode').ok).toBe(true)
+        expect(existsSync(join(tmp, 'home', '.config', 'opencode', 'opencode.json'))).toBe(true)
+      })
+    })
+
     it('returns ok:false when the drivable host is not installed', async () => {
       wireEnv({ installed: new Set(), listOutput: {} })
       const { attach } = await loadInstaller()
@@ -339,6 +432,21 @@ describe('mcp installer', () => {
       const { attach } = await loadInstaller()
 
       expect(() => attach('nope')).toThrow(/Unknown CLI/)
+    })
+
+    it('lists the host keys when the CLI is unknown', async () => {
+      wireEnv({ installed: new Set(), listOutput: {} })
+      const { attach } = await loadInstaller()
+
+      expect(() => attach('nope')).toThrow('Unknown CLI: nope (expected one of grok, cc, codex, kimi, qwen, agy, hermes, opencode)')
+    })
+
+    it('accepts a provider alias and reports the canonical key', async () => {
+      wireEnv({ installed: new Set(['claude']), listOutput: {} })
+      const { attach } = await loadInstaller()
+
+      expect(attach('claude-code')).toEqual({ key: 'cc', label: 'Claude Code', ok: true, message: 'attached' })
+      expect(execFileSync.mock.calls.some(c => c[0] === 'claude' && c[1]?.[1] === 'add')).toBe(true)
     })
   })
 
@@ -451,6 +559,21 @@ describe('mcp installer', () => {
       expect(codexAdd).toBeUndefined()
     })
 
+    it('rewrites a disabled opencode entry instead of skipping it as already attached', async () => {
+      wireEnv({ installed: new Set(['opencode']), listOutput: {} })
+      const dir = join(process.env.REEVES_HOME!, '.config', 'opencode')
+      mkdirSync(dir, { recursive: true })
+      const cfgPath = join(dir, 'opencode.json')
+      writeFileSync(cfgPath, JSON.stringify({
+        mcp: { reevesagents: { type: 'local', command: ['reevesagents', 'mcp'], enabled: false } },
+      }), 'utf-8')
+      const { attachAll } = await loadInstaller()
+
+      const result = attachAll().find(r => r.key === 'opencode')!
+      expect(result.message).toBe('attached')
+      expect(JSON.parse(readFileSync(cfgPath, 'utf-8')).mcp.reevesagents.enabled).toBe(true)
+    })
+
     it('returns an empty list when no drivable host is installed', async () => {
       wireEnv({ installed: new Set(), listOutput: {} })
       const { attachAll } = await loadInstaller()
@@ -491,6 +614,14 @@ describe('mcp installer', () => {
       expect(result).toEqual({ key: 'cc', label: 'Claude Code', ok: true, message: 'detached' })
       const removeCall = execFileSync.mock.calls.find(c => c[0] === 'claude' && c[1]?.[1] === 'remove')!
       expect(removeCall[1]).toEqual(['mcp', 'remove', 'reevesagents'])
+    })
+
+    it('accepts a provider alias', async () => {
+      wireEnv({ installed: new Set(['claude']), listOutput: {} })
+      const { detach } = await loadInstaller()
+
+      expect(detach('claude')).toEqual({ key: 'cc', label: 'Claude Code', ok: true, message: 'detached' })
+      expect(execFileSync.mock.calls.some(c => c[0] === 'claude' && c[1]?.[1] === 'remove')).toBe(true)
     })
 
     it('detaches opencode by editing its config file (no CLI remove call)', async () => {
@@ -555,6 +686,20 @@ describe('mcp installer', () => {
       expect(cfg.mcpServers.other).toBeTruthy()
       expect(hostStatus().find(h => h.key === 'kimi')!.attached).toBe(false)
       expect(execFileSync).not.toHaveBeenCalledWith('kimi', expect.arrayContaining(['mcp', 'remove']), expect.anything())
+    })
+
+    it('leaves an mcp.json it cannot parse untouched and says so', async () => {
+      const path = join(kimiHome(), 'mcp.json')
+      const broken = '{ "mcpServers": { "github": { "command": "gh-mcp", "env": { "TOKEN": "s3cret" }, } } }\n'
+      mkdirSync(kimiHome(), { recursive: true })
+      writeFileSync(path, broken)
+      wireEnv({ installed: new Set(['kimi']), listOutput: {}, kimiCode: true })
+      const { attach, detach, hostStatus } = await loadInstaller()
+
+      expect(attach('kimi')).toMatchObject({ ok: false, message: `could not edit config (add it manually): ${path} is not valid JSON` })
+      expect(detach('kimi')).toMatchObject({ ok: false, message: `${path} is not valid JSON` })
+      expect(hostStatus().find(h => h.key === 'kimi')!.attached).toBe(false)
+      expect(readFileSync(path, 'utf-8')).toBe(broken)
     })
 
     it('still uses the legacy CLI path for the legacy Kimi CLI', async () => {

@@ -26,9 +26,21 @@ reevesagents detach cc
 The TUI and Web UI expose the same attach, detach, and status actions from the
 Agent control screen.
 
+## Grok Build
+
+`reevesagents attach grok` registers the stdio server through Grok's native MCP
+commands in user scope. An existing registration is left intact; use `--force`
+to update the user registration in place. `--tools core` is supported as for other
+hosts. Detach removes only the user entry. A same-name project entry takes
+precedence and remains visible after user detach; manage it through Grok.
+
+The Windows package uses `reevesagents-win attach grok` and the separate server
+name `reevesagents-win`. Both packages require Grok's `mcp list --json` support
+(verified with Grok Build 2.0.15).
+
 ## Core Tool Set
 
-Every attached host loads all 39 tool definitions when it starts. A session that
+Every attached host loads all 40 tool definitions when it starts. A session that
 only spawns agents and reads their output needs eight of them, so the server can
 advertise just those:
 
@@ -45,8 +57,8 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
-`send_text`, `send_key`, `list`, `kill` and `stop` (3,795 characters of
-definitions instead of 20,491). The default is the full list, so nothing changes
+`send_text`, `send_key`, `list`, `kill` and `stop` (4,482 characters of
+definitions instead of 20,818). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
@@ -74,7 +86,16 @@ own CLI only if you explicitly want that worker to spawn more agents.
   this does not submit a model prompt.
 - `list_tools`: list the supported tools (Perplexity CLI, Google Colab CLI, Hugging Face
   CLI, Ollama) with purpose, example command, and install and sign-in state.
-- `spawn`: start an agent, either in a new run or an existing run. The result leaves out the task text.
+- `spawn`: start an agent, either in a new run or an existing run. The result always has a top-level
+  `agent_id` and `run_id` for the new agent, and leaves out the task text and the inbox.
+  Oh My Hermes (`omh`) is an interactive terminal front end, so two fields work differently for it:
+  - `task`: a non-empty task is not pasted on startup. It is stored on the agent record with
+    `task_status: "queued"` and a note that it needs manual delivery; ReevesAgents schedules no
+    startup capture, paste, Enter or retry for it. Deliver it yourself with `send_text`, then
+    `send_key enter`; the first explicit send moves the agent to `working` and clears the note.
+  - `permissions`: model choice and approval policy stay in the active OMH/Hermes profile.
+    ReevesAgents adds no prompt, model, auth, effort or permission-bypass flag of its own to
+    `omh`, so `skip` does not turn off OMH approval prompts.
 - `read`: read recent output from one agent. Pass `if_changed` to skip output you have already
   seen: the first call sends `if_changed: ""` and gets `{ "output": "...", "hash": "<h>" }`; a
   later call sends that hash and gets `{ "unchanged": true, "hash": "<h>" }` while the output is
@@ -91,7 +112,15 @@ own CLI only if you explicitly want that worker to spawn more agents.
 - `open`: switch tmux to a run or agent window when possible.
 - `doctor`: run the environment health checks.
 - `reap`: end zombie agents whose tmux window is gone or whose lifetime cap is
-  exceeded.
+  exceeded (`max_lifetime_ms`, when above 0; see `get_config`). It also kills orphan
+  `reeves-*`/`reevesweb_*` tmux sessions that no live record owns, but only those tagged by
+  this registry; untagged sessions and those of other registries are never touched. The
+  answer lists each reaped agent with its reason (`window-gone` or `lifetime-exceeded`) and
+  age, plus the killed session names. When this state dir owns no runs but the tmux server
+  still has sessions tagged for it, the orphan sweep is skipped
+  (`orphan_sweep_skipped: "foreign-registry"`) instead of treating that fleet as orphans.
+  reevesagents reaps in the background too; call it to force a sweep, for example after a
+  crash or before relying on `list`.
 - `list_history`: list archived run history.
 - `delete`: delete an ended agent record.
 - `delete_run`: delete an ended run record and archive it.
@@ -99,12 +128,24 @@ own CLI only if you explicitly want that worker to spawn more agents.
 - `request_approval`: create an approval request for a proposed action.
 - `resolve_approval`: approve or deny a request.
 - `check_approval`: read one approval request.
-- `list_approvals`: list approval requests.
-- `get_config`: read global ReevesAgents settings.
-- `set_config`: update global ReevesAgents settings.
+- `list_approvals`: list approval requests. Optional `run_id`, `status` and `risk` (`low`, `medium` or
+  `high`) filters combine.
+- `get_config`: read global ReevesAgents settings: every field `set_config` accepts.
+- `set_config`: update global ReevesAgents settings. Pass only the fields to change:
+  `peek_interval_ms`, `peek_lines`, `max_depth`, `max_agents`, `ready_delay_ms`,
+  `max_lifetime_ms`, `default_permissions` (`ask` or `skip`), `language` (a supported code
+  such as `en` or `tr`), `web_theme` (`dark` or `light`), the flow settings
+  `codex_reserve_percent` (1–100% remaining, default 0 disables the guard),
+  `review_min_seconds` (default 30), `review_evidence_retries` (default 1) and
+  `dispatch_confirm_seconds` (default 90), and the Web UI's `agent_pulse_ms` (default 5000, how
+  long a new event pulses an agent card). Counts are positive integers; `ready_delay_ms` may be
+  0 (no wait), and `max_lifetime_ms`, `review_min_seconds` and `agent_pulse_ms` may be 0 to turn
+  lifetime reaping, the review time check and the pulse off. For example `{ "max_agents": 20 }`
+  raises the per-run agent cap, and `{ "max_lifetime_ms": 3600000 }` auto-kills agents running
+  longer than an hour.
 - `list_presets`: list saved run presets. Slot `initial_prompt` text is left out unless `verbose` is true.
 - `save_preset`: save a live run as a preset (including each agent's auth mode and effort).
-- `start_preset`: launch a saved preset.
+- `start_preset`: launch a saved preset. The result leaves out each agent's task text and inbox.
 - `delete_preset`: delete a saved preset.
 - `list_hosts`: list host CLIs that can load the MCP.
 - `attach_host`: attach ReevesAgents to a host CLI.
@@ -114,14 +155,13 @@ own CLI only if you explicitly want that worker to spawn more agents.
 - `flow_status`: read the dev -> review -> fix pipeline attached to one run.
 - `flow_add_spec`: queue a block spec file on that pipeline.
 - `flow_incidents`: list and route durable flow incidents with an explicit `action`: `list`, `claim`, `ack` or `resolve` (`resolve` needs a note). It never sends text or keys to an agent pane.
-- No notification tool: the journal is read from `GET /api/notifications` and `reevesagents notifications list`.
-  An MCP host that could append would be a second ingest surface with the product's own kinds, which §2.2 of the
-  notification design deliberately forbids.
+- `list_notifications`: list recent notification events (newest first, read-only) with optional `run`, `since`, `unread`, and `limit` filters, an exclusive `before` seq cursor for older pages, plus the unread summary.
+  An MCP host cannot append notifications directly, which §2.2 of the notification design deliberately forbids.
 - `flow_plan`: read the plan imported from the project document — progress, what waits for a human, the
   next item, and one item with `item_id`.
 - `flow_plan_import`: import or re-import that document into a flow; `dry_run` parses and reports.
 - `flow_step`: run one engine step (the `flow tick` equivalent) — the only flow tool that can send.
-- `flow_control`: pause, resume, stop, queue a block, or drop one the engine never sent, with an explicit `action`.
+- `flow_control`: pause, resume, stop, queue a block, drop one the engine never sent, or release a lost round, with an explicit `action`.
 
 The provider catalog is also available as the `reevesagents://providers` MCP
 resource. The guide is available as `reevesagents://guide`.
@@ -240,7 +280,7 @@ what makes an MCP step, a cron `flow tick` and a manual tick mutually exclusive.
 
 ### `flow_control { run_id, action, file?, markdown?, spec_id?, reason?, confirm? }`
 
-One tool, five explicit actions — no implicit anything:
+One tool, six explicit actions — no implicit anything:
 
 - `pause` parks the flow. A paused flow is never ticked: no git call, no pane capture,
   no send. It also drops an unsettled dispatch claim, so a later resume cannot inherit
@@ -260,10 +300,13 @@ One tool, five explicit actions — no implicit anything:
   dev who is already done with it. A dispatched block cannot be dropped — that send is a
   fact — and the refusal names its code (`not_found`, `already_dispatched`,
   `dispatch_pending`, `flow_closed`).
+- `release_round` frees a round the engine lost on a paused flow (an active plan item with
+  no pending dispatch and no live review) and requires `reason` and `confirm: true`. It
+  answers with the `flow_status` payload plus `released` naming the freed item id.
 
 Every accepted action answers with the `flow_status` payload; a refused one answers the
 reason (`cannot resume a flow in state done (…)`, `stop closes the flow for good; pass
-confirm: true`, …). A `pause`/`stop`/`drop_spec` that arrives while a prompt is being typed waits for
+confirm: true`, …). A `pause`/`stop`/`drop_spec`/`release_round` that arrives while a prompt is being typed waits for
 that dispatch to settle and then applies; if it cannot within 15 seconds it answers
 "a dispatch is in flight — try again in a moment" and changes nothing.
 
@@ -293,4 +336,4 @@ ReevesAgents keeps the safety boundary simple:
 - `stop`, `kill`, and delete tools act only on ReevesAgents run records and tmux
   targets tracked in local state.
 
-For the main user flow, see [Agent control](https://reevesagents.mertkayacs.com/docs/#agent-control) in the online user guide.
+For the main user flow, see [Agent control](https://reevesagents.com/docs/#agent-control) in the online user guide.

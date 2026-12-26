@@ -1,7 +1,7 @@
 // Header: breadcrumb + optional meta, single row anchored just inside terminal width.
 // Renders breadcrumb segments separated by chevron; current segment bold + primary.
 // Meta items right-aligned as label/value pairs separated by dot; if tmuxSession
-// provided, appends tmux meta item. At narrow widths (cols < 60), shows only
+// provided, appends a tmux (winmux on native Windows) meta item. At narrow widths (cols < 60), shows only
 // current segment; hides meta entirely.
 // Invariant: the Header occupies exactly one row. Text wraps are forbidden because
 // any wrap trips ink#907 row-count miscount and leaves stale top-border artifacts.
@@ -11,6 +11,7 @@ import { Box, Text } from 'ink'
 import { colors, sep } from '../utils/tokens.js'
 import { glyphs } from '../utils/glyphs.js'
 import { displayWidth } from '../utils/width.js'
+import { multiplexerName } from '../../../utils/display.js'
 
 export interface HeaderProps {
   breadcrumb: string[]
@@ -25,7 +26,7 @@ export function Header({ breadcrumb, meta, tmuxSession, columns }: HeaderProps) 
 
   let metaList = meta || []
   if (tmuxSession) {
-    metaList = [...metaList, { label: 'tmux', value: tmuxSession }]
+    metaList = [...metaList, { label: multiplexerName(), value: tmuxSession }]
   }
   const metaText = metaList.map(({ label, value }) => `${label} ${value}`).join(sep.dot)
   const metaWidth = Math.min(displayWidth(metaText), Math.max(0, Math.floor(width * 0.42)))

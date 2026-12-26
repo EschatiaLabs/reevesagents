@@ -1,4 +1,4 @@
-<p align="center"><a href="https://reevesagents.mertkayacs.com/ar/"><img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: شغّل مساعدي البرمجة بالذكاء الاصطناعي معًا"></a></p>
+<p align="center"><a href="https://reevesagents.com/ar/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: شغّل مساعدي البرمجة بالذكاء الاصطناعي معًا"></a></p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
@@ -6,14 +6,14 @@
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dm/reevesagents" alt="التنزيلات الشهرية من npm" /></a>
   <a href="https://nodejs.org"><img src="https://img.shields.io/node/v/reevesagents.svg" alt="node" /></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/npm/l/reevesagents.svg" alt="license" /></a>
-  <a href="https://github.com/mertkayacs/reevesagents/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/mertkayacs/reevesagents/test.yml?branch=master&label=CI" alt="CI" /></a>
+  <a href="https://github.com/EschatiaLabs/reevesagents/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/EschatiaLabs/reevesagents/test.yml?branch=master&label=CI" alt="CI" /></a>
 </p>
 
 <p align="center">
-  <a href="https://reevesagents.mertkayacs.com/ar/demo/"><b>العرض الحي</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/ar/docs/"><b>التوثيق</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/ar/faq/"><b>الأسئلة الشائعة</b></a> ·
-  <a href="https://github.com/mertkayacs/reevesagents/issues"><b>المشكلات</b></a>
+  <a href="https://reevesagents.com/ar/demo/"><b>العرض الحي</b></a> ·
+  <a href="https://reevesagents.com/ar/docs/"><b>التوثيق</b></a> ·
+  <a href="https://reevesagents.com/ar/faq/"><b>الأسئلة الشائعة</b></a> ·
+  <a href="https://github.com/EschatiaLabs/reevesagents/issues"><b>المشكلات</b></a>
 </p>
 
 <p align="center">
@@ -46,7 +46,7 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
@@ -58,10 +58,10 @@
 [English](../../README.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [简体中文](README.zh-Hans.md) · **العربية**
 
 ReevesAgents مساحة عمل محلية لأدوات CLI للبرمجة بالذكاء الاصطناعي. يشغّل
-Claude Code وCodex وOpenCode وHermes وKimi وDeepSeek وQwen وPi وAider
+Claude Code وCodex وOpenCode وHermes وOh My Hermes (`omh`) وKimi وDeepSeek وQwen وPi وAider
 وGemini CLI وAntigravity CLI وCline CLI وCrush وGoose وKilo Code وLetta Code وMistral Vibe
 وGrok Build وKiro CLI وFactory Droid وQoder CLI وWarp وJunie CLI
-وGitHub Copilot CLI وCursor CLI وRovo Dev CLI وغيرها من أدوات CLI للمزوّدين
+وGitHub Copilot CLI وCursor CLI وRovo CLI وغيرها من أدوات CLI للمزوّدين
 جنبًا إلى جنب داخل tmux. تستطيع استخدامه أداة CLI/TUI/Web UI عادية، أو ربط خادم
 MCP الاختياري الخاص به حتى يتمكن وكيل واحد من إنشاء البقية وقراءة مخرجاتهم
 وتوجيههم وإيقافهم.
@@ -70,7 +70,14 @@ MCP الاختياري الخاص به حتى يتمكن وكيل واحد من 
 في بضعة ملفات JSON صِرفة تحت `~/.reeves`، ولا يعمل إلا حين تستخدمه أنت أو أداة CLI
 مربوطة به.
 
-<img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="لوحة قائدة بإطار ذهبي تتصل بخيوط ذهبية رفيعة بثماني لوحات زجاجية مضيئة، لوحة لكل أداة في التشغيلة">
+يفتح Oh My Hermes (`omh`) واجهة TUI خاصة به، ويُضبط النموذج وسياسة الموافقات
+من داخل OMH نفسه. ولا يلصق ReevesAgents أي مهمة أولية لـ OMH ولا يضغط Enter عند
+التشغيل: اكتب المهمة بنفسك في اللوحة، أو أرسلها صراحةً بالأمر
+`reevesagents send <agent-id> "text"` ثم `reevesagents key <agent-id> enter`.
+
+<img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="لوحة قائدة بإطار ذهبي تتصل بخيوط ذهبية رفيعة بثماني لوحات زجاجية مضيئة، لوحة لكل أداة في التشغيلة">
+
+> هل تريد دعمنا؟ لاستفسارات الرعاية: **[founders@eschatialabs.com](mailto:founders@eschatialabs.com?subject=Sponsorship%20inquiry%3A%20ReevesAgents)**
 
 ## البداية السريعة
 
@@ -133,8 +140,8 @@ Ollama نماذج محلية أو سحابية من الطرفية. يستدعي
 <details>
 <summary><strong>التثبيت</strong></summary>
 
-يحتاج ReevesAgents إلى Node.js `22.12+` وtmux `3.0+`، وأداة CLI مدعومة واحدة على
-الأقل من أحد المزوّدين، مثبّتة ومسجَّل الدخول فيها. ويعمل على macOS وLinux وWSL.
+يحتاج ReevesAgents إلى Node.js `22.12+` وtmux `3.0+` على macOS وLinux وWSL، وأداة CLI مدعومة واحدة على
+الأقل من أحد المزوّدين، مثبّتة ومسجَّل الدخول فيها. ويعمل Windows 10 الإصدار 1809 أو أحدث أصلًا عبر أداة winmux المدمجة، ولا يحتاج إلى tmux.
 
 ```sh
 # Homebrew
@@ -161,7 +168,7 @@ pnpm add -g reevesagents@<version>
 التثبيت من المصدر:
 
 ```sh
-git clone https://github.com/mertkayacs/reevesagents.git
+git clone https://github.com/EschatiaLabs/reevesagents.git
 cd reevesagents
 pnpm install
 pnpm build
@@ -177,9 +184,9 @@ reevesagents doctor
 
 تتحكم TUI وWeb UI في التشغيلات المحلية نفسها:
 
-![ReevesAgents Web UI: التشغيلات ولوحات الوكلاء الحية](https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-web-ar.png)
+![ReevesAgents Web UI: التشغيلات ولوحات الوكلاء الحية](https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-web-ar.png)
 
-![ReevesAgents Web UI: بدء تشغيلة جديدة](https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-newrun-ar.png)
+![ReevesAgents Web UI: بدء تشغيلة جديدة](https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-newrun-ar.png)
 
 </details>
 
@@ -198,6 +205,7 @@ reevesagents doctor
 | `agents [run-id]` | يسرد الوكلاء في كل التشغيلات أو داخل تشغيلة واحدة. |
 | `open <id>` | ينتقل إلى نافذة tmux لتشغيلة أو لوكيل. |
 | `peek <agent-id>` | يطبع أحدث مخرجات وكيل واحد. |
+| `wait <agent-id>` | ينتظر حتى يصبح وكيل واحد خاملًا، ثم يطبع أحدث مخرجاته. |
 | `send <agent-id> <text...>` | يلصق نصًا في وكيل من دون إرساله. |
 | `key <agent-id> <key>` | يرسل `enter` أو `escape` أو الأسهم أو `tab` أو `space` أو `backspace` أو `ctrl-c`. |
 | `interrupt <agent-id>` | يرسل Ctrl-C إلى وكيل واحد. |
@@ -217,9 +225,12 @@ reevesagents doctor
 | `mcp` | يشغّل خادم MCP عبر stdio. تشغّله الأدوات المضيفة بنفسها. |
 | `config [key] [value]` | يعرض الإعدادات القابلة للتعديل أو يغيّرها. |
 | `presets` | يسرد الإعدادات المسبقة المحفوظة للتشغيلات. |
+| `show-preset <name>` | يعرض الوكلاء المضبوطين في إعداد مسبق محفوظ. |
 | `save-preset` | يحفظ تشغيلة حية إعدادًا مسبقًا. |
 | `start-preset` | يبدأ تشغيلة من إعداد مسبق. |
 | `delete-preset` | يحذف إعدادًا مسبقًا. |
+| `flow` | يشغّل مسار التطوير والمراجعة والإصلاح لتشغيلة (`start` و`status` و`tick`). |
+| `notifications` | يعرض سجل الإشعارات: أحدث الأحداث أولًا (`list` و`read`). |
 | `delete` | يحذف سجل وكيل واحد منتهٍ. يتطلب تأكيدًا. |
 | `delete-run` | يحذف تشغيلة منتهية ويؤرشفها. يتطلب تأكيدًا. |
 | `history` | يسرد التشغيلات المؤرشفة. |
@@ -261,9 +272,9 @@ claude plugin marketplace add mertkayacs/reevesagents
 claude plugin install reevesagents@reevesagents
 ```
 
-الخادم مُدرج في [سجل MCP الرسمي](https://registry.modelcontextprotocol.io/?q=io.github.mertkayacs/reevesagents) باسم `io.github.mertkayacs/reevesagents`.
+الخادم مُدرج في [سجل MCP الرسمي](https://registry.modelcontextprotocol.io/?q=io.github.EschatiaLabs/reevesagents) باسم `io.github.EschatiaLabs/reevesagents`.
 
-<img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-steer.webp" width="560" alt="لوحة قائدة بإطار ذهبي ترسل رسائل عبر خيوط ذهبية إلى ثلاث لوحات أخرى">
+<img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-steer.webp" width="560" alt="لوحة قائدة بإطار ذهبي ترسل رسائل عبر خيوط ذهبية إلى ثلاث لوحات أخرى">
 
 لا يحصل العمّال على الـ MCP افتراضيًا. وإن أردت أن ينشئ عامل عمّالًا خاصين به،
 فاربط ReevesAgents بأداة CLI الخاصة بذلك العامل صراحةً.
@@ -387,13 +398,16 @@ ssh -L 8080:127.0.0.1:8080 user@host
 
 ## روابط
 
-- الموقع: https://reevesagents.mertkayacs.com/ar/
+- الموقع: https://reevesagents.com/ar/
 - npm: https://www.npmjs.com/package/reevesagents
-- GitHub: https://github.com/mertkayacs/reevesagents
-- الإصدارات: https://github.com/mertkayacs/reevesagents/releases
-- المشكلات: https://github.com/mertkayacs/reevesagents/issues
+- GitHub: https://github.com/EschatiaLabs/reevesagents
+- الإصدارات: https://github.com/EschatiaLabs/reevesagents/releases
+- المشكلات: https://github.com/EschatiaLabs/reevesagents/issues
 - سجل التغييرات: [CHANGELOG.md](../../CHANGELOG.md)
 - الترخيص: [Apache-2.0](../../LICENSE)
 
-
 <a href="https://eschatialabs.com"><picture><source media="(prefers-color-scheme: dark) and (min-resolution: 2dppx)" srcset="https://eschatialabs.com/brand/lockup-46-dark@2x.png"><source media="(prefers-color-scheme: dark)" srcset="https://eschatialabs.com/brand/lockup-46-dark@1x.png"><source media="(min-resolution: 2dppx)" srcset="https://eschatialabs.com/brand/lockup-46@2x.png"><img src="https://eschatialabs.com/brand/lockup-46@1x.png" width="124" height="46" alt="Eschatia Labs"></picture></a><br>مشروع من [Eschatia Labs](https://eschatialabs.com) من تطوير [Mert Kaya](https://mertkayacs.com).
+
+---
+
+<sub>هل أعجبك هذا المشروع؟ [كن راعيًا](mailto:founders@eschatialabs.com?subject=Sponsorship%20inquiry%3A%20ReevesAgents) واعرض شركتك أو منتجك هنا.</sub>

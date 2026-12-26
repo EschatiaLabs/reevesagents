@@ -1,4 +1,4 @@
-<p align="center"><a href="https://reevesagents.mertkayacs.com/fr/"><img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents : faire travailler ensemble les assistants de code IA"></a></p>
+<p align="center"><a href="https://reevesagents.com/fr/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents : faire travailler ensemble les assistants de code IA"></a></p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="version npm" /></a>
@@ -6,14 +6,14 @@
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dm/reevesagents" alt="téléchargements npm mensuels" /></a>
   <a href="https://nodejs.org"><img src="https://img.shields.io/node/v/reevesagents.svg" alt="node" /></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/npm/l/reevesagents.svg" alt="licence" /></a>
-  <a href="https://github.com/mertkayacs/reevesagents/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/mertkayacs/reevesagents/test.yml?branch=master&label=CI" alt="CI" /></a>
+  <a href="https://github.com/EschatiaLabs/reevesagents/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/EschatiaLabs/reevesagents/test.yml?branch=master&label=CI" alt="CI" /></a>
 </p>
 
 <p align="center">
-  <a href="https://reevesagents.mertkayacs.com/fr/demo/"><b>Démo</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/fr/docs/"><b>Docs</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/fr/faq/"><b>FAQ</b></a> ·
-  <a href="https://github.com/mertkayacs/reevesagents/issues"><b>Issues</b></a>
+  <a href="https://reevesagents.com/fr/demo/"><b>Démo</b></a> ·
+  <a href="https://reevesagents.com/fr/docs/"><b>Docs</b></a> ·
+  <a href="https://reevesagents.com/fr/faq/"><b>FAQ</b></a> ·
+  <a href="https://github.com/EschatiaLabs/reevesagents/issues"><b>Issues</b></a>
 </p>
 
 <p align="center">
@@ -46,7 +46,7 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
@@ -58,10 +58,10 @@
 [English](../../README.md) · [Deutsch](README.de.md) · **Français** · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [简体中文](README.zh-Hans.md) · [العربية](README.ar.md)
 
 ReevesAgents est un espace de travail local pour les CLI de code IA. Il fait
-tourner Claude Code, Codex, OpenCode, Hermes, Kimi, DeepSeek, Qwen, Pi, Aider,
+tourner Claude Code, Codex, OpenCode, Hermes, Oh My Hermes (`omh`), Kimi, DeepSeek, Qwen, Pi, Aider,
 Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe,
 Grok Build, Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI,
-GitHub Copilot CLI, Cursor CLI, Rovo Dev CLI et d'autres CLI de fournisseurs
+GitHub Copilot CLI, Cursor CLI, Rovo CLI et d'autres CLI de fournisseurs
 côte à côte dans tmux. Vous pouvez l'utiliser comme une CLI, une TUI ou une Web
 UI classique, ou attacher son MCP optionnel pour qu'un agent puisse lancer,
 lire, diriger et arrêter les autres.
@@ -70,7 +70,15 @@ La connexion au fournisseur reste dans chaque CLI. ReevesAgents garde son propre
 quelques fichiers JSON sous `~/.reeves`, et il tourne seulement pendant que vous ou une CLI
 attachée l'utilisez.
 
-<img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="Une vitre principale cerclée d'or reliée par de fins fils dorés à huit vitres lumineuses, une par outil du run">
+Oh My Hermes (`omh`) ouvre sa propre TUI. Le modèle et la politique
+d'approbation se règlent dans OMH. Pour OMH, ReevesAgents ne colle aucune tâche
+initiale et n'appuie pas sur Entrée au démarrage : saisissez la tâche vous-même
+dans le panneau, ou envoyez-la explicitement avec `reevesagents send <agent-id> "text"`
+puis `reevesagents key <agent-id> enter`.
+
+<img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="Une vitre principale cerclée d'or reliée par de fins fils dorés à huit vitres lumineuses, une par outil du run">
+
+> Envie de nous soutenir ? Pour toute demande de sponsoring : **[founders@eschatialabs.com](mailto:founders@eschatialabs.com?subject=Sponsorship%20inquiry%3A%20ReevesAgents)**
 
 ## Démarrage rapide
 
@@ -133,9 +141,9 @@ liste avec `list_tools`.
 <details>
 <summary><strong>Installation</strong></summary>
 
-ReevesAgents nécessite Node.js `22.12+`, tmux `3.0+` et au moins une CLI de
-fournisseur prise en charge, installée et authentifiée. Il fonctionne sous macOS,
-Linux et WSL.
+ReevesAgents nécessite Node.js `22.12+`, tmux `3.0+` sous macOS, Linux et WSL, et au moins une CLI de
+fournisseur prise en charge, installée et authentifiée. Sous Windows 10 1809 ou version ultérieure,
+il fonctionne nativement avec le multiplexeur intégré winmux, sans tmux.
 
 ```sh
 # Homebrew
@@ -162,7 +170,7 @@ pnpm add -g reevesagents@<version>
 Installation depuis les sources :
 
 ```sh
-git clone https://github.com/mertkayacs/reevesagents.git
+git clone https://github.com/EschatiaLabs/reevesagents.git
 cd reevesagents
 pnpm install
 pnpm build
@@ -178,9 +186,9 @@ reevesagents doctor
 
 La TUI et la Web UI pilotent les mêmes runs locaux :
 
-![Web UI de ReevesAgents : runs et panneaux d'agents en direct](https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-web-fr.png)
+![Web UI de ReevesAgents : runs et panneaux d'agents en direct](https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-web-fr.png)
 
-![Web UI de ReevesAgents : lancement d'un nouveau run](https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-newrun-fr.png)
+![Web UI de ReevesAgents : lancement d'un nouveau run](https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-newrun-fr.png)
 
 </details>
 
@@ -199,6 +207,7 @@ Sans argument, la commande lance la TUI.
 | `agents [run-id]` | Liste les agents de tous les runs, ou d'un seul. |
 | `open <id>` | Ouvre la fenêtre tmux d'un run ou d'un agent. |
 | `peek <agent-id>` | Affiche la sortie récente d'un agent. |
+| `wait <agent-id>` | Attend qu'un agent soit inactif, puis affiche sa sortie récente. |
 | `send <agent-id> <text...>` | Colle du texte dans un agent sans le soumettre. |
 | `key <agent-id> <key>` | Envoie `enter`, `escape`, une flèche, `tab`, `space`, `backspace` ou `ctrl-c`. |
 | `interrupt <agent-id>` | Envoie Ctrl-C à un agent. |
@@ -218,9 +227,12 @@ Sans argument, la commande lance la TUI.
 | `mcp` | Démarre le serveur MCP sur stdio. Ce sont les CLI hôtes qui l'exécutent. |
 | `config [key] [value]` | Affiche ou modifie les réglages. |
 | `presets` | Liste les presets de run enregistrés. |
+| `show-preset <name>` | Affiche les agents configurés dans un preset enregistré. |
 | `save-preset` | Enregistre un run en cours comme preset. |
 | `start-preset` | Démarre un run à partir d'un preset. |
 | `delete-preset` | Supprime un preset. |
+| `flow` | Exécute le pipeline développement, revue et correction d'un run (`start`, `status`, `tick`). |
+| `notifications` | Affiche le journal des notifications : les événements récents, les plus récents en premier (`list`, `read`). |
 | `delete` | Supprime l'enregistrement d'un agent terminé. Demande confirmation. |
 | `delete-run` | Supprime un run terminé et l'archive. Demande confirmation. |
 | `history` | Liste les runs archivés. |
@@ -263,9 +275,9 @@ claude plugin marketplace add mertkayacs/reevesagents
 claude plugin install reevesagents@reevesagents
 ```
 
-Le serveur figure dans le [registre MCP officiel](https://registry.modelcontextprotocol.io/?q=io.github.mertkayacs/reevesagents) sous le nom `io.github.mertkayacs/reevesagents`.
+Le serveur figure dans le [registre MCP officiel](https://registry.modelcontextprotocol.io/?q=io.github.EschatiaLabs/reevesagents) sous le nom `io.github.EschatiaLabs/reevesagents`.
 
-<img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-steer.webp" width="560" alt="Une vitre principale cerclée d'or envoie des messages le long de fils dorés vers trois autres vitres">
+<img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-steer.webp" width="560" alt="Une vitre principale cerclée d'or envoie des messages le long de fils dorés vers trois autres vitres">
 
 Par défaut, les workers ne reçoivent pas le MCP. Si un worker doit créer ses
 propres workers, attachez explicitement ReevesAgents à la CLI de ce worker.
@@ -396,13 +408,16 @@ dépôt.
 
 ## Liens
 
-- Site web : https://reevesagents.mertkayacs.com/fr/
+- Site web : https://reevesagents.com/fr/
 - npm : https://www.npmjs.com/package/reevesagents
-- GitHub : https://github.com/mertkayacs/reevesagents
-- Releases : https://github.com/mertkayacs/reevesagents/releases
-- Issues : https://github.com/mertkayacs/reevesagents/issues
+- GitHub : https://github.com/EschatiaLabs/reevesagents
+- Releases : https://github.com/EschatiaLabs/reevesagents/releases
+- Issues : https://github.com/EschatiaLabs/reevesagents/issues
 - Changelog : [CHANGELOG.md](../../CHANGELOG.md)
 - Licence : [Apache-2.0](../../LICENSE)
 
-
 <a href="https://eschatialabs.com"><picture><source media="(prefers-color-scheme: dark) and (min-resolution: 2dppx)" srcset="https://eschatialabs.com/brand/lockup-46-dark@2x.png"><source media="(prefers-color-scheme: dark)" srcset="https://eschatialabs.com/brand/lockup-46-dark@1x.png"><source media="(min-resolution: 2dppx)" srcset="https://eschatialabs.com/brand/lockup-46@2x.png"><img src="https://eschatialabs.com/brand/lockup-46@1x.png" width="124" height="46" alt="Eschatia Labs"></picture></a><br>Un projet [Eschatia Labs](https://eschatialabs.com) par [Mert Kaya](https://mertkayacs.com).
+
+---
+
+<sub>Ce projet vous plaît ? [Devenez sponsor](mailto:founders@eschatialabs.com?subject=Sponsorship%20inquiry%3A%20ReevesAgents) et affichez ici votre entreprise ou votre produit.</sub>

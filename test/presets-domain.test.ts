@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { AgentRecord, Provider, RunRecord, PresetSlot } from '../src/core/types.js'
@@ -100,6 +100,32 @@ function slot(overrides: Partial<PresetSlot>): PresetSlot {
   }
 }
 
+describe('listPresets', () => {
+  it.each([false, true])('sorts normalized names independently of filenames and creation order (reversed: %s)', async reversed => {
+    const { listPresets, presetsDir } = await import('../src/core/store.js')
+    mkdirSync(presetsDir(), { recursive: true })
+    // Distinct filenames also exercise case-only names on case-insensitive filesystems.
+    const entries = [
+      ['01.json', { name: 'zebra' }],
+      ['02.json', { name: 'beta' }],
+      ['03.json', { name: 'alpha' }],
+      ['04.json', { name: 'Beta' }],
+      ['05.json', { name: 'Alpha' }],
+      ['06.json', {}], // Legacy files receive the normalized name "preset".
+    ] as const
+    for (const [file, preset] of reversed ? [...entries].reverse() : entries) {
+      writeFileSync(join(presetsDir(), file), JSON.stringify(preset))
+    }
+    writeFileSync(join(presetsDir(), 'broken.json'), '{')
+    writeFileSync(join(presetsDir(), 'null.json'), 'null')
+    writeFileSync(join(presetsDir(), 'ignored.txt'), JSON.stringify({ name: 'aardvark' }))
+
+    expect(listPresets().map(preset => preset.name)).toEqual([
+      'Alpha', 'alpha', 'Beta', 'beta', 'preset', 'zebra',
+    ])
+  })
+})
+
 describe('savePresetFromRun', () => {
   it('captures the root and workers into a sanitized preset', async () => {
     const { writeRun, writeAgent } = await import('../src/core/runs.js')
@@ -127,6 +153,21 @@ describe('savePresetFromRun', () => {
     const first = savePresetFromRun('r2', 'keepme')
     const second = savePresetFromRun('r2', 'keepme')
     expect(second.created_at).toBe(first.created_at)
+  })
+
+  it('leaves ended agents out of the preset (issue #449)', async () => {
+    const { writeRun, writeAgent } = await import('../src/core/runs.js')
+    const { savePresetFromRun, loadPreset } = await import('../src/core/store.js')
+    writeRun(makeRun('r-ended'))
+    writeAgent(makeAgent('r-ended-root', 'r-ended', { role: 'root', nickname: 'old-root', ended_at: '2026-01-01T00:00:05.000Z' }))
+    writeAgent(makeAgent('r-ended-w1', 'r-ended', { role: 'worker', nickname: 'alive', started_at: '2026-01-01T00:00:02.000Z' }))
+    writeAgent(makeAgent('r-ended-w2', 'r-ended', { role: 'worker', nickname: 'done', ended_at: '2026-01-01T00:00:04.000Z' }))
+
+    const tree = savePresetFromRun('r-ended', 'after-end')
+    // the ended root must not come back as the preset root; the live worker is picked instead
+    expect(tree.root.nickname_template).toBe('alive')
+    expect(tree.workers.map(w => w.nickname_template)).toEqual([])
+    expect(loadPreset('after-end')?.workers).toHaveLength(0)
   })
 
   it('rejects an empty name and a run with no capturable agents', async () => {

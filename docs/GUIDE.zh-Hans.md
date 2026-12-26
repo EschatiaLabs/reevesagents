@@ -2,11 +2,11 @@
 
 [English](GUIDE.md) · [Deutsch](GUIDE.de.md) · [Français](GUIDE.fr.md) · [Español](GUIDE.es.md) · [Português](GUIDE.pt.md) · [Italiano](GUIDE.it.md) · [Türkçe](GUIDE.tr.md) · [Русский](GUIDE.ru.md) · **简体中文** · [العربية](GUIDE.ar.md)
 
-这份指南从全新安装讲起，一路带你走到让一个智能体替你运行其余智能体的那一步。至于每条命令、每个选项的完整清单，都在[在线文档](https://reevesagents.mertkayacs.com/zh-Hans/docs/)里。
+这份指南从全新安装讲起，一路带你走到让一个智能体替你运行其余智能体的那一步。至于每条命令、每个选项的完整清单，都在[在线文档](https://reevesagents.com/zh-Hans/docs/)里。
 
 ## ReevesAgents 是什么
 
-- 一个免费的本地工作区，你的 AI 编码智能体（Claude Code、Codex、Hermes、DeepSeek、Kimi、Gemini CLI、Antigravity CLI、Cline CLI、Crush、Goose、Kilo Code、Letta Code、Mistral Vibe、Grok Build、Kiro CLI、Factory Droid、Qoder CLI、Warp、Junie CLI、GitHub Copilot CLI、Cursor CLI、Rovo Dev CLI 等）在你的机器上并肩干活。
+- 一个免费的本地工作区，你的 AI 编码智能体（Claude Code、Codex、Hermes、DeepSeek、Kimi、Gemini CLI、Antigravity CLI、Cline CLI、Crush、Goose、Kilo Code、Letta Code、Mistral Vibe、Grok Build、Kiro CLI、Factory Droid、Qoder CLI、Warp、Junie CLI、GitHub Copilot CLI、Cursor CLI、Rovo CLI 等）在你的机器上并肩干活。
 - 一个智能体可以通过 MCP 创建并驱动其他智能体。例如，一个 Claude Code 会话可以让 Codex 和 Claude Code 智能体分别处理不同任务。
 - 你也可以把 ReevesAgents 当成普通工作区：生成你想要的智能体，再用 `reevesagents add` 不断往里加。它们并排运行，谁也不控制谁，直到你主动开启 MCP。
 - 它架在你已有的 CLI 之上，所以每一份登录信息都待在原来的地方。ReevesAgents 从不持有 API 密钥，也从不碰你的模型流量。
@@ -14,10 +14,10 @@
 
 ## 开始前
 
-- macOS、Linux 或 WSL（原生 Windows 不是目标；请使用 WSL）。
+- macOS、Linux 或 Windows 10 1809+（原生 Windows 通过内置的 winmux（ConPTY）运行时支持；WSL 也可以）。
 - Node.js 22.12 或更新版本。
-- tmux 3.0 或更新版本。
-- 至少一个已安装并登录的提供方 CLI：Claude Code、Codex、OpenCode、Hermes、Kimi、DeepSeek、Pi、Qwen、Aider、Gemini CLI、Antigravity CLI、Cline CLI、Crush、Goose、Kilo Code、Letta Code、Mistral Vibe、Grok Build、Kiro CLI、Factory Droid、Qoder CLI、Warp、Junie CLI、GitHub Copilot CLI、Cursor CLI 或 Rovo Dev CLI。
+- tmux 3.0 或更新版本（原生 Windows 不需要；winmux 随 reevesagents 一起提供）。
+- 至少一个已安装并登录的提供方 CLI：Claude Code、Codex、OpenCode、Hermes、Kimi、DeepSeek、Pi、Qwen、Aider、Gemini CLI、Antigravity CLI、Cline CLI、Crush、Goose、Kilo Code、Letta Code、Mistral Vibe、Grok Build、Kiro CLI、Factory Droid、Qoder CLI、Warp、Junie CLI、GitHub Copilot CLI、Cursor CLI 或 Rovo CLI。
 
 ## 工具
 
@@ -30,7 +30,7 @@
 - 用 Homebrew 安装：`brew install mertkayacs/reevesagents/reevesagents`，或者用 pnpm 这类 Node 包管理器全局安装：`pnpm add -g reevesagents`
 - 检查机器：`reevesagents doctor`（验证 Node、tmux、状态文件夹，以及它能看到哪些提供方 CLI）。
 - 启动：`reevesagents`
-- 更习惯 npm、Yarn、Bun 或 npx？见在线文档中的[安装](https://reevesagents.mertkayacs.com/zh-Hans/docs/#install)。
+- 更习惯 npm、Yarn、Bun 或 npx？见在线文档中的[安装](https://reevesagents.com/zh-Hans/docs/#install)。
 
 ## 第一次运行
 
@@ -75,7 +75,7 @@ reevesagents add codex:worker
 
 举个完整的例子：附加到 Claude Code，重启，然后在这一个 Claude Code 会话里生成一个 Codex 智能体去处理某个议题，再生成第二个 Claude Code 智能体处理另一个，接着就可以同时观察和调度它们俩。
 
-- 目前能托管它的 CLI：claude、codex、kimi、qwen、opencode、hermes、agy。OpenCode 同样如此，使用 `reevesagents attach opencode` 或不带参数的 `reevesagents attach` 即可。
+- 目前能托管它的 CLI：cc、codex、kimi、qwen、opencode、hermes、agy、grok。OpenCode 同样如此，使用 `reevesagents attach opencode` 或不带参数的 `reevesagents attach` 即可。
 - 工作者默认拿不到这些工具，所以工作者没法再生成智能体。想让某个工作者驱动自己的子智能体，把 MCP 也附加到那个工作者的 CLI 上。
 - 以后想断开：`reevesagents detach cc`。
 
@@ -83,6 +83,9 @@ reevesagents add codex:worker
 
 - 查看正在运行的内容：`reevesagents runs`（脚本可加 `--json`）。
 - 不离开 shell 观察某个智能体：`reevesagents peek <agent> -n 40`。
+- 等智能体完成，不用反复查询状态： `reevesagents wait <agent> --timeout 300`
+  会等到窗格空闲，再把最后几行输出一次。退出码：0 表示空闲，1 表示超时，
+  2 表示提供方没有经过验证的忙碌信号，3 表示智能体或其窗格已不存在。
 - 进入某个智能体的 tmux 窗格：`reevesagents open <agent>`。
 - 停止整个运行：`reevesagents stop <run> --yes`。
 - 停止单个智能体：`reevesagents kill <agent> --yes`。
@@ -99,15 +102,16 @@ reevesagents add codex:worker
 
 - 先跑 `reevesagents doctor`，它通常会直接替你把问题点出来：Node、tmux、状态文件夹和每个提供方 CLI 都会检查一遍。
 - **tmux 缺失：** 装上（`brew install tmux` 或 `apt install tmux`），让 doctor 确认一下。
-- **某个提供方没被检测到：** 十有八九是没安装或者没登录。ReevesAgents 只能启动 `PATH` 上并且已登录的东西。
+- **某个提供方没被检测到：** 确认已安装它的 CLI，而且可执行文件在你的 `PATH` 中。然后重新运行 `reevesagents doctor`。
+- **已检测到的提供方启动后卡住：** 运行 `reevesagents peek <agent-id>`，看看它是不是停在登录界面。如果是，就通过提供方的 CLI 登录。
 - **Web UI 报告缺少包：** 可选模块 `ws` 和 `@lydell/node-pty` 在安装时被跳过了。按正常方式重装一遍通常就回来了。
 - **端口已被占用：** 这不算故障，`reevesagents web` 会自己拿下一个空闲端口并打印 URL。在乎用哪个端口就传 `--port <n>`。
-- 更多细节见[故障排查](https://reevesagents.mertkayacs.com/zh-Hans/docs/#troubleshooting)。
+- 更多细节见[故障排查](https://reevesagents.com/zh-Hans/docs/#troubleshooting)。
 
 ## 下一步
 
 - [文档主页](README.md)：完整的文档索引。
-- [命令](https://reevesagents.mertkayacs.com/zh-Hans/docs/#commands)：全部子命令与标志。
-- [智能体控制](https://reevesagents.mertkayacs.com/zh-Hans/docs/#agent-control)：完整的按需启用设计。
-- [配置](https://reevesagents.mertkayacs.com/zh-Hans/docs/#configuration)：`~/.reeves` 下有什么。
+- [命令](https://reevesagents.com/zh-Hans/docs/#commands)：全部子命令与标志。
+- [智能体控制](https://reevesagents.com/zh-Hans/docs/#agent-control)：完整的按需启用设计。
+- [配置](https://reevesagents.com/zh-Hans/docs/#configuration)：`~/.reeves` 下有什么。
 - [docs/mcp.md](mcp.md)：智能体控制的设计与工具列表。

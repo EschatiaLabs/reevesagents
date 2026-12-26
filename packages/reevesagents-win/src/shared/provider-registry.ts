@@ -70,6 +70,8 @@ export interface ProviderDef {
   buildArgs: (_opts: BuildArgsOptions) => string[]
   // Args for the --help inspection, after the binary. Defaults to ['--help'].
   helpArgs?: readonly string[]
+  // Absent preserves automatic initial task delivery. Explicit send/key APIs are unaffected.
+  initialTaskDelivery?: 'manual'
   // Startup gate for TUIs that show a blocking dialog before the input box (e.g. a
   // folder-trust prompt). Absent means the generic "pane looks ready" heuristic.
   // readyPattern: the idle input box; the task is sent only once it matches and no
@@ -202,6 +204,23 @@ export const PROVIDER_REGISTRY: Record<Provider, ProviderDef> = {
       }
       return args
     },
+  },
+  omh: {
+    id: 'omh',
+    bin: 'omh',
+    displayName: 'Oh My Hermes',
+    color: '#d087b8',
+    aliases: ['omh', 'oh-my-hermes', 'oh my hermes'],
+    models: [],
+    modelSource: 'The active OMH/Hermes profile; select models inside OMH; no model flag',
+    helpRequirements: [
+      { feature: 'interactive terminal launch', tokens: ['--resume', '--profile'] },
+    ],
+    // Screen text cannot distinguish an empty placeholder from an identical user draft.
+    initialTaskDelivery: 'manual',
+    // Model selection and approval policy stay inside OMH. No prompt subcommand,
+    // model flag, or permission-bypass flag is part of its terminal launch contract.
+    buildArgs: () => [],
   },
   kimi: {
     id: 'kimi',
@@ -623,21 +642,21 @@ export const PROVIDER_REGISTRY: Record<Provider, ProviderDef> = {
   },
   rovo: {
     id: 'rovo',
-    bin: 'acli',
-    displayName: 'Rovo Dev CLI',
+    // Rovo CLI, which replaces Rovo Dev CLI (`acli rovodev run`).
+    bin: 'rovo',
+    displayName: 'Rovo CLI',
     color: '#3f7fd0', // muted Atlassian blue
-    aliases: ['rovo', 'rovo dev', 'rovo-dev', 'rovodev'],
+    aliases: ['rovo', 'rovo cli', 'rovo-cli', 'rovo dev', 'rovo-dev', 'rovodev'],
     models: ROVO_MODELS,
     modelSource: ROVO_MODEL_SOURCE,
     helpRequirements: [
       { feature: 'skip permissions', tokens: ['--yolo'] },
     ],
-    helpArgs: ['rovodev', 'run', '--help'],
+    helpArgs: ['run', '--help'],
     buildArgs: ({ permissions }) => {
-      // `run` without an instruction is the interactive session. It has no
-      // launch model flag (/models in the TUI or agent.modelId in config).
-      // The help text is behind Atlassian login, so doctor warns until signed in.
-      const args: string[] = ['rovodev', 'run']
+      // `run` without an instruction is the interactive session. No model flag
+      // is passed (/models in the TUI or agent.modelId in config).
+      const args: string[] = ['run']
       if (permissions === 'skip') args.push('--yolo')
       return args
     },

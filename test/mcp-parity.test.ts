@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import type { AgentRecord, RunRecord } from '../src/core/types.js'
+import type { AgentRecord, Provider, RunRecord } from '../src/core/types.js'
 
 // Parity coverage for the MCP control surface: the spawn launch knobs
 // (permissions / auth_mode / effort) reaching the runtime, the three delete
@@ -161,6 +161,17 @@ describe('mcp parity tools', () => {
       expect(readAgent('slim-spawn-run', agent.id).task).toBe('write the whole brief here')
     })
 
+    it('accepts a provider alias that list_providers advertises', async () => {
+      const { writeRun, readAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('alias-spawn-run'))
+
+      const result = await call('spawn', { run_id: 'alias-spawn-run', provider: 'claude' })
+      expect(result.isError).toBeUndefined()
+      const agent = payload(result)
+      expect(agent.provider).toBe('cc')
+      expect(readAgent('alias-spawn-run', agent.id).provider).toBe('cc')
+    })
+
     it('falls back to the global default for an unknown permissions value', async () => {
       const { writeRun } = await import('../src/core/runs.js')
       writeRun(makeRun('bad-perm-run'))
@@ -192,6 +203,62 @@ describe('mcp parity tools', () => {
       expect(shellCommand).toContain('--effort')
       expect(shellCommand).toContain('high')
       expect(shellCommand).toContain('--bare')
+    })
+  })
+
+  describe('spawn identifiers', () => {
+    // The host CLI is detected and the session run is held at module load, so each
+    // case loads a fresh server with a fixed host.
+    async function freshServer(host: Provider | null) {
+      vi.resetModules()
+      vi.doMock('../src/surfaces/mcp/host.js', () => ({ detectHostProvider: () => host }))
+      const { handleAgentMcpTool } = await import('../src/surfaces/mcp/server.js')
+      return async (name: string, args: Record<string, unknown>) => {
+        const result = await handleAgentMcpTool(name, args) as ToolResult
+        expect(result.isError, result.content[0]!.text).toBeUndefined()
+        return payload(result)
+      }
+    }
+
+    afterEach(() => {
+      vi.doUnmock('../src/surfaces/mcp/host.js')
+      vi.resetModules()
+    })
+
+    it('returns agent_id and run_id on the first and later spawns', async () => {
+      const ok = await freshServer(null)
+
+      const first = await ok('spawn', { provider: 'cc' })
+      expect(first.agents).toHaveLength(1)
+      expect(first.agent_id).toBe(first.agents[0].id)
+      expect(first.run_id).toBe(first.run.id)
+
+      const later = await ok('spawn', { provider: 'codex' })
+      expect(later.agent_id).toBe(later.id)
+      expect(later.run_id).toBe(first.run_id)
+      expect(later.provider).toBe('codex')
+
+      const explicit = await ok('spawn', { run_id: first.run_id, provider: 'kimi' })
+      expect(explicit.agent_id).toBe(explicit.id)
+      expect(explicit.run_id).toBe(first.run_id)
+      expect(new Set([first.agent_id, later.agent_id, explicit.agent_id]).size).toBe(3)
+
+      // The documented ids work as they are in the tools that take them.
+      expect(await ok('read', { agent_id: first.agent_id })).toBe('ready')
+      expect((await ok('stop', { run_id: first.run_id })).id).toBe(first.run.id)
+    })
+
+    it('returns the windowed agent, not the headless host, on a first spawn from a host CLI', async () => {
+      const ok = await freshServer('cc')
+
+      const first = await ok('spawn', { provider: 'codex' })
+      const [head, worker] = first.agents
+      expect(head.headless).toBe(true)
+      expect(first.run.root_agent_id).toBe(head.id)
+      expect(worker.provider).toBe('codex')
+      expect(first.agent_id).toBe(worker.id)
+      expect(first.run_id).toBe(first.run.id)
+      expect(await ok('read', { agent_id: first.agent_id })).toBe('ready')
     })
   })
 
@@ -379,6 +446,7 @@ describe('mcp parity tools', () => {
       expect(guide.mimeType).toBe('text/markdown')
       expect(guide.text).toMatch(/list_providers/)
       expect(guide.text).toMatch(/send_key/)
+      expect(guide.text).toMatch(/peek_lines/)
     })
 
     it('rejects an unknown resource uri', async () => {
@@ -419,6 +487,30 @@ describe('mcp parity tools', () => {
       expect(empty.isError).toBe(true)
       expect(payload(empty).error).toMatch(/no config fields/)
     })
+
+    it('sets the flow and pulse fields, including 0 where it is allowed', async () => {
+      const defaults = payload(await call('get_config', {}))
+      expect(defaults).toMatchObject({ review_min_seconds: 30, review_evidence_retries: 1, dispatch_confirm_seconds: 90, agent_pulse_ms: 5000 })
+
+      const saved = payload(await call('set_config', { review_min_seconds: 0, review_evidence_retries: 2, dispatch_confirm_seconds: 120, agent_pulse_ms: 0 }))
+      expect(saved).toMatchObject({ review_min_seconds: 0, review_evidence_retries: 2, dispatch_confirm_seconds: 120, agent_pulse_ms: 0 })
+      expect(payload(await call('get_config', {}))).toMatchObject({ review_min_seconds: 0, review_evidence_retries: 2, dispatch_confirm_seconds: 120, agent_pulse_ms: 0 })
+
+      // posint fields refuse 0; nonneg-int fields refuse negatives and fractions; nothing is coerced from a string.
+      for (const [patch, message] of [
+        [{ review_evidence_retries: 0 }, /review evidence retries must be a positive integer/],
+        [{ dispatch_confirm_seconds: 0 }, /dispatch confirm \(s\) must be a positive integer/],
+        [{ review_min_seconds: -1 }, /review min seconds must be zero or a positive integer/],
+        [{ agent_pulse_ms: 1.5 }, /agent pulse \(ms\) must be zero or a positive integer/],
+        [{ agent_pulse_ms: '5000' }, /agent pulse \(ms\) must be zero or a positive integer/],
+      ] as const) {
+        const bad = await call('set_config', patch)
+        expect(bad.isError, JSON.stringify(patch)).toBe(true)
+        expect(payload(bad).error).toMatch(message)
+      }
+      // A rejected patch leaves the saved values alone.
+      expect(payload(await call('get_config', {}))).toMatchObject({ review_evidence_retries: 2, agent_pulse_ms: 0 })
+    })
   })
 
   describe('presets', () => {
@@ -453,6 +545,35 @@ describe('mcp parity tools', () => {
 
       const missing = await call('start_preset', { name: 'my-team' })
       expect(missing.isError).toBe(true)
+    })
+
+    it('start_preset leaves task text and inbox out of the result but keeps them on disk', async () => {
+      const { writeRun, writeAgent, readAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('ps'))
+      writeAgent(makeAgent('ps-root', 'ps', { role: 'root', nickname: 'lead', provider: 'cc', task: 'ROOT PROMPT long text' }))
+      writeAgent(makeAgent('ps-w', 'ps', { role: 'worker', nickname: 'hand', provider: 'codex', task: 'WORKER PROMPT long text' }))
+      payload(await call('save_preset', { run_id: 'ps', name: 'slim-team' }))
+
+      try {
+        const started = payload(await call('start_preset', { name: 'slim-team', working_dir: '/tmp' }))
+        expect(Object.keys(started).sort()).toEqual(['agents', 'run'])
+        expect(started.run.id).toEqual(expect.any(String))
+        expect(started.agents).toHaveLength(2)
+        expect(JSON.stringify(started)).not.toContain('PROMPT long text')
+        for (const agent of started.agents) {
+          expect(agent.id).toEqual(expect.any(String))
+          expect(agent.run_id).toBe(started.run.id)
+          expect(agent).not.toHaveProperty('task')
+          expect(agent).not.toHaveProperty('inbox')
+        }
+
+        // Core storage keeps the prompt and the inbox; only the MCP result trims them.
+        const stored = started.agents.map((agent: any) => readAgent(started.run.id, agent.id))
+        expect(stored.map((agent: any) => agent.task).sort()).toEqual(['ROOT PROMPT long text', 'WORKER PROMPT long text'])
+        for (const agent of stored) expect(agent).toHaveProperty('inbox')
+      } finally {
+        await call('delete_preset', { name: 'slim-team' })
+      }
     })
 
     it('list_presets omits slot initial_prompt by default and returns full records with verbose', async () => {
@@ -517,6 +638,105 @@ describe('mcp parity tools', () => {
 
       await call('attach_host', { tools: 'core' })
       expect(added().slice(-3)).toEqual(['mcp', '--tools', 'core'])
+    })
+  })
+
+  describe('list_notifications', () => {
+    it('returns recent events with summary, supports filters, rejects invalid args, and stays out of core', async () => {
+      const { appendNotification, markNotificationsRead } = await import('../src/core/notifications.js')
+      const { advertisedTools } = await import('../src/surfaces/mcp/server.js')
+
+      expect(advertisedTools('core').map(t => t.name)).not.toContain('list_notifications')
+      expect(advertisedTools('full').map(t => t.name)).toContain('list_notifications')
+
+      appendNotification({ kind: 'run.created', severity: 'info', run_id: 'r1', agent_id: 'a1', title: 'Run 1 started' })
+      appendNotification({ kind: 'agent.needs_human', severity: 'warn', run_id: 'r2', agent_id: 'a2', title: 'Approval needed' })
+      markNotificationsRead(1)
+      appendNotification({ kind: 'run.stopped', severity: 'info', run_id: 'r1', agent_id: 'a1', title: 'Run 1 ended' })
+
+      const all = payload(await call('list_notifications', {}))
+      expect(all.total).toBe(3)
+      expect(all.unread).toBe(2)
+      expect(all.events.map((e: any) => e.seq)).toEqual([3, 2, 1])
+      expect(all.summary.unread).toBe(2)
+      expect(all.summary.latest_seq).toBe(3)
+
+      const byRun = payload(await call('list_notifications', { run: 'r1' }))
+      expect(byRun.total).toBe(2)
+      expect(byRun.events.map((e: any) => e.seq)).toEqual([3, 1])
+
+      const since = payload(await call('list_notifications', { since: 1 }))
+      expect(since.total).toBe(2)
+      expect(since.events.map((e: any) => e.seq)).toEqual([3, 2])
+
+      const unreadOnly = payload(await call('list_notifications', { unread: true }))
+      expect(unreadOnly.total).toBe(2)
+      expect(unreadOnly.events.map((e: any) => e.seq)).toEqual([3, 2])
+
+      const limited = payload(await call('list_notifications', { limit: 1 }))
+      expect(limited.total).toBe(3)
+      expect(limited.events.map((e: any) => e.seq)).toEqual([3])
+
+      for (const bad of [{ limit: 0 }, { limit: -1 }, { limit: '2' }, { since: -1 }, { unread: 'true' }, { run: 42 }]) {
+        const res = await call('list_notifications', bad)
+        expect(res.isError).toBe(true)
+      }
+    })
+
+    it('pages older events with an exclusive before cursor', async () => {
+      const core = await import('../src/core/notifications.js')
+      const { appendNotification } = core
+      const real = core.readNotifications
+      for (const [run, title] of [['r1', 'one'], ['r2', 'two'], ['r1', 'three'], ['r2', 'four']] as const) {
+        appendNotification({ kind: 'run.created', severity: 'info', run_id: run, agent_id: `${run}-a`, title })
+      }
+      const seqs = (res: ToolResult): number[] => payload(res).events.map((e: any) => e.seq)
+
+      // Two pages, each equal to the core result with the MCP default limit semantics.
+      const first = payload(await call('list_notifications', { limit: 3 }))
+      expect(first.events.map((e: any) => e.seq)).toEqual([4, 3, 2])
+      const second = payload(await call('list_notifications', { limit: 3, before: 2 }))
+      expect(second.events.map((e: any) => e.seq)).toEqual([1])
+      const expected = real({ limit: 3, before: 2 })
+      expect(second.events).toEqual(expected.events)
+      expect(second.total).toBe(expected.total)
+      expect(second.unread).toBe(expected.unread)
+      expect(second.read_seq).toBe(expected.read_seq)
+      expect(second.latest_seq).toBe(expected.latest_seq)
+      expect(second.total).toBe(4)
+      expect(second.summary).toEqual(JSON.parse(JSON.stringify(core.notificationSummary())))
+
+      const defaulted = payload(await call('list_notifications', { before: 3 }))
+      expect(defaulted.events).toEqual(real({ limit: 20, before: 3 }).events)
+
+      // Exclusive boundary.
+      expect(seqs(await call('list_notifications', { before: 4 }))).toEqual([3, 2, 1])
+      expect(seqs(await call('list_notifications', { before: 1 }))).toEqual([])
+
+      // Combined with run and limit.
+      expect(seqs(await call('list_notifications', { run: 'r1', before: 4, limit: 1 }))).toEqual([3])
+      expect(seqs(await call('list_notifications', { run: 'r2', before: 4 }))).toEqual([2])
+
+      // since and before together: filter first, then page.
+      const window = payload(await call('list_notifications', { since: 2, before: 3 }))
+      expect(window.events).toEqual([])
+      expect(window.total).toBe(2)
+
+      // Unchanged without before.
+      expect(seqs(await call('list_notifications', {}))).toEqual([4, 3, 2, 1])
+
+      // Invalid values are rejected before the journal is read.
+      const spy = vi.spyOn(core, 'readNotifications').mockImplementation((...args) => real(...args))
+      for (const bad of [0, -1, 2.5, '3', null, NaN]) {
+        const res = await call('list_notifications', { before: bad })
+        expect(res.isError).toBe(true)
+        expect(payload(res).error).toBe('before must be a positive integer')
+      }
+      expect(spy).toHaveBeenCalledTimes(0)
+      // The spy does intercept the handler's call (guards against a vacuous zero).
+      await call('list_notifications', { before: 2 })
+      expect(spy).toHaveBeenCalledTimes(1)
+      spy.mockRestore()
     })
   })
 })

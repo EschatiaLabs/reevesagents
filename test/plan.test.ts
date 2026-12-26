@@ -5,7 +5,7 @@
 
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, posix, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
@@ -13,7 +13,7 @@ import {
   hashDocument,
   importInto, mutatePlan, normalizeDocument, parsePlanDocument, planComplete, HUMAN_TRANSITIONS, PLAN_LIMITS,
   planExists, planItemView, planPath, planProgress, PLAN_TRANSITIONS, PlanError, planSummary, readPlan,
-  resolveRepositoryPath, savePlan, setItemStatus,
+  resolveRepositoryPath, savePlan, moveItemByEngine, setItemStatus,
 } from '../src/core/plan.js'
 import { createFlowState } from '../src/core/flow.js'
 import { readFlow, saveFlow } from '../src/core/flow-store.js'
@@ -469,7 +469,7 @@ describe('path containment on real paths', () => {
       mkdirSync(join(root, 'docs'), { recursive: true })
       writeFileSync(join(root, 'docs', 'plan.md'), WITH_IDS)
       const resolved = resolveRepositoryPath('docs/plan.md', root)
-      expect(resolved.relative).toBe('docs/plan.md')
+      expect(resolved.relative).toBe(join('docs', 'plan.md'))
       expect(resolved.absolute).toBe(join(realpathSync(root), 'docs', 'plan.md'))
     })
   })
@@ -491,9 +491,68 @@ describe('path containment on real paths', () => {
 
   it('refuses a missing file and a path outside the project', () => {
     withRoot(root => {
-      expect(() => resolveRepositoryPath('docs/nope.md', root)).toThrow(/does not exist/)
-      expect(() => resolveRepositoryPath('/etc/hosts', root)).toThrow(/outside the repository/)
+      const outside = mkdtempSync(join(tmpdir(), 'reeves-plan-outside-'))
+      try {
+        const outsideFile = join(outside, 'outside-plan.md')
+        writeFileSync(outsideFile, WITH_IDS)
+        expect(() => resolveRepositoryPath('docs/nope.md', root)).toThrow(/does not exist/)
+        expect(() => resolveRepositoryPath(outsideFile, root)).toThrow(/outside the repository/)
+      } finally {
+        rmSync(outside, { recursive: true, force: true })
+      }
     })
+  })
+
+  it('accepts Windows paths inside the repository and refuses outside or root paths', () => {
+    const existing = new Map<string, string>([
+      ['C:\\repo', 'C:\\repo'],
+      ['C:\\repo\\docs\\plan.md', 'C:\\repo\\docs\\plan.md'],
+      ['C:\\repo\\docs\\escape.md', 'C:\\outside\\secret.md'],
+      ['C:\\repo-extra\\plan.md', 'C:\\repo-extra\\plan.md'],
+      ['D:\\plan.md', 'D:\\plan.md'],
+    ])
+    const mockRealpath = (target: string) => {
+      const resolved = existing.get(target)
+      if (!resolved) throw new Error(`ENOENT: ${target}`)
+      return resolved
+    }
+    const deps = { path: win32, realpath: mockRealpath }
+
+    expect(resolveRepositoryPath('docs\\plan.md', 'C:\\repo', deps)).toEqual({
+      absolute: 'C:\\repo\\docs\\plan.md',
+      relative: 'docs\\plan.md',
+    })
+    expect(resolveRepositoryPath('C:\\repo\\docs\\plan.md', 'C:\\repo', deps)).toEqual({
+      absolute: 'C:\\repo\\docs\\plan.md',
+      relative: 'docs\\plan.md',
+    })
+    expect(() => resolveRepositoryPath('docs\\escape.md', 'C:\\repo', deps)).toThrow(/outside the repository/)
+    expect(() => resolveRepositoryPath('C:\\repo-extra\\plan.md', 'C:\\repo', deps)).toThrow(/outside the repository/)
+    expect(() => resolveRepositoryPath('D:\\plan.md', 'C:\\repo', deps)).toThrow(/outside the repository/)
+    expect(() => resolveRepositoryPath('C:\\repo', 'C:\\repo', deps)).toThrow(/outside the repository/)
+  })
+
+  it('enforces containment with POSIX node:path helpers including sibling prefix paths and root', () => {
+    const existing = new Map<string, string>([
+      ['/repo', '/repo'],
+      ['/repo/docs/plan.md', '/repo/docs/plan.md'],
+      ['/repo/docs/escape.md', '/outside/secret.md'],
+      ['/repo-extra/plan.md', '/repo-extra/plan.md'],
+    ])
+    const mockRealpath = (target: string) => {
+      const resolved = existing.get(target)
+      if (!resolved) throw new Error(`ENOENT: ${target}`)
+      return resolved
+    }
+    const deps = { path: posix, realpath: mockRealpath }
+
+    expect(resolveRepositoryPath('docs/plan.md', '/repo', deps)).toEqual({
+      absolute: '/repo/docs/plan.md',
+      relative: 'docs/plan.md',
+    })
+    expect(() => resolveRepositoryPath('docs/escape.md', '/repo', deps)).toThrow(/outside the repository/)
+    expect(() => resolveRepositoryPath('/repo-extra/plan.md', '/repo', deps)).toThrow(/outside the repository/)
+    expect(() => resolveRepositoryPath('/repo', '/repo', deps)).toThrow(/outside the repository/)
   })
 })
 
@@ -619,6 +678,23 @@ describe('the status transition table', () => {
     expect(closed.items[0]!.head).toBe('def5678')
     expect(closed.items[0]!.rounds).toBe(2)
     expect(closed.items[0]!.notes_ref).toBe('def5678-r2')
+  })
+})
+
+describe('a manual move and the reason of an engine block', () => {
+  it('drops the engine\'s reason, so a later block by hand does not inherit it', () => {
+    const { plan } = createPlan({ run_id: 'run-reason', source_path: 'docs/plan.md', text: '- [ ] **P1** — one\n', now: NOW })
+    const queued = setItemStatus(plan, { id: 'P1', status: 'queued', now: NOW }).plan
+    const blocked = moveItemByEngine(queued, { id: 'P1', status: 'blocked_owner', block_reason: 'rounds_exhausted', now: NOW })
+    expect(blocked.items[0]!.block_reason).toBe('rounds_exhausted')
+
+    const unblocked = setItemStatus(blocked, { id: 'P1', status: 'queued', now: NOW }).plan
+    expect(unblocked.items[0]!.block_reason).toBeNull()
+    const parked = setItemStatus(unblocked, { id: 'P1', status: 'blocked_owner', now: NOW }).plan
+    expect(parked.items[0]).toMatchObject({ status: 'blocked_owner', block_reason: null })
+
+    const closed = setItemStatus(blocked, { id: 'P1', status: 'done', yes: true, note: 'by hand', now: NOW }).plan
+    expect(closed.items[0]!.block_reason).toBeNull()
   })
 })
 

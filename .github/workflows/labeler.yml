@@ -1,0 +1,14 @@
+name: Labeler
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  labeler:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: mertkayacs/.github/.github/workflows/labeler.yml@a4fa58ad9db6f5aef8af68f0e967b32e5f88d7e0 # v2.0.1

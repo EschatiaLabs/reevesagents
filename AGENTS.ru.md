@@ -96,6 +96,7 @@ run без id run'а (передайте `--run <run-id>`, чтобы указа
 | `qwen`     | Qwen Code          | `qwen-code`                                    |
 | `opencode` | OpenCode CLI       | `open_code`                                    |
 | `hermes`   | Hermes             |                                                |
+| `omh`      | Oh My Hermes       | `oh-my-hermes`, `oh my hermes`                 |
 | `pi`       | Pi                 |                                                |
 | `aider`    | Aider              |                                                |
 | `deepseek` | DeepSeek CLI       | `deepseek-cli`                                 |
@@ -115,7 +116,7 @@ run без id run'а (передайте `--run <run-id>`, чтобы указа
 | `junie`    | Junie CLI          | `junie cli`, `junie-cli`, `jetbrains junie`    |
 | `copilot`  | GitHub Copilot CLI | `copilot cli`, `copilot-cli`, `github copilot` |
 | `cursor`   | Cursor CLI         | `cursor cli`, `cursor-cli`, `cursor-agent`     |
-| `rovo`     | Rovo Dev CLI       | `rovo dev`, `rovo-dev`, `rovodev`              |
+| `rovo`     | Rovo CLI           | `rovo-cli`, `rovo dev`, `rovo-dev`, `rovodev`  |
 
 ## Наблюдение за запущенными агентами и управление ими
 
@@ -230,7 +231,7 @@ tests) и исполнитель Kimi для документации. Проп�
 
 ## Дальше
 
-- [Руководство пользователя](https://reevesagents.mertkayacs.com/ru/docs/): все команды, флаги и ключи конфигурации.
+- [Руководство пользователя](https://reevesagents.com/ru/docs/): все команды, флаги и ключи конфигурации.
 - [docs/GUIDE.md](docs/GUIDE.md): пошаговое руководство пользователя.
 - [docs/mcp.md](docs/mcp.md): дизайн MCP управления агентами и список
   инструментов.

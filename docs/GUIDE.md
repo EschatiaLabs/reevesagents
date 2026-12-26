@@ -4,14 +4,14 @@
 
 This guide walks you from a fresh install to the point where one agent is
 running the others for you. When you need every command and option instead,
-that lives in the [online user guide](https://reevesagents.mertkayacs.com/docs/).
+that lives in the [online user guide](https://reevesagents.com/docs/).
 
 ## What ReevesAgents is
 
 - A free, local workspace where your AI coding agents (Claude Code, Codex,
   Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code,
   Letta Code, Mistral Vibe, Grok Build, Kiro CLI, Factory Droid, Qoder CLI,
-  Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, Rovo Dev CLI, and more) work
+  Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, Rovo CLI, and more) work
   side by side on your machine.
 - One agent can create and drive the others through the MCP. For example, a
   Claude Code session can run Codex and Claude Code agents on separate tasks.
@@ -33,7 +33,7 @@ that lives in the [online user guide](https://reevesagents.mertkayacs.com/docs/)
   OpenCode, Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, or
-  Rovo Dev CLI.
+  Rovo CLI.
 
 ## Tools
 
@@ -53,7 +53,7 @@ that lives in the [online user guide](https://reevesagents.mertkayacs.com/docs/)
 - Check your machine: `reevesagents doctor` (verifies Node, tmux, the state
   folder, and which provider CLIs it can see).
 - Launch it: `reevesagents`
-- Prefer npm, Yarn, Bun, or npx? See [Install](https://reevesagents.mertkayacs.com/docs/#install) in the online guide.
+- Prefer npm, Yarn, Bun, or npx? See [Install](https://reevesagents.com/docs/#install) in the online guide.
 
 ## Your first run
 
@@ -117,7 +117,7 @@ A worked example: attach to Claude Code, restart it, and from inside one Claude
 Code session you can spawn a Codex agent on one issue and a second Claude Code
 agent on another, then watch and steer both.
 
-- CLIs that can host this today: cc (Claude Code), codex, kimi, qwen, opencode, hermes, agy.
+- CLIs that can host this today: cc (Claude Code), codex, kimi, qwen, opencode, hermes, agy, grok.
   OpenCode is attached the same way, with `reevesagents attach opencode` or a bare `reevesagents attach`.
 - Workers do not get these tools by default, so a worker cannot spawn more
   agents. To let a worker drive its own sub-agents, attach the MCP to that
@@ -161,6 +161,14 @@ exported for typed callers.
   under one shared deadline, and the worst exit code wins. Add `--json` for scripts (with `--run`
   it is an array of `{ agent_id, state, lines }`, one object per agent).
 - Jump into an agent's tmux pane: `reevesagents open <agent>`.
+  Inside the pane, press `Ctrl-b` and then a key. On native Windows, `open` attaches through
+  winmux, which reads these keys itself; tmux uses the same defaults on macOS, Linux and WSL.
+  - `Ctrl-b d`: detach and return to your shell. The agent keeps running.
+  - `Ctrl-b n`: switch to the next window.
+  - `Ctrl-b p`: switch to the previous window.
+  - `Ctrl-b 0` to `9`: switch to the window with that number.
+  - `Ctrl-b Ctrl-b`: send a literal `Ctrl-b` to the agent.
+  winmux ignores any other key after the prefix.
 - Stop a whole run: `reevesagents stop <run> --yes`.
 - Stop a single agent: `reevesagents kill <agent> --yes`.
 - See what agents are asking for: `reevesagents approvals`, then
@@ -300,7 +308,7 @@ Every run that starts, every approval that waits for you, every flow that escala
 closes or blocks is written to `~/.reeves/notifications.jsonl` (append-only, `0600`, rotated at 2000 events or
 2 MiB and trimmed to the newest 1500 / 1.5 MiB). Read it without a browser:
 
-- `reevesagents notifications list [--run <id>] [--unread] [--limit N] [--json]` — newest first; `*` marks unread.
+- `reevesagents notifications list [--run <id>] [--unread] [--limit N] [--before <seq>] [--json]` — newest first; `*` marks unread; `--before` pages to older events (exclusive seq).
 - `reevesagents notifications read [--seq N]` — move the watermark (monotonic; it never goes back).
 
 `kind` says what happened (`run.created`, `run.stopped`, `run.archived`, `agent.needs_human`, `agent.failed`,
@@ -310,10 +318,11 @@ required, `info` — progress. The two flow kinds and the three plan kinds are p
 them, and it always stores an ingested event as `source: external`, so a supervisor cannot fake "a human is
 required".
 
-The journal is readable today from the CLI above and from `GET /api/notifications` / `GET /api/state` (which
-carries `{latest_seq, unread, latest_ts}`). The Web UI's Logs dialog and the agent-card pulse are block 15 and are
-not in this branch yet; `agent_pulse_ms` is the setting that dialog will use (`0` turns the pulse off), and until
-then it is a stored preference with no consumer.
+Read the journal from the CLI above, from `GET /api/notifications` or `GET /api/state` (which
+carries `{latest_seq, unread, latest_ts}`), or select **Logs** in the Web UI. The dialog lets you
+filter by run, show unread entries only, or mark all entries read. When an agent card has unread
+news, `agent_pulse_ms` controls how long it pulses from the notification's timestamp.
+Set it to `0` to turn off the pulse.
 
 ### When the flow escalates
 
@@ -414,14 +423,14 @@ A round can be lost: the item says `in_work`, the dev's commit is there, and no 
 on without the step it owed (a `resume` that anchored over a work commit did exactly that on 2026-11-02). The tick then answers
 `head_unchanged` for ever, and `flow plan set` refuses to touch the row because the engine still holds it.
 
-The way out is three commands, in this order:
+The way out is five commands, in this order:
 
 ```bash
-flow pause --run <id>                                   # a human is intervening
-flow plan --run <id>                                    # shows the row: in_work, and the round it believes in
-flow release-round --run <id> --reason "the commit was never reviewed"   # --reason is required
-flow resume --run <id>
-flow tick --run <id>                                    # dispatches the item again
+reevesagents flow pause --run <id>                                   # a human is intervening
+reevesagents flow plan --run <id>                                    # shows the row: in_work, and the round it believes in
+reevesagents flow release-round --run <id> --reason "the commit was never reviewed"   # --reason is required
+reevesagents flow resume --run <id>
+reevesagents flow tick --run <id>                                    # dispatches the item again
 ```
 
 `flow release-round` frees the round only when it really is lost: the flow is `paused`, an item is in flight, and **no review was
@@ -510,12 +519,12 @@ the plan and its briefs belong in a commit **before** `flow start` — or, if th
 parked:
 
 ```bash
-flow pause       --run <id>          # stop handing out work
+reevesagents flow pause       --run <id>          # stop handing out work
 $EDITOR docs/implementation-plan.md  # and docs/briefs/<item>.md
 git commit -am 'docs: plan'
-flow plan import --run <id> --file docs/implementation-plan.md
-flow plan attach --run <id> --item P1.7.1 --spec docs/briefs/P1.7.1.md
-flow resume      --run <id>          # the new HEAD becomes the baseline
+reevesagents flow plan import --run <id> --file docs/implementation-plan.md
+reevesagents flow plan attach --run <id> --item P1.7.1 --spec docs/briefs/P1.7.1.md
+reevesagents flow resume      --run <id>          # the new HEAD becomes the baseline
 ```
 
 Two rules make that safe. `flow plan import` and `flow plan attach` move the flow's baseline to the current HEAD
@@ -528,9 +537,11 @@ that touches **only** the plan or `docs/briefs/` slips in while the flow runs, t
 
 The engine pastes into a pane only when the composer is empty. "Empty" means **the provider's hint**, not "no
 characters": Hermes draws a rotating invitation (`Спросите о чём угодно или введите / для команд…`, `Ask anything, or
-type / for commands…`), Codex draws `Ask Codex to do anything`. A hint is recognised in every locale the TUI ships, and
-structurally too — an invitation to use commands ends in an ellipsis and names `/` — so a reworded hint does not need a
-release. Anything else in the box is somebody's unsent text: the flow refuses (`composer_dirty`) instead of pasting
+type / for commands…`), Codex draws `Ask Codex to do anything`. A hint is recognised in every locale the TUI ships — and
+only there: a line counts as a hint when it matches a hint in the shipped catalogue, after whitespace and case
+normalization, and nothing is inferred from the shape of the text. A hint the catalogue does not carry — an unknown
+locale, or a reworded invitation — is preserved as possible human text, so it needs a catalogue entry (a release) to be
+recognised. Anything else in the box is somebody's unsent text: the flow refuses (`composer_dirty`) instead of pasting
 over it. If you ever see `composer_dirty` on a pane that looks empty, the hint was not recognised: send the pane
 capture with `docs/GUIDE.md`'s troubleshooting note and it becomes a test case.
 
@@ -590,11 +601,13 @@ flow's fuse. A flow without a plan ignores the fuse and keeps the old meaning of
 `docs/implementation-plan.md`) into `~/.reeves/flows/<run-id>/plan.json`, so the flow knows what is done and
 what is left. The design is `docs/plan-model-design.md`; two rules matter when you use it:
 
-- the document decides **which items exist**, the mirror decides **what happened to them**. Editing the
-  document cannot close an item, and a closed item is never reopened by a tick — the disagreement is
-  reported as a *conflict* instead.
-- `done` means an ACCEPT of the commit that closed the item, or an explicit `flow plan set … --status done
-  --yes --note <why>`. A `[x]` you type yourself is not evidence.
+- the document decides **which items exist**, the mirror decides **what happened to them**. After the first
+  import, editing a checkbox in the document cannot close an item, and a closed item is never reopened by a
+  tick — the disagreement is reported as a *conflict* instead. Only the **first import** honours checkboxes
+  already ticked (`- [x]`) in the document, starting those items as `done` with `closed_by: "ticked_by_hand"`.
+- `done` otherwise means an ACCEPT of the commit that closed the item, or an explicit `flow plan set … --status
+  done --yes --note <why>`. On later imports, a `[x]` you type yourself is not evidence and does not close
+  anything.
 - the close is written back: the engine ticks that one line (`- [ ]` → `- [x]`, nothing else) and commits it
   as `chore(flow): mark <ID> done in the plan`. The commit is docs-only, so it asks for no review; a dirty tree
   defers the tick and the next clean pass writes it, and a document the engine cannot write is journalled
@@ -629,6 +642,19 @@ what is left. The design is `docs/plan-model-design.md`; two rules matter when y
   rewriting history.
 
 
+## Inspecting a saved preset
+
+Before starting a saved team, inspect the configuration each agent will receive:
+
+```sh
+reevesagents show-preset my-team
+reevesagents show-preset my-team --json
+```
+
+The text output shows the description, then the root and worker slots with their nickname,
+provider, model, effort, auth mode, permissions and working directory. The JSON form returns
+the single saved preset object, including its prompts, rather than every preset.
+
 ## Keeping cost down
 
 - Put a cheap or free model in front as the router, and let it wake the
@@ -653,12 +679,12 @@ what is left. The design is `docs/plan-model-design.md`; two rules matter when y
   modules were skipped at install time. Reinstalling normally brings them back.
 - **Port already in use:** nothing is wrong; `reevesagents web` uses the next
   free port and prints the URL. Pass `--port <n>` if you care which one.
-- More detail in [Troubleshooting](https://reevesagents.mertkayacs.com/docs/#troubleshooting).
+- More detail in [Troubleshooting](https://reevesagents.com/docs/#troubleshooting).
 
 ## Where to go next
 
 - [Docs home](README.md): the full documentation index.
-- [Commands](https://reevesagents.mertkayacs.com/docs/#commands): every subcommand and flag.
-- [Agent control](https://reevesagents.mertkayacs.com/docs/#agent-control): the full opt-in model.
-- [Configuration](https://reevesagents.mertkayacs.com/docs/#configuration): what lives under `~/.reeves`.
+- [Commands](https://reevesagents.com/docs/#commands): every subcommand and flag.
+- [Agent control](https://reevesagents.com/docs/#agent-control): the full opt-in model.
+- [Configuration](https://reevesagents.com/docs/#configuration): what lives under `~/.reeves`.
 - [docs/mcp.md](mcp.md): the Agent control design and tool list.

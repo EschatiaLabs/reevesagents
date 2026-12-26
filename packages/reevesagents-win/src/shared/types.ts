@@ -1,7 +1,7 @@
 // Core type definitions for agent-run state, presets, and config.
 // TUI routing types (ScreenName, RouterContextValue) live in tui/types.ts.
 
-export type Provider = 'cc' | 'codex' | 'opencode' | 'hermes' | 'kimi' | 'deepseek' | 'pi' | 'qwen' | 'aider' | 'gemini' | 'cline' | 'crush' | 'goose' | 'kilo' | 'letta' | 'vibe' | 'grok' | 'kiro' | 'droid' | 'qoder' | 'warp' | 'junie' | 'copilot' | 'cursor' | 'rovo' | 'agy'
+export type Provider = 'cc' | 'codex' | 'opencode' | 'hermes' | 'omh' | 'kimi' | 'deepseek' | 'pi' | 'qwen' | 'aider' | 'gemini' | 'cline' | 'crush' | 'goose' | 'kilo' | 'letta' | 'vibe' | 'grok' | 'kiro' | 'droid' | 'qoder' | 'warp' | 'junie' | 'copilot' | 'cursor' | 'rovo' | 'agy'
 
 export type LanguageCode = 'en' | 'de' | 'fr' | 'es' | 'pt' | 'it' | 'tr' | 'ru' | 'zh-Hans' | 'ar'
 
@@ -45,6 +45,7 @@ export interface RunRecord {
   name: string
   status: RunStatus
   tmux_session: string
+  tmux_socket?: string  // owning server, absent for winmux and older runs
   reeves_session?: string
   reeves_window_id: string
   reeves_pane_id: string
@@ -56,7 +57,10 @@ export interface RunRecord {
 }
 
 // ~/.reeves/history/runs/<run-id>.json
+export type HistoryTerminal = Pick<AgentRecord, 'id' | 'nickname' | 'tmux_session' | 'tmux_window_id' | 'tmux_pane_id' | 'pane_pid' | 'terminal_identity'>
+
 export interface RunHistoryRecord {
+  terminals?: HistoryTerminal[]
   id: string
   name: string
   status: RunHistoryStatus
@@ -83,6 +87,7 @@ export interface AgentRecord {
   tmux_session: string
   tmux_window_id: string
   tmux_pane_id: string
+  terminal_identity?: string
   pane_pid?: number | null  // pane's foreground pid at spawn, for SIGTERM/SIGKILL escalation
   rc_enabled: boolean
   permissions: Permissions
@@ -133,6 +138,7 @@ export interface GlobalConfig {
   peek_interval_ms: number          // ms between peek polls; default 5000
   peek_lines: number                // capture-pane lines shown; default 10
   max_depth: number                 // spawn recursion cap; default 5
+  codex_reserve_percent?: number
   max_agents: number                // tree size cap; default 100
   ready_delay_ms: number            // ms to wait after session start before task injection; default 5000
   max_lifetime_ms: number           // auto-reap agents older than this; 0 disables; default 0

@@ -98,6 +98,7 @@ dans un spec de `spawn`.
 | `qwen`     | Qwen Code          | `qwen-code`                                    |
 | `opencode` | OpenCode CLI       | `open_code`                                    |
 | `hermes`   | Hermes             |                                                |
+| `omh`      | Oh My Hermes       | `oh-my-hermes`, `oh my hermes`                 |
 | `pi`       | Pi                 |                                                |
 | `aider`    | Aider              |                                                |
 | `deepseek` | DeepSeek CLI       | `deepseek-cli`                                 |
@@ -117,7 +118,7 @@ dans un spec de `spawn`.
 | `junie`    | Junie CLI          | `junie cli`, `junie-cli`, `jetbrains junie`    |
 | `copilot`  | GitHub Copilot CLI | `copilot cli`, `copilot-cli`, `github copilot` |
 | `cursor`   | Cursor CLI         | `cursor cli`, `cursor-cli`, `cursor-agent`     |
-| `rovo`     | Rovo Dev CLI       | `rovo dev`, `rovo-dev`, `rovodev`              |
+| `rovo`     | Rovo CLI           | `rovo-cli`, `rovo dev`, `rovo-dev`, `rovodev`  |
 
 ## Observer et diriger les agents en cours d'exécution
 
@@ -231,6 +232,6 @@ La CLI hôte appelle elle-même les outils spawn/read/send. Voir
 
 ## Pour aller plus loin
 
-- [Guide utilisateur](https://reevesagents.mertkayacs.com/fr/docs/) : toutes les commandes, options et clés de configuration.
+- [Guide utilisateur](https://reevesagents.com/fr/docs/) : toutes les commandes, options et clés de configuration.
 - [docs/GUIDE.md](docs/GUIDE.md) : le guide utilisateur pas à pas.
 - [docs/mcp.md](docs/mcp.md) : la conception du MCP de contrôle d'agent et la liste des outils.

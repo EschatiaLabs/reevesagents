@@ -99,6 +99,15 @@ function makeAgent(id: string, runId: string, overrides: Partial<AgentRecord> = 
 }
 
 describe('handleAgentMcpTool', () => {
+  it('advertises manual OMH task delivery and profile-owned permissions', async () => {
+    const { MCP_TOOLS } = await import('../src/surfaces/mcp/server.js')
+    const spawn = MCP_TOOLS.find(tool => tool.name === 'spawn')!
+    const task = spawn.inputSchema.properties.task as { description?: string }
+    const permissions = spawn.inputSchema.properties.permissions as { description?: string }
+    expect(task.description).toMatch(/OMH.*manual|manual.*OMH/i)
+    expect(permissions.description).toMatch(/OMH.*profile/i)
+  })
+
   describe('validation and errors', () => {
     it('rejects spawn with an unsupported provider', async () => {
       const result = await call('spawn', { provider: 'nope' })
@@ -264,6 +273,22 @@ describe('handleAgentMcpTool', () => {
       expect(checked.isError).toBeUndefined()
       const final = payload(checked)
       expect(final.status).toBe('approved')
+
+      // request_approval & list_approvals: reject unknown risk/status values without creating an approval.
+      const beforeCount = payload(await call('list_approvals', {})).length
+      const badRisk = await call('request_approval', {
+        agent_id: 'appr-agent',
+        action: 'run deploy',
+        summary: 'invalid risk',
+        risk: 'critical',
+      })
+      expect(badRisk.isError).toBe(true)
+      expect(badRisk.content[0]!.text).toContain('low, medium, high')
+      expect(payload(await call('list_approvals', {})).length).toBe(beforeCount)
+
+      const badStatus = await call('list_approvals', { status: 'pendng' })
+      expect(badStatus.isError).toBe(true)
+      expect(badStatus.content[0]!.text).toContain('pending, approved, denied, expired')
       expect(final.decision_note).toBe('looks fine')
     })
   })
@@ -376,6 +401,57 @@ describe('handleAgentMcpTool', () => {
       const { handleAgentMcpTool } = await import('../src/surfaces/mcp/server.js')
       expect(payload(await handleAgentMcpTool('no_such_tool', {}, 'core')).error).toContain('Unknown tool')
       expect(payload(await handleAgentMcpTool('no_such_tool', {}, 'full')).error).toContain('Unknown tool')
+    })
+  })
+
+  describe('config schema', () => {
+    // set_config forwards every CONFIG_FIELDS key, so the schema has to advertise exactly those keys,
+    // with a numeric type for numeric kinds and an enum where the validator has a fixed set.
+    it('advertises exactly the editable config fields', async () => {
+      const { MCP_TOOLS } = await import('../src/surfaces/mcp/server.js')
+      const { CONFIG_FIELDS } = await import('../src/core/config.js')
+      const properties = MCP_TOOLS.find(t => t.name === 'set_config')!.inputSchema.properties as Record<string, { type: string, description?: string, enum?: string[] }>
+      expect(Object.keys(properties).sort()).toEqual(CONFIG_FIELDS.map(field => field.key).sort())
+      for (const field of CONFIG_FIELDS) {
+        const numeric = field.kind === 'posint' || field.kind === 'nonneg-int'
+        expect(properties[field.key].type, field.key).toBe(numeric ? 'number' : 'string')
+        const { description } = properties[field.key]
+        expect(typeof description === 'string' && description.length > 0, `${field.key} description`).toBe(true)
+      }
+      expect(properties.default_permissions.enum).toEqual(['ask', 'skip'])
+      expect(properties.web_theme.enum).toEqual(['dark', 'light'])
+    })
+  })
+
+  describe('tool description size', () => {
+    // 20818 characters over 40 tools, measured on this tree. It is up from 20789 because #685 added
+    // the risk filter to list_approvals. Before that it went up from 20471 because #376
+    // advertised the four config fields set_config already accepted (review_min_seconds,
+    // review_evidence_retries, dispatch_confirm_seconds, agent_pulse_ms); get_config now points at
+    // set_config instead of listing fields, which pays back part of it. The budget is that measured
+    // size, so any growth fails the test and the number has to be raised on purpose.
+    const BUDGET = 20818
+
+    // Every attached host pays for these on every session. Raise the budget on purpose, not by accident.
+    it('keeps the serialized tool list within its budget', async () => {
+      const { MCP_TOOLS } = await import('../src/surfaces/mcp/server.js')
+      expect(JSON.stringify(MCP_TOOLS).length).toBeLessThanOrEqual(BUDGET)
+    })
+
+    it('documents that stop archives runs to history instead of delete_run', async () => {
+      const { MCP_TOOLS } = await import('../src/surfaces/mcp/server.js')
+      const stopTool = MCP_TOOLS.find(t => t.name === 'stop')!
+      expect(stopTool.description).toContain('list_history')
+      expect(stopTool.description).toContain('delete_history')
+      expect(stopTool.description).not.toContain('delete_run')
+    })
+
+    it('keeps the five shortened descriptions at 300 characters or less', async () => {
+      const { MCP_TOOLS } = await import('../src/surfaces/mcp/server.js')
+      for (const name of ['reap', 'set_config', 'flow_start', 'flow_step', 'flow_control']) {
+        const tool = MCP_TOOLS.find(t => t.name === name)!
+        expect(tool.description.length, name).toBeLessThanOrEqual(300)
+      }
     })
   })
 })

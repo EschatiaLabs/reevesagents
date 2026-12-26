@@ -96,6 +96,7 @@ para uma lista legível por máquina). Qualquer alias serve como fornecedor numa
 | `qwen`     | Qwen Code          | `qwen-code`                                    |
 | `opencode` | OpenCode CLI       | `open_code`                                    |
 | `hermes`   | Hermes             |                                                |
+| `omh`      | Oh My Hermes       | `oh-my-hermes`, `oh my hermes`                 |
 | `pi`       | Pi                 |                                                |
 | `aider`    | Aider              |                                                |
 | `deepseek` | DeepSeek CLI       | `deepseek-cli`                                 |
@@ -115,7 +116,7 @@ para uma lista legível por máquina). Qualquer alias serve como fornecedor numa
 | `junie`    | Junie CLI          | `junie cli`, `junie-cli`, `jetbrains junie`    |
 | `copilot`  | GitHub Copilot CLI | `copilot cli`, `copilot-cli`, `github copilot` |
 | `cursor`   | Cursor CLI         | `cursor cli`, `cursor-cli`, `cursor-agent`     |
-| `rovo`     | Rovo Dev CLI       | `rovo dev`, `rovo-dev`, `rovodev`              |
+| `rovo`     | Rovo CLI           | `rovo-cli`, `rovo dev`, `rovo-dev`, `rovodev`  |
 
 ## Observar e orientar agentes em execução
 
@@ -231,7 +232,7 @@ Não fazer:
 
 ## Mais
 
-- [Guia do utilizador](https://reevesagents.mertkayacs.com/pt/docs/): todos os comandos, flags e chaves de configuração.
+- [Guia do utilizador](https://reevesagents.com/pt/docs/): todos os comandos, flags e chaves de configuração.
 - [docs/GUIDE.md](docs/GUIDE.md): guia do utilizador passo a passo.
 - [docs/mcp.md](docs/mcp.md): o design do MCP de controlo de agentes e a lista
   de ferramentas.

@@ -1,4 +1,4 @@
-<p align="center"><a href="https://reevesagents.mertkayacs.com/tr/"><img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: yapay zekâ kodlama asistanlarını birlikte çalıştırın"></a></p>
+<p align="center"><a href="https://reevesagents.com/tr/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: yapay zekâ kodlama asistanlarını birlikte çalıştırın"></a></p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
@@ -6,14 +6,14 @@
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dm/reevesagents" alt="aylık npm indirmesi" /></a>
   <a href="https://nodejs.org"><img src="https://img.shields.io/node/v/reevesagents.svg" alt="node" /></a>
   <a href="../../LICENSE"><img src="https://img.shields.io/npm/l/reevesagents.svg" alt="license" /></a>
-  <a href="https://github.com/mertkayacs/reevesagents/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/mertkayacs/reevesagents/test.yml?branch=master&label=CI" alt="CI" /></a>
+  <a href="https://github.com/EschatiaLabs/reevesagents/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/EschatiaLabs/reevesagents/test.yml?branch=master&label=CI" alt="CI" /></a>
 </p>
 
 <p align="center">
-  <a href="https://reevesagents.mertkayacs.com/tr/demo/"><b>Demo</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/tr/docs/"><b>Dokümanlar</b></a> ·
-  <a href="https://reevesagents.mertkayacs.com/tr/faq/"><b>SSS</b></a> ·
-  <a href="https://github.com/mertkayacs/reevesagents/issues"><b>Issue'lar</b></a>
+  <a href="https://reevesagents.com/tr/demo/"><b>Demo</b></a> ·
+  <a href="https://reevesagents.com/tr/docs/"><b>Dokümanlar</b></a> ·
+  <a href="https://reevesagents.com/tr/faq/"><b>SSS</b></a> ·
+  <a href="https://github.com/EschatiaLabs/reevesagents/issues"><b>Issue'lar</b></a>
 </p>
 
 <p align="center">
@@ -46,7 +46,7 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
@@ -58,10 +58,10 @@
 [English](../../README.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · **Türkçe** · [Русский](README.ru.md) · [简体中文](README.zh-Hans.md) · [العربية](README.ar.md)
 
 ReevesAgents, AI kodlama CLI'leri için yerel bir çalışma alanıdır. Claude Code,
-Codex, OpenCode, Hermes, Kimi, DeepSeek, Qwen, Pi, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
+Codex, OpenCode, Hermes, Oh My Hermes (`omh`), Kimi, DeepSeek, Qwen, Pi, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
 Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
 Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-Rovo Dev CLI ve diğer sağlayıcı CLI'lerini tmux içinde yan yana çalıştırır. Onu
+Rovo CLI ve diğer sağlayıcı CLI'lerini tmux içinde yan yana çalıştırır. Onu
 sıradan bir CLI/TUI/Web UI olarak kullanabilir ya da isteğe bağlı MCP'sini
 bağlayarak bir agent'ın geri kalanları başlatmasını, okumasını, yönlendirmesini
 ve durdurmasını sağlayabilirsiniz.
@@ -70,7 +70,15 @@ Sağlayıcı girişi her sağlayıcı CLI'sinin kendi içinde kalır. ReevesAgen
 `~/.reeves` altındaki birkaç düz JSON dosyasında tutar ve yalnızca siz ya da bağlı bir CLI
 onu kullanırken çalışır.
 
-<img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="Altın çerçeveli lider panel, ince altın tellerle sekiz parlayan cam panele bağlı; run'daki her araç için bir panel">
+Oh My Hermes (`omh`) kendi TUI'sini açar. Model ve onay politikası OMH'nin
+içinden ayarlanır. ReevesAgents, OMH için başlangıçta ilk görevi yapıştırmaz ve
+Enter'a basmaz: görevi pane'e kendiniz yazın ya da açıkça
+`reevesagents send <agent-id> "text"` ve ardından `reevesagents key <agent-id> enter`
+ile gönderin.
+
+<img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="Altın çerçeveli lider panel, ince altın tellerle sekiz parlayan cam panele bağlı; run'daki her araç için bir panel">
+
+> Bize destek olmak ister misiniz? Sponsorluk için: **[founders@eschatialabs.com](mailto:founders@eschatialabs.com?subject=Sponsorship%20inquiry%3A%20ReevesAgents)**
 
 ## Hızlı Başlangıç
 
@@ -132,8 +140,8 @@ durumu listeler: kurulu mu, giriş yapılmış mı (Ollama için: erişilebilir 
 <details>
 <summary><strong>Kurulum</strong></summary>
 
-ReevesAgents için Node.js `22.12+`, tmux `3.0+` ve kurulu, girişi yapılmış en az bir
-desteklenen sağlayıcı CLI'si gerekir. macOS, Linux ve WSL üzerinde çalışır.
+ReevesAgents için Node.js `22.12+`, macOS, Linux ve WSL üzerinde tmux `3.0+` ve kurulu, girişi yapılmış en az bir
+desteklenen sağlayıcı CLI'si gerekir. Windows 10 1809 ve sonrası, yerleşik winmux çoklayıcısı ile yerel olarak çalışır; tmux gerekmez.
 
 ```sh
 # Homebrew
@@ -160,7 +168,7 @@ pnpm add -g reevesagents@<version>
 Kaynaktan kurulum:
 
 ```sh
-git clone https://github.com/mertkayacs/reevesagents.git
+git clone https://github.com/EschatiaLabs/reevesagents.git
 cd reevesagents
 pnpm install
 pnpm build
@@ -176,9 +184,9 @@ reevesagents doctor
 
 TUI ve Web UI aynı yerel run'ları yönetir:
 
-![ReevesAgents Web UI: run'lar ve canlı agent pane'leri](https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-web-tr.png)
+![ReevesAgents Web UI: run'lar ve canlı agent pane'leri](https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-web-tr.png)
 
-![ReevesAgents Web UI: yeni bir run başlatma](https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-newrun-tr.png)
+![ReevesAgents Web UI: yeni bir run başlatma](https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-newrun-tr.png)
 
 </details>
 
@@ -197,6 +205,7 @@ Argümansız çalıştırıldığında TUI açılır.
 | `agents [run-id]` | Tüm run'lardaki ya da tek bir run'daki agent'ları listeler. |
 | `open <id>` | Bir run'ın ya da agent'ın tmux penceresine geçer. |
 | `peek <agent-id>` | Bir agent'ın son çıktısını yazdırır. |
+| `wait <agent-id>` | Bir agent boşta kalana kadar bekler, ardından son çıktısını yazdırır. |
 | `send <agent-id> <text...>` | Bir agent'a metni göndermeden yapıştırır. |
 | `key <agent-id> <key>` | `enter`, `escape`, ok tuşları, `tab`, `space`, `backspace` ya da `ctrl-c` gönderir. |
 | `interrupt <agent-id>` | Bir agent'a Ctrl-C gönderir. |
@@ -216,9 +225,12 @@ Argümansız çalıştırıldığında TUI açılır.
 | `mcp` | MCP sunucusunu stdio üzerinden başlatır. Bunu host CLI'ler çalıştırır. |
 | `config [key] [value]` | Düzenlenebilir ayarları gösterir ya da günceller. |
 | `presets` | Kayıtlı run ön ayarlarını listeler. |
+| `show-preset <name>` | Kayıtlı bir ön ayarda yapılandırılmış agent'ları gösterir. |
 | `save-preset` | Canlı bir run'ı ön ayar olarak kaydeder. |
 | `start-preset` | Bir ön ayardan run başlatır. |
 | `delete-preset` | Bir ön ayarı siler. |
+| `flow` | Bir run için geliştirme, inceleme ve düzeltme akışını yürütür (`start`, `status`, `tick`). |
+| `notifications` | Bildirim günlüğünü gösterir: son olaylar, en yenisi önce (`list`, `read`). |
 | `delete` | Sonlanmış bir agent kaydını siler. Onay ister. |
 | `delete-run` | Sonlanmış bir run'ı siler ve arşivler. Onay ister. |
 | `history` | Arşivlenmiş run'ları listeler. |
@@ -261,9 +273,9 @@ claude plugin marketplace add mertkayacs/reevesagents
 claude plugin install reevesagents@reevesagents
 ```
 
-Sunucu, [resmî MCP Registry'de](https://registry.modelcontextprotocol.io/?q=io.github.mertkayacs/reevesagents) `io.github.mertkayacs/reevesagents` adıyla listelenir.
+Sunucu, [resmî MCP Registry'de](https://registry.modelcontextprotocol.io/?q=io.github.EschatiaLabs/reevesagents) `io.github.EschatiaLabs/reevesagents` adıyla listelenir.
 
-<img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/reevesagents-steer.webp" width="560" alt="Altın çerçeveli lider panel, altın teller boyunca diğer üç panele mesaj gönderiyor">
+<img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-steer.webp" width="560" alt="Altın çerçeveli lider panel, altın teller boyunca diğer üç panele mesaj gönderiyor">
 
 Worker'lar MCP'yi varsayılan olarak almaz. Bir worker'ın kendi worker'larını
 oluşturması gerekiyorsa ReevesAgents'ı o worker'ın CLI'sine ayrıca bağlayın.
@@ -392,13 +404,16 @@ depodaki pnpm, TypeScript, tsup, Vitest ve ESLint kurulumunu kullanır.
 
 ## Bağlantılar
 
-- Web sitesi: https://reevesagents.mertkayacs.com/tr/
+- Web sitesi: https://reevesagents.com/tr/
 - npm: https://www.npmjs.com/package/reevesagents
-- GitHub: https://github.com/mertkayacs/reevesagents
-- Sürümler: https://github.com/mertkayacs/reevesagents/releases
-- Issue'lar: https://github.com/mertkayacs/reevesagents/issues
+- GitHub: https://github.com/EschatiaLabs/reevesagents
+- Sürümler: https://github.com/EschatiaLabs/reevesagents/releases
+- Issue'lar: https://github.com/EschatiaLabs/reevesagents/issues
 - Değişiklik günlüğü: [CHANGELOG.md](../../CHANGELOG.md)
 - Lisans: [Apache-2.0](../../LICENSE)
 
-
 <a href="https://eschatialabs.com"><picture><source media="(prefers-color-scheme: dark) and (min-resolution: 2dppx)" srcset="https://eschatialabs.com/brand/lockup-46-dark@2x.png"><source media="(prefers-color-scheme: dark)" srcset="https://eschatialabs.com/brand/lockup-46-dark@1x.png"><source media="(min-resolution: 2dppx)" srcset="https://eschatialabs.com/brand/lockup-46@2x.png"><img src="https://eschatialabs.com/brand/lockup-46@1x.png" width="124" height="46" alt="Eschatia Labs"></picture></a><br>[Mert Kaya](https://mertkayacs.com) tarafından geliştirilen bir [Eschatia Labs](https://eschatialabs.com) projesi.
+
+---
+
+<sub>Bu projeyi beğendiniz mi? [Sponsor olun](mailto:founders@eschatialabs.com?subject=Sponsorship%20inquiry%3A%20ReevesAgents), şirketiniz ya da ürününüz burada yer alsın.</sub>

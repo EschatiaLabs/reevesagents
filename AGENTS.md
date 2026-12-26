@@ -86,6 +86,7 @@ provider in a spawn spec.
 | `qwen`     | Qwen Code          | `qwen-code`                                    |
 | `opencode` | OpenCode CLI       | `open_code`                                    |
 | `hermes`   | Hermes             |                                                |
+| `omh`      | Oh My Hermes       | `oh-my-hermes`, `oh my hermes`                 |
 | `pi`       | Pi                 |                                                |
 | `aider`    | Aider              |                                                |
 | `deepseek` | DeepSeek CLI       | `deepseek-cli`                                 |
@@ -105,7 +106,7 @@ provider in a spawn spec.
 | `junie`    | Junie CLI          | `junie cli`, `junie-cli`, `jetbrains junie`    |
 | `copilot`  | GitHub Copilot CLI | `copilot cli`, `copilot-cli`, `github copilot` |
 | `cursor`   | Cursor CLI         | `cursor cli`, `cursor-cli`, `cursor-agent`     |
-| `rovo`     | Rovo Dev CLI       | `rovo dev`, `rovo-dev`, `rovodev`              |
+| `rovo`     | Rovo CLI           | `rovo-cli`, `rovo dev`, `rovo-dev`, `rovodev`  |
 
 ## Watch and steer running agents
 
@@ -208,6 +209,6 @@ Don't:
 
 ## More
 
-- [User guide](https://reevesagents.mertkayacs.com/docs/): every command, flag and config key.
+- [User guide](https://reevesagents.com/docs/): every command, flag and config key.
 - [docs/GUIDE.md](docs/GUIDE.md): step-by-step user guide.
 - [docs/mcp.md](docs/mcp.md): the agent-control MCP design and tool list.

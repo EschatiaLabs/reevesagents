@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { AgentRecord, RunRecord } from '../src/core/types.js'
@@ -61,6 +61,26 @@ function makeAgent(id: string, runId: string): AgentRecord {
   }
 }
 
+// Write a pending approval record with a caller-chosen id so prefix matching
+// can be exercised with controlled id sets (createRunApproval uses randomUUID).
+function writeApprovalRecord(runId: string, id: string): void {
+  const dir = join(tmpDir, 'runs', runId, 'approvals')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, `${id}.json`), JSON.stringify({
+    id,
+    run_id: runId,
+    agent_id: `${runId}-agent`,
+    action: 'rm -rf build',
+    summary: 'clean the build directory before the release build',
+    details: {},
+    risk: 'medium',
+    status: 'pending',
+    decision_note: '',
+    requested_at: '2026-01-01T00:00:00.000Z',
+    resolved_at: null,
+  }))
+}
+
 describe('approvals', () => {
   it('creates, lists, and resolves approvals inside the run folder', async () => {
     const { writeRun, writeAgent } = await import('../src/core/runs.js')
@@ -83,6 +103,8 @@ describe('approvals', () => {
     expect(approval.run_id).toBe('r9')
     expect(existsSync(join(tmpDir, 'runs', 'r9', 'approvals', `${approval.id}.json`))).toBe(true)
     expect(listRunApprovals('r9', 'pending')).toHaveLength(1)
+    expect(listRunApprovals('r9', 'pending', 'high')).toHaveLength(1)
+    expect(listRunApprovals('r9', 'pending', 'low')).toHaveLength(0)
 
     const resolved = resolveRunApproval(approval.id, 'approved', 'ok')
     expect(resolved.status).toBe('approved')
@@ -125,5 +147,55 @@ describe('approvals', () => {
   it('reads a missing approval as not found without leaking the path', async () => {
     const { readRunApproval } = await import('../src/core/approvals.js')
     expect(() => readRunApproval('r12', 'no-such-id')).toThrow('Approval not found: no-such-id')
+  })
+
+  it('resolves an approval by the short id `approvals` prints', async () => {
+    const { writeRun, writeAgent } = await import('../src/core/runs.js')
+    const { resolveRunApproval } = await import('../src/core/approvals.js')
+    writeRun(makeRun('r20'))
+    writeAgent(makeAgent('a7', 'r20'))
+    writeApprovalRecord('r20', 'aaaa1111-2222-3333-4444-555566667777')
+    writeApprovalRecord('r20', 'bbbb1111-2222-3333-4444-555566667777')
+
+    const resolved = resolveRunApproval('aaaa1111', 'approved', 'ok')
+    expect(resolved.id).toBe('aaaa1111-2222-3333-4444-555566667777')
+    expect(resolved.status).toBe('approved')
+    expect(resolved.decision_note).toBe('ok')
+  })
+
+  it('reports several prefix matches as ambiguous instead of picking one', async () => {
+    const { writeRun, writeAgent } = await import('../src/core/runs.js')
+    const { resolveRunApproval } = await import('../src/core/approvals.js')
+    writeRun(makeRun('r21'))
+    writeAgent(makeAgent('a8', 'r21'))
+    writeApprovalRecord('r21', 'aaaa1111-2222-3333-4444-555566667777')
+    writeApprovalRecord('r21', 'aaaa2222-2222-3333-4444-555566667777')
+
+    expect(() => resolveRunApproval('aaaa', 'approved', '')).toThrow('ambiguous approval id')
+  })
+
+  it('filters listed approvals by risk without changing the unfiltered set', async () => {
+    const { writeRun, writeAgent } = await import('../src/core/runs.js')
+    const { createRunApproval, listRunApprovals } = await import('../src/core/approvals.js')
+    writeRun(makeRun('r23'))
+    writeAgent(makeAgent('a10', 'r23'))
+    const high = createRunApproval({ agent_id: 'a10', action: 'deploy', summary: 'ship it', risk: 'high' })
+    const medium = createRunApproval({ agent_id: 'a10', action: 'rollback', summary: 'revert it', risk: 'medium' })
+    const low = createRunApproval({ agent_id: 'a10', action: 'lint', summary: 'format it', risk: 'low' })
+
+    expect(listRunApprovals('r23', 'pending').map(item => item.id).sort()).toEqual([high.id, medium.id, low.id].sort())
+    expect(listRunApprovals('r23', 'pending', 'high').map(item => item.id)).toEqual([high.id])
+    expect(listRunApprovals('r23', 'pending', 'medium').map(item => item.id)).toEqual([medium.id])
+    expect(listRunApprovals('r23', 'pending', 'low').map(item => item.id)).toEqual([low.id])
+  })
+
+  it('keeps the not-found error for a short id that matches nothing', async () => {
+    const { writeRun, writeAgent } = await import('../src/core/runs.js')
+    const { resolveRunApproval } = await import('../src/core/approvals.js')
+    writeRun(makeRun('r22'))
+    writeAgent(makeAgent('a9', 'r22'))
+    writeApprovalRecord('r22', 'aaaa1111-2222-3333-4444-555566667777')
+
+    expect(() => resolveRunApproval('deadbeef', 'denied', '')).toThrow('Approval not found: deadbeef')
   })
 })

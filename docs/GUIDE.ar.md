@@ -2,11 +2,11 @@
 
 [English](GUIDE.md) · [Deutsch](GUIDE.de.md) · [Français](GUIDE.fr.md) · [Español](GUIDE.es.md) · [Português](GUIDE.pt.md) · [Italiano](GUIDE.it.md) · [Türkçe](GUIDE.tr.md) · [Русский](GUIDE.ru.md) · [简体中文](GUIDE.zh-Hans.md) · **العربية**
 
-يأخذك هذا الدليل من التثبيت الأول إلى اللحظة التي يتولى فيها وكيل واحد تشغيل الباقي نيابة عنك. أما حين تريد كل أمر وكل خيار، فذلك كله في [الدليل على الموقع](https://reevesagents.mertkayacs.com/ar/docs/).
+يأخذك هذا الدليل من التثبيت الأول إلى اللحظة التي يتولى فيها وكيل واحد تشغيل الباقي نيابة عنك. أما حين تريد كل أمر وكل خيار، فذلك كله في [الدليل على الموقع](https://reevesagents.com/ar/docs/).
 
 ## ما هو ReevesAgents
 
-- مساحة عمل محلية مجانية يعمل فيها وكلاء البرمجة لديك (Claude Code وCodex وHermes وDeepSeek وKimi وGemini CLI وAntigravity CLI وCline CLI وCrush وGoose وKilo Code وLetta Code وMistral Vibe وGrok Build وKiro CLI وFactory Droid وQoder CLI وWarp وJunie CLI وGitHub Copilot CLI وCursor CLI وRovo Dev CLI وغيرها) جنبًا إلى جنب على جهازك.
+- مساحة عمل محلية مجانية يعمل فيها وكلاء البرمجة لديك (Claude Code وCodex وHermes وDeepSeek وKimi وGemini CLI وAntigravity CLI وCline CLI وCrush وGoose وKilo Code وLetta Code وMistral Vibe وGrok Build وKiro CLI وFactory Droid وQoder CLI وWarp وJunie CLI وGitHub Copilot CLI وCursor CLI وRovo CLI وغيرها) جنبًا إلى جنب على جهازك.
 - يمكن لوكيل واحد إنشاء الآخرين وقيادتهم عبر MCP. على سبيل المثال، تستطيع جلسة Claude Code تشغيل وكلاء Codex وClaude Code على مهام منفصلة.
 - ويمكنك استخدام ReevesAgents أيضًا كمساحة عمل عادية: أنشئ الوكلاء الذين تريدهم وواصِل إضافة المزيد بـ `reevesagents add`. يعملون جنبًا إلى جنب، ولا يتحكم أحد في أحد حتى تختار تفعيل الـ MCP.
 - وهو يقوم فوق أدوات CLI الموجودة لديك أصلًا، فيبقى كل تسجيل دخول في مكانه المعهود. لا يحمل ReevesAgents مفتاح API أبدًا، ولا يمسّ حركة النماذج لديك.
@@ -14,10 +14,10 @@
 
 ## قبل أن تبدأ
 
-- macOS أو Linux أو WSL (نظام Windows الأصلي ليس الهدف؛ استخدم WSL).
+- macOS أو Linux أو Windows 10 1809+ (نظام Windows الأصلي يعمل عبر بيئة winmux (ConPTY) المدمجة؛ ويعمل WSL أيضًا).
 - Node.js 22.12 أو أحدث.
-- tmux 3.0 أو أحدث.
-- أداة CLI واحدة على الأقل من مزوّد، مثبّتة وموثّقة: Claude Code أو Codex أو OpenCode أو Hermes أو Kimi أو DeepSeek أو Pi أو Qwen أو Aider أو Gemini CLI أو Antigravity CLI أو Cline CLI أو Crush أو Goose أو Kilo Code أو Letta Code أو Mistral Vibe أو Grok Build أو Kiro CLI أو Factory Droid أو Qoder CLI أو Warp أو Junie CLI أو GitHub Copilot CLI أو Cursor CLI أو Rovo Dev CLI.
+- tmux 3.0 أو أحدث (غير مطلوب على Windows الأصلي؛ يأتي winmux مرفقًا مع reevesagents).
+- أداة CLI واحدة على الأقل من مزوّد، مثبّتة وموثّقة: Claude Code أو Codex أو OpenCode أو Hermes أو Kimi أو DeepSeek أو Pi أو Qwen أو Aider أو Gemini CLI أو Antigravity CLI أو Cline CLI أو Crush أو Goose أو Kilo Code أو Letta Code أو Mistral Vibe أو Grok Build أو Kiro CLI أو Factory Droid أو Qoder CLI أو Warp أو Junie CLI أو GitHub Copilot CLI أو Cursor CLI أو Rovo CLI.
 
 ## الأدوات
 
@@ -30,7 +30,7 @@
 - ثبّته عبر Homebrew: `brew install mertkayacs/reevesagents/reevesagents`، أو تثبيتًا عامًا بمدير حزم Node مثل pnpm: `pnpm add -g reevesagents`
 - افحص جهازك: `reevesagents doctor` (يتحقق من Node وtmux ومجلد الحالة وأدوات CLI للمزوّدين التي يراها).
 - شغّله: `reevesagents`
-- أتفضّل npm أو Yarn أو Bun أو npx؟ انظر [التثبيت](https://reevesagents.mertkayacs.com/ar/docs/#install) في الدليل على الموقع.
+- أتفضّل npm أو Yarn أو Bun أو npx؟ انظر [التثبيت](https://reevesagents.com/ar/docs/#install) في الدليل على الموقع.
 
 ## تشغيلتك الأولى
 
@@ -75,7 +75,7 @@ reevesagents add codex:worker
 
 مثال عملي: اربط Claude Code وأعد تشغيله، ومن داخل جلسة Claude Code واحدة يمكنك إنشاء وكيل Codex على مشكلة ووكيل Claude Code ثانٍ على أخرى، ثم مراقبة الاثنين وتوجيههما.
 
-- أدوات CLI القادرة على استضافة هذا اليوم: claude وcodex وkimi وqwen وopencode وhermes وagy. يُربط OpenCode بالطريقة نفسها، باستخدام `reevesagents attach opencode` أو `reevesagents attach` وحده.
+- أدوات CLI القادرة على استضافة هذا اليوم: cc وcodex وkimi وqwen وopencode وhermes وagy وgrok. يُربط OpenCode بالطريقة نفسها، باستخدام `reevesagents attach opencode` أو `reevesagents attach` وحده.
 - لا يحصل العاملون على هذه الأدوات افتراضيًا، فلا يستطيع عامل إنشاء وكلاء إضافيين. ولكي تدع عاملًا يقود وكلاءه الفرعيين، اربط الـ MCP بأداة CLI ذلك العامل أيضًا.
 - لقطع الاتصال لاحقًا: `reevesagents detach cc`.
 
@@ -83,6 +83,10 @@ reevesagents add codex:worker
 
 - اعرف ما يعمل الآن: `reevesagents runs` (أضف `--json` للبرامج النصية).
 - راقب وكيلًا واحدًا دون مغادرة صدفتك: `reevesagents peek <agent> -n 40`.
+- انتظر حتى ينتهي الوكيل بدلًا من الاستعلام عن حالته مرارًا: `reevesagents wait <agent> --timeout 300`
+  ينتظر حتى تصبح اللوحة خاملة، ثم يعرض الأسطر الأخيرة مرةً واحدة. رموز الخروج:
+  0 اللوحة خاملة، 1 انتهت المهلة، 2 لا توجد إشارة نشاط موثوقة من المزوّد،
+  3 الوكيل أو لوحته لم يعد متاحًا.
 - اقفز إلى لوحة tmux الخاصة بوكيل: `reevesagents open <agent>`.
 - أوقف تشغيلة كاملة: `reevesagents stop <run> --yes`.
 - أوقف وكيلًا واحدًا: `reevesagents kill <agent> --yes`.
@@ -99,15 +103,16 @@ reevesagents add codex:worker
 
 - ابدأ بـ `reevesagents doctor`، فهو يسمّي لك المشكلة بنفسه في الغالب: يفحص Node وtmux ومجلد الحالة وكل أداة CLI من المزوّدين لديك.
 - **tmux مفقود:** ثبّته (`brew install tmux` أو `apt install tmux`) ودع doctor يؤكد لك النتيجة.
-- **مزوّد لم يُكتشف:** السبب يكاد يكون دائمًا أنه غير مثبّت أو غير مسجّل الدخول، لأن ReevesAgents لا يطلق إلا الأدوات الموجودة على `PATH` لديك والموثّقة.
+- **مزوّد لم يُكتشف:** تأكّد من تثبيت أداة سطر الأوامر الخاصة به ومن وجود ملفها التنفيذي على `PATH`، ثم شغّل `reevesagents doctor` مجددًا.
+- **مزوّد اكتُشف لكنه توقف بعد التشغيل:** شغّل `reevesagents peek <agent-id>` لمعرفة ما إذا كان ينتظر في شاشة تسجيل الدخول. إذا كان كذلك، فسجّل الدخول عبر أداة سطر الأوامر الخاصة به.
 - **تبلّغ Web UI عن حزم مفقودة:** جرى تخطي الوحدتين الاختياريتين `ws` و`@lydell/node-pty` وقت التثبيت، وإعادة التثبيت على نحو اعتيادي تعيدهما في العادة.
 - **المنفذ مستخدم بالفعل:** لا خطب هنا، إذ يأخذ `reevesagents web` ببساطة المنفذ الحر التالي ويطبع الرابط. مرّر `--port <n>` إن كنت تريد منفذًا بعينه.
-- مزيد من التفاصيل في [استكشاف الأخطاء](https://reevesagents.mertkayacs.com/ar/docs/#troubleshooting).
+- مزيد من التفاصيل في [استكشاف الأخطاء](https://reevesagents.com/ar/docs/#troubleshooting).
 
 ## أين تذهب بعد ذلك
 
 - [الصفحة الرئيسية للوثائق](README.md): فهرس التوثيق الكامل.
-- [الأوامر](https://reevesagents.mertkayacs.com/ar/docs/#commands): كل أمر فرعي وكل علم.
-- [Agent control](https://reevesagents.mertkayacs.com/ar/docs/#agent-control): نموذج التفعيل الاختياري كاملًا.
-- [الإعدادات](https://reevesagents.mertkayacs.com/ar/docs/#configuration): ما يقيم تحت `~/.reeves`.
+- [الأوامر](https://reevesagents.com/ar/docs/#commands): كل أمر فرعي وكل علم.
+- [Agent control](https://reevesagents.com/ar/docs/#agent-control): نموذج التفعيل الاختياري كاملًا.
+- [الإعدادات](https://reevesagents.com/ar/docs/#configuration): ما يقيم تحت `~/.reeves`.
 - [docs/mcp.md](mcp.md): تصميم Agent control وقائمة الأدوات.

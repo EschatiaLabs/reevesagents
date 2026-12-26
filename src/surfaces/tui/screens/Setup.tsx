@@ -13,7 +13,7 @@ import { useLanguage } from '../contexts/LanguageContext.js'
 import { colors } from '../utils/tokens.js'
 import { buildOnboardingState } from '../../../core/onboard.js'
 import { attachAll } from '../../mcp/installer.js'
-import { providerDisplayName } from '../../../utils/display.js'
+import { multiplexerName, providerDisplayName } from '../../../utils/display.js'
 
 interface Action {
   key: string
@@ -66,6 +66,8 @@ export function Setup() {
   const providersText = state.installedProviders.length > 0
     ? state.installedProviders.map(providerDisplayName).join(', ')
     : t('setup.noProviders')
+  const isNativeWindows = process.platform === 'win32'
+  const multiplexerMissing = isNativeWindows ? t('setup.winmuxMissing') : t('setup.tmuxMissing')
 
   return (
     <Frame
@@ -76,7 +78,7 @@ export function Setup() {
       <Box flexDirection="column">
         <Text color={colors.text.dim} wrap="truncate-end">{t('setup.intro')}</Text>
         <Section label={t('setup.environment')} />
-        <Row selected={false} disabled primary="tmux" primaryWidth={12} hint={state.tmuxOk ? t('setup.ok') : t('setup.tmuxMissing')} />
+        <Row selected={false} disabled primary={multiplexerName()} primaryWidth={12} hint={state.tmuxOk ? t('setup.ok') : multiplexerMissing} />
         <Row selected={false} disabled primary="node" primaryWidth={12} hint={state.nodeOk ? t('setup.ok') : t('setup.nodeOld')} />
         <Row selected={false} disabled primary={t('setup.providersLabel')} primaryWidth={12} hint={providersText} />
         <Section label={t('setup.actions')} />

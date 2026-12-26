@@ -32,7 +32,7 @@ import type {
 } from './types.js'
 import { redactSecrets } from './redact.js'
 import { isProvider, normalizeAuthMode, normalizeEffort } from './providers.js'
-import { reapPaneProcess } from './process.js'
+import { processAlive, reapPaneProcess } from './process.js'
 import { logDiagnostic } from './diagnostics.js'
 import * as tmux from './tmux.js'
 import { stateRoot } from './state-path.js'
@@ -186,6 +186,8 @@ function normalizeRun(raw: Record<string, unknown>): RunRecord {
   }
   const reevesSession = asString(raw.reeves_session)
   if (reevesSession) run.reeves_session = reevesSession
+  const socket = asString(raw.tmux_socket)
+  if (socket) run.tmux_socket = socket
   return run
 }
 
@@ -201,6 +203,9 @@ function normalizeRunHistory(raw: Record<string, unknown>): RunHistoryRecord {
     agent_count: typeof raw.agent_count === 'number' && Number.isFinite(raw.agent_count)
       ? Math.max(0, Math.floor(raw.agent_count))
       : 0,
+    terminals: Array.isArray(raw.terminals) ? raw.terminals.filter(t =>
+      t && ['id', 'nickname', 'tmux_session', 'tmux_window_id', 'tmux_pane_id', 'terminal_identity'].every(k => typeof t[k] === 'string')
+      && Number.isSafeInteger(t.pane_pid) && t.pane_pid > 0) : [],
     root_provider: isProvider(raw.root_provider) ? raw.root_provider : null,
   }
 }
@@ -233,6 +238,7 @@ function normalizeAgent(raw: Record<string, unknown>): AgentRecord {
     tmux_session: asString(raw.tmux_session),
     tmux_window_id: asString(raw.tmux_window_id),
     tmux_pane_id: asString(raw.tmux_pane_id),
+    terminal_identity: asString(raw.terminal_identity) || undefined,
     pane_pid: typeof raw.pane_pid === 'number' && raw.pane_pid > 0 ? raw.pane_pid : null,
     rc_enabled: typeof raw.rc_enabled === 'boolean' ? raw.rc_enabled : false,
     permissions: normalizePermissions(raw.permissions),
@@ -361,6 +367,12 @@ export function listRuns(): RunRecord[] {
   return listRunsUnlocked()
 }
 
+// Every stored run, ended ones included: for commands such as `delete-run` that
+// act on an ended run, which listRuns leaves out.
+export function listStoredRuns(): RunRecord[] {
+  return listRunsUnlocked(true)
+}
+
 // The current workspace: the most recently started run that is still active.
 // The `add` command uses it so agents can join without naming a run. Returns
 // null when nothing is running, since listRuns already drops ended runs.
@@ -395,6 +407,11 @@ export function deleteAgent(agentId: string): AgentRecord {
     }
     throw new Error(`Agent not found: ${agentId}`)
   })
+}
+
+// Launch rollback only: the caller has already removed this agent's window.
+export function removeAgent(runId: string, agentId: string): void {
+  withRunsLock(() => rmSync(agentPath(runId, agentId), { force: true }))
 }
 
 export function deleteRunHistory(runId: string): void {
@@ -497,6 +514,8 @@ function buildRunHistoryRecord(run: RunRecord, status: RunHistoryStatus): RunHis
     ended_at: run.ended_at,
     archived_at: nowIso(),
     agent_count: agents.length,
+    terminals: agents.filter(a => a.terminal_identity).map(({ id, nickname, tmux_session, tmux_window_id, tmux_pane_id, pane_pid, terminal_identity }) =>
+      ({ id, nickname, tmux_session, tmux_window_id, tmux_pane_id, pane_pid, terminal_identity })),
     root_provider: root?.provider ?? null,
   }
 }
@@ -592,14 +611,28 @@ export interface AutoCleanupOptions {
   cleanStale?: boolean
 }
 
+// A miss on another server cannot establish that the agent exited. Check
+// ownership only before acting on a miss, keeping healthy batch probes cheap.
+export function canCleanUpRun(run: RunRecord, agents: AgentRecord[], sessionExists = tmux.trySessionExists): boolean {
+  if (run.tmux_socket) return run.tmux_socket === tmux.trySocketPath()
+  // Older records lack a socket. A live PID can veto cleanup of a missing
+  // session, but PID reuse means it must never authorize a kill.
+  if (agents.some(agent => agent.pane_pid && processAlive(agent.pane_pid))) {
+    return sessionExists(run.tmux_session) === true
+  }
+  return true
+}
+
 export function runHasLiveTmuxTarget(run: RunRecord, options: AutoCleanupOptions = {}): boolean {
   const targetExists = options.targetExists ?? tmux.tryTargetExists
   const sessionExists = options.sessionExists ?? tmux.trySessionExists
   const agents = listAgents(run.id).filter(agent => !agent.ended_at)
   const windowedAgents = agents.filter(agent => !agent.headless && agent.tmux_window_id)
   // `!== false` on purpose: only a confident "it is not there" counts as dead.
-  if (windowedAgents.length > 0) return windowedAgents.some(agent => targetExists(agent.tmux_window_id, agent.tmux_session) !== false)
-  return sessionExists(run.tmux_session) !== false
+  const live = windowedAgents.length > 0
+    ? windowedAgents.some(agent => targetExists(agent.tmux_window_id, agent.tmux_session) !== false)
+    : sessionExists(run.tmux_session) !== false
+  return live || !canCleanUpRun(run, windowedAgents, sessionExists)
 }
 
 // Removes state directories for runs whose status is 'ended' or whose tmux

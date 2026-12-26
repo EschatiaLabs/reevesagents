@@ -23,6 +23,7 @@ import {
   NotificationError, appendNotification, markNotificationsRead, notificationSummary, readNotifications,
 } from '../../core/notifications.js'
 import { placeholderPage } from './client-shell.js'
+import { archivedTarget } from '../../core/history-terminal.js'
 import { attachTerminalBridge } from './bridge.js'
 import { startRun, startRunFromPreset, spawnWorker, killAgent, stopRun } from '../../core/runtime.js'
 import { normalizeProvider, coerceExtraArgs } from '../../core/providers.js'
@@ -58,6 +59,7 @@ import type { ToolSet } from '../mcp/server.js'
 const HOST = '127.0.0.1'
 const DEFAULT_PORT = 8080
 const DEFAULT_RANGE = 10
+const MAX_PORT = 65535
 const POLL_MS = 1500
 // Pane scan for "this agent is waiting for a human". Slower than the UI tick: detection
 // only needs to beat a human's patience, not a render frame.
@@ -158,6 +160,29 @@ function send(res: ServerResponse, status: number, body: string | Buffer, conten
 
 function sendJson(res: ServerResponse, status: number, obj: unknown): void {
   send(res, status, JSON.stringify(obj), 'application/json; charset=utf-8')
+}
+
+// One query-string parser for the two GET routes that take parameters. It decodes like a
+// browser's form encoding (a `+` is a space) and reports a malformed escape instead of
+// letting decodeURIComponent throw, which would reach the last-resort handler as a 500.
+function parseQuery(raw: string | undefined): Map<string, string> | { error: string } {
+  const query = new Map<string, string>()
+  const decode = (part: string): string | undefined => {
+    try {
+      return decodeURIComponent(part.replace(/\+/g, ' '))
+    } catch {
+      return undefined
+    }
+  }
+  for (const pair of (raw ?? '').split('&')) {
+    if (!pair) continue
+    const [rawKey, rawValue = ''] = pair.split('=')
+    const key = decode(rawKey ?? '')
+    const value = decode(rawValue)
+    if (key === undefined || value === undefined) return { error: 'malformed query string' }
+    query.set(key, value)
+  }
+  return query
 }
 
 function webLanguagePayload(): unknown {
@@ -281,8 +306,10 @@ function createSseHub(): SseHub {
     // that lags the screen it belongs to.
     // `agent_pulse_ms` travels into the state build, not only into the journal summary: the plan badge pulses on the same
     // clock, and a call without it made every card fall back to fifteen minutes (block 27, MINOR).
+    const config = loadConfig().global
     const state = {
-      ...buildWebState({ agent_pulse_ms: loadConfig().global.agent_pulse_ms }),
+      ...buildWebState({ agent_pulse_ms: config.agent_pulse_ms, language: config.language }),
+      default_permissions: config.default_permissions,
       tick: flowTickPayload(),
       notifications: withPulse(notificationSummary()),
     }
@@ -346,7 +373,7 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
   }
   if (chunks.length === 0) return {}
   const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-  if (!parsed || typeof parsed !== 'object') throw new Error('expected a JSON object')
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('expected a JSON object')
   return parsed as Record<string, unknown>
 }
 
@@ -589,15 +616,17 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
     sweepAgentsThrottled()
     sweepOrphanSessionsThrottled()
     autoCleanupRuns()
+    const config = loadConfig().global
     sendJson(res, 200, {
-      ...buildWebState({ agent_pulse_ms: loadConfig().global.agent_pulse_ms }),
+      ...buildWebState({ agent_pulse_ms: config.agent_pulse_ms, language: config.language }),
+      default_permissions: config.default_permissions,
       tick: flowTickPayload(),
       // The server's clock, once: the panel needs it to turn the marks in `tick` into seconds, and a clock inside the
       // stream would make every frame differ — which is the defect this block removes (block 71).
       now: Date.now(),
       providers: listWebProviders(),
       language: webLanguagePayload(),
-      web_theme: loadConfig().global.web_theme,
+      web_theme: config.web_theme,
       // One compact summary, so the Logs button can show a badge without loading the journal. The pulse length
       // travels with it: the client cannot read the config, and a summary without it made every card compute 0 ms.
       notifications: withPulse(notificationSummary()),
@@ -650,12 +679,12 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
   if (method === 'GET' && path === '/api/plan') {
     // Read-only plan payload for the Plan tab: the same fields the CLI's `flow plan --json` shows, without the
     // brief bodies (a payload is a transcript, the file is the record).
-    const query = new Map<string, string>()
-    for (const pair of ((req.url ?? '').split('?')[1] ?? '').split('&')) {
-      if (!pair) continue
-      const [rawKey, rawValue = ''] = pair.split('=')
-      query.set(decodeURIComponent(rawKey ?? ''), decodeURIComponent(rawValue))
+    const parsed = parseQuery((req.url ?? '').split('?')[1])
+    if ('error' in parsed) {
+      sendJson(res, 400, { error: parsed.error })
+      return
     }
+    const query = parsed
     const runId = query.get('run') ?? ''
     if (!runId) {
       sendJson(res, 400, { error: 'run is required' })
@@ -744,15 +773,26 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
   }
   if (method === 'GET' && path === '/api/notifications') {
     // The query is parsed by hand: `URLSearchParams` has no global in this lint config, and the surface is three
-    // parameters wide.
-    const query = new Map<string, string>()
-    for (const pair of ((req.url ?? '').split('?')[1] ?? '').split('&')) {
-      if (!pair) continue
-      const [rawKey, rawValue = ''] = pair.split('=')
-      query.set(decodeURIComponent(rawKey ?? ''), decodeURIComponent(rawValue))
+    // parameters wide. The shared parser answers a malformed escape with a 400 instead of a thrown URIError,
+    // and `limit`/`since` must be complete non-negative integers, or the answer is a 400 as well.
+    const parsed = parseQuery((req.url ?? '').split('?')[1])
+    if ('error' in parsed) {
+      sendJson(res, 400, { error: parsed.error })
+      return
     }
-    const limit = Number.parseInt(query.get('limit') ?? '', 10)
-    const since = Number.parseInt(query.get('since') ?? '', 10)
+    const query = parsed
+    const rawLimit = query.get('limit')
+    const rawSince = query.get('since')
+    if (rawLimit !== undefined && !/^\d+$/.test(rawLimit)) {
+      sendJson(res, 400, { error: 'limit must be a non-negative integer' })
+      return
+    }
+    if (rawSince !== undefined && !/^\d+$/.test(rawSince)) {
+      sendJson(res, 400, { error: 'since must be a non-negative integer' })
+      return
+    }
+    const limit = rawLimit === undefined ? undefined : Number(rawLimit)
+    const since = rawSince === undefined ? undefined : Number(rawSince)
     // The cursor is strict: a malformed one would silently restart paging at the newest page and duplicate rows.
     const rawBefore = query.get('before')
     if (rawBefore !== undefined && !/^[1-9]\d*$/.test(rawBefore)) {
@@ -761,9 +801,9 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
     }
     try {
       sendJson(res, 200, readNotifications({
-        limit: Number.isFinite(limit) ? limit : undefined,
+        limit,
         run: query.get('run') ?? undefined,
-        since: Number.isFinite(since) ? since : undefined,
+        since,
         before: rawBefore === undefined ? undefined : Number(rawBefore),
         unread: query.get('unread') === '1' || query.get('unread') === 'true',
       }))
@@ -813,7 +853,11 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
   if (method === 'POST' && path === '/api/notifications/read') {
     try {
       const body = await readJsonBody(req)
-      const seq = typeof body.seq === 'number' ? body.seq : undefined
+      const seq = body.seq
+      if (seq !== undefined && (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 0)) {
+        sendJson(res, 400, { error: 'seq must be a non-negative integer' })
+        return
+      }
       sendJson(res, 200, markNotificationsRead(seq))
     } catch (err) {
       sendJson(res, 400, { error: errMessage(err) })
@@ -833,6 +877,15 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
     try {
       const body = await readJsonBody(req)
       sendJson(res, 200, await createTerminal(body))
+    } catch (err) {
+      sendJson(res, 400, { error: errMessage(err) })
+    }
+    return
+  }
+  if (method === 'GET' && path === '/api/language') {
+    // The same payload `/api/state` carries, for a client whose state request failed.
+    try {
+      sendJson(res, 200, webLanguagePayload())
     } catch (err) {
       sendJson(res, 400, { error: errMessage(err) })
     }
@@ -961,6 +1014,21 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
     }
     return
   }
+  const checkHistory = path.match(/^\/api\/history\/([^/]+)\/terminals$/)
+  if (method === 'GET' && checkHistory) {
+    const runId = decodeURIComponent(checkHistory[1]!)
+    const record = listRunHistory().find(r => r.id === runId)
+    const terminals = (record?.terminals ?? []).map(agent => {
+      try {
+        archivedTarget(agent)
+        return { nickname: agent.nickname, id: 'history:' + runId + ':' + agent.id }
+      } catch (err) {
+        return { nickname: agent.nickname, error: errMessage(err) }
+      }
+    })
+    sendJson(res, 200, { terminals })
+    return
+  }
   const deleteHistoryMatch = path.match(/^\/api\/history\/([^/]+)\/delete$/)
   if (method === 'POST' && deleteHistoryMatch) {
     try {
@@ -988,16 +1056,22 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
 }
 
 function listenWithFallback(server: Server, basePort: number, range: number): Promise<number> {
+  const lastPort = Math.min(basePort + range - 1, MAX_PORT)
   return new Promise((resolve, reject) => {
     let port = basePort
     const attempt = (): void => {
       const onError = (err: Error & { code?: string }): void => {
-        if (err.code === 'EADDRINUSE' && port < basePort + range - 1) {
+        if (err.code !== 'EADDRINUSE') {
+          reject(err)
+          return
+        }
+        if (port < lastPort) {
           port += 1
           setTimeout(attempt, 0)
           return
         }
-        reject(err)
+        const busy = basePort === lastPort ? `port ${basePort} is` : `ports ${basePort}-${lastPort} are`
+        reject(Object.assign(new Error(`${busy} in use on ${HOST}; pass a free --port`), { code: 'EADDRINUSE' }))
       }
       server.once('error', onError)
       server.listen(port, HOST, () => {
@@ -1048,7 +1122,14 @@ export async function startWebServer(options: WebServerOptions = {}): Promise<We
   }, ATTENTION_SWEEP_MS)
   attentionTimer.unref()
 
-  boundPort = await listenWithFallback(server, basePort, range)
+  try {
+    boundPort = await listenWithFallback(server, basePort, range)
+  } catch (err) {
+    clearInterval(attentionTimer)
+    sse.close()
+    await bridge.close()
+    throw err
+  }
   const url = `http://${HOST}:${boundPort}`
 
   if (options.open !== false) {

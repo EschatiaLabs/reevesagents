@@ -3,11 +3,14 @@
 
 import { existsSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
-export function expandHome(p: string): string {
+export function expandHome(p: string, platform: string = process.platform): string {
   if (p === '~') return homedir()
   if (p.startsWith('~/')) return join(homedir(), p.slice(2))
+  // `~\project` is the usual spelling on native Windows; a backslash is a valid
+  // file name character on POSIX, so the prefix only expands there.
+  if (platform === 'win32' && p.startsWith('~\\')) return join(homedir(), p.slice(2))
   return p
 }
 
@@ -15,7 +18,7 @@ export function resolveWorkingDir(requested: string | undefined, fallback: strin
   if (!requested) return fallback
   const expanded = expandHome(requested.trim())
   if (!expanded) return fallback
-  if (existsSync(expanded) && statSync(expanded).isDirectory()) return expanded
+  if (existsSync(expanded) && statSync(expanded).isDirectory()) return resolve(expanded)
   throw new Error(`Working directory does not exist: ${expanded}`)
 }
 

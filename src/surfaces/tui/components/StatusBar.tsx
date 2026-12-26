@@ -4,6 +4,8 @@
 // Text wraps forbidden (truncate-end) so height never drifts across renders.
 
 import { Box, Text } from 'ink'
+import { translatePhrase } from '../../../i18n/catalog.js'
+import { useLanguage } from '../contexts/LanguageContext.js'
 import { colors, sep } from '../utils/tokens.js'
 import { useToast, severityColor } from '../contexts/ToastContext.js'
 
@@ -16,6 +18,7 @@ export interface StatusBarProps {
 
 export function StatusBar({ context = '', keys, rows, cols }: StatusBarProps) {
   const { current: toast } = useToast()
+  const { language } = useLanguage()
 
   let line1Text: string = context
   let line1Color: string = colors.text.dim
@@ -26,7 +29,7 @@ export function StatusBar({ context = '', keys, rows, cols }: StatusBarProps) {
   }
 
   const defaultKeys = `↑↓ move${sep.dot}enter select${sep.dot}esc back`
-  const line2Text: string = keys || defaultKeys
+  const line2Text: string = keys || translatePhrase(language, defaultKeys)
   const hasContextLine = Boolean(line1Text)
   const showKeysOnSecondLine = rows >= 22 && hasContextLine
   const height = showKeysOnSecondLine ? 2 : 1

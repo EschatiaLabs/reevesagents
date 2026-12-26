@@ -5,7 +5,7 @@
 import type { Command } from 'commander'
 import { sessionExists, windowIds, execTmux, spawnTmux, tmuxCommand } from '../../core/tmux.js'
 import { shellQuote } from '../../core/provider-launch.js'
-import { startRun, spawnWorker, stopRun } from '../../core/runtime.js'
+import { assertRunHasRoom, startRun, spawnWorkers, stopRun } from '../../core/runtime.js'
 import { normalizeProvider, PROVIDERS, detectAvailable, coerceExtraArgs } from '../../core/providers.js'
 import {
   autoCleanupRuns,
@@ -17,8 +17,8 @@ import {
   runHasLiveTmuxTarget,
 } from '../../core/runs.js'
 import { sweepAgents, sweepOrphanSessions } from '../../core/reaper.js'
-import { providerDisplayName } from '../../utils/display.js'
-import { resolveRun, resolveAgent, requireDestructiveConfirmation } from './helpers.js'
+import { multiplexerName, multiplexerText, providerDisplayName } from '../../utils/display.js'
+import { AmbiguousRunIdError, resolveRun, resolveAgent, resolveExactAgent, requireDestructiveConfirmation } from './helpers.js'
 import type { AgentRecord, AuthMode, Effort, Provider, RunRecord } from '../../core/types.js'
 
 function age(startedAt: string): string {
@@ -28,12 +28,20 @@ function age(startedAt: string): string {
   return `${Math.floor(seconds / 3600)}h`
 }
 
+function parseRunViewStatus(value: string): 'running' | 'stale' {
+  if (value === 'running' || value === 'stale') return value
+  throw new Error(`invalid --status: ${value} (allowed: running, stale)`)
+}
+
 function resolveOpenTarget(id: string): { run: RunRecord, session: string, windowId: string, label: string } {
   try {
     const run = resolveRun(id)
     return { run, session: run.tmux_session, windowId: 'reeves', label: run.name }
-  } catch {
-    const agent = resolveAgent(id)
+  } catch (error) {
+    if (error instanceof AmbiguousRunIdError && error.matchedByName) throw error
+    // Only an exact agent id or nickname can win over a run prefix ambiguity.
+    const agent = error instanceof AmbiguousRunIdError ? resolveExactAgent(id) : resolveAgent(id)
+    if (!agent) throw error
     return { run: readRun(agent.run_id), session: agent.tmux_session, windowId: agent.tmux_window_id, label: agent.nickname }
   }
 }
@@ -77,7 +85,10 @@ function openTarget(id: string): void {
 }
 
 function parseAgentSpec(spec: string): { provider: Provider; nickname?: string; model: string } {
-  const [providerRaw = '', nickname, model = ''] = spec.split(':')
+  // Only the first two colons are separators; later ones belong to the model
+  // (Hermes ids look like "anthropic:claude-opus-4-8").
+  const [providerRaw = '', nickname, ...modelParts] = spec.split(':')
+  const model = modelParts.join(':')
   const provider = normalizeProvider(providerRaw)
   if (!provider) {
     throw new Error(
@@ -134,16 +145,21 @@ function printSpawnAgentLine(agent: AgentRecord): void {
 
 // Spawn is fire-and-forget: it returns ids, not results. Print the next commands
 // with the real ids so an agent can watch and steer without guessing the surface.
-function printSpawnHints(run: RunRecord, skip: boolean): void {
-  if (!skip) console.log('agents may pause on their own permission prompts; re-run with --skip to launch past them')
+function printSpawnHints(run: RunRecord, skip: boolean, agents: readonly AgentRecord[]): void {
+  const hasOmh = agents.some(agent => agent.provider === 'omh')
+  if (!skip && (!hasOmh || agents.some(agent => agent.provider !== 'omh'))) {
+    const subject = hasOmh ? 'non-OMH agents' : 'agents'
+    console.log(`${subject} may pause on their own permission prompts; re-run with --skip to launch past them`)
+  }
+  if (hasOmh) console.log('OMH: initial tasks require manual delivery; approval policy stays in the active OMH profile. --skip does not bypass OMH permission prompts.')
   console.log('watch & steer:')
   console.log('  reevesagents peek <agent-id> -n 40    read recent output from an agent')
   console.log('  reevesagents send <agent-id> "text"   paste a message into an agent, then')
   console.log('  reevesagents key  <agent-id> enter    submit it')
-  console.log(`  reevesagents runs                     list every run, or  reevesagents open ${run.id.slice(0, 8)}  to open this run in tmux`)
+  console.log(`  reevesagents runs                     list every run, or  reevesagents open ${run.id.slice(0, 8)}  to open this run in ${multiplexerName()}`)
 }
 
-function printSpawnJson(run: RunRecord, agents: AgentRecord[]): void {
+export function printSpawnJson(run: RunRecord, agents: AgentRecord[]): void {
   console.log(JSON.stringify({
     run: { id: run.id, name: run.name },
     agents: agents.map(agent => ({ id: agent.id, nickname: agent.nickname, provider: agent.provider, role: agent.role })),
@@ -171,7 +187,9 @@ function spawnIntoRun(
   const auth_mode = parseAuthModeOpt(opts.authMode)
   const effort = parseEffortOpt(opts.effort)
   const extra_args = coerceExtraArgs(opts.extraArgs)
-  const agents = parsed.map(spec => spawnWorker({
+  // Check the whole batch first, so an oversized add starts no agent at all.
+  assertRunHasRoom(run.id, parsed.length)
+  const agents = spawnWorkers(parsed.map(spec => ({
     run_id: run.id,
     provider: spec.provider,
     nickname: spec.nickname,
@@ -181,11 +199,11 @@ function spawnIntoRun(
     auth_mode,
     effort,
     extra_args,
-  }, { available }))
+  })), { available })
   if (opts.json) { printSpawnJson(run, agents); return }
   console.log(`added ${agents.length} agents to ${run.id.slice(0, 8)}  ${run.name}`)
   for (const agent of agents) printSpawnAgentLine(agent)
-  printSpawnHints(run, !!opts.skip)
+  printSpawnHints(run, !!opts.skip, agents)
 }
 
 export function registerSpawn(program: Command): void {
@@ -194,8 +212,8 @@ export function registerSpawn(program: Command): void {
     .description('start a run with one or more provider agents')
     .option('--name <name>', 'run name', 'run')
     .option('--cwd <dir>', 'working directory', process.cwd())
-    .option('--prompt <text>', 'initial prompt pasted into each agent', '')
-    .option('--skip', 'skip permission prompts for every agent (sets permissions to skip)')
+    .option('--prompt <text>', 'initial task text; OMH requires manual delivery', '')
+    .option('--skip', 'request permission skipping where supported; OMH uses its profile')
     .option('--run <run-id>', 'add the agents to an existing run instead of starting a new one')
     .option('--auth-mode <mode>', 'auth mode for every agent: default or api-key')
     .option('--effort <level>', 'reasoning effort for every agent: default, low, medium, high, xhigh, max')
@@ -210,7 +228,7 @@ export function registerSpawn(program: Command): void {
         const auth_mode = parseAuthModeOpt(opts.authMode)
         const effort = parseEffortOpt(opts.effort)
         const extra_args = coerceExtraArgs(opts.extraArgs)
-        if (opts.run) {
+        if (opts.run !== undefined) {
           spawnIntoRun(resolveRun(opts.run), parsed, opts, available)
           return
         }
@@ -242,7 +260,7 @@ export function registerSpawn(program: Command): void {
         if (opts.json) { printSpawnJson(result.run, result.agents); return }
         console.log(`started ${result.run.id.slice(0, 8)}  ${result.run.name}  ${result.agents.length} agents`)
         for (const agent of result.agents) printSpawnAgentLine(agent)
-        printSpawnHints(result.run, !!opts.skip)
+        printSpawnHints(result.run, !!opts.skip, result.agents)
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))
         process.exit(1)
@@ -258,7 +276,7 @@ Example: a Claude Code lead with two Codex and one Kimi worker
   reevesagents spawn cc:lead cc:review codex:api codex:tests kimi:docs \\
     --name "feature x" --prompt "Build feature X. Lead coordinates; each worker takes a slice."
 
-Run "reevesagents doctor" first: it reports tmux, Node, and which provider
+Run "reevesagents doctor" first: it reports ${multiplexerName()}, Node, and which provider
 CLIs are installed and CLI-compatible. Use "reevesagents peek <agent-id>"
 to see whether a provider is waiting for sign-in.`)
 }
@@ -268,8 +286,8 @@ export function registerAdd(program: Command): void {
     .command('add [agent...]')
     .description('add agents to the current workspace (the most recent active run)')
     .option('--run <run-id>', 'target a specific run instead of the most recent active one')
-    .option('--prompt <text>', 'initial prompt pasted into each agent', '')
-    .option('--skip', 'skip permission prompts for every agent (sets permissions to skip)')
+    .option('--prompt <text>', 'initial task text; OMH requires manual delivery', '')
+    .option('--skip', 'request permission skipping where supported; OMH uses its profile')
     .option('--auth-mode <mode>', 'auth mode for every agent: default or api-key')
     .option('--effort <level>', 'reasoning effort for every agent: default, low, medium, high, xhigh, max')
     .option('--extra-args <args>', 'extra flags appended to every agent launch, e.g. "--remote-control"')
@@ -281,7 +299,7 @@ export function registerAdd(program: Command): void {
         }
         const parsed = agentSpecs.map(parseAgentSpec)
         const available = preflightAvailability(parsed.map(spec => spec.provider))
-        const run = opts.run ? resolveRun(opts.run) : latestActiveRun()
+        const run = opts.run === undefined ? latestActiveRun() : resolveRun(opts.run)
         if (!run) {
           throw new Error('no active workspace to add to. Start one with "reevesagents spawn"')
         }
@@ -308,24 +326,36 @@ export function registerRuns(program: Command): void {
   program
     .command('runs')
     .description('list runs')
+    .option('--status <status>', 'only runs with this status (running or stale)')
+    .option('--name <text>', 'only runs whose name contains this text (case-insensitive)')
     .option('--json', 'output JSON array')
-    .action((opts) => {
-      autoCleanupRuns()
-      const runs = listRuns().map(run => ({ ...run, view_status: computeRunStatus(run, runHasLiveTmuxTarget(run)) }))
-      if (opts.json) {
-        console.log(JSON.stringify(runs, null, 2))
-        return
-      }
-      if (runs.length === 0) {
-        console.log('no runs')
-        return
-      }
-      for (const run of runs) {
-        const agents = listAgents(run.id)
-        const root = agents.find(agent => agent.role === 'root')
-        const note = agents.find(agent => agent.task_note.trim())?.task_note ?? ''
-        const rootProvider = root ? providerDisplayName(root.provider) : '-'
-        console.log(`${run.id.slice(0, 8)}  ${run.view_status.padEnd(7)}  ${'agent run'.padEnd(9)}  ${rootProvider.padEnd(14)}  ${String(agents.length).padStart(2)} ${'agents'.padEnd(9)}  ${age(run.started_at).padEnd(4)}  ${run.name}  ${run.working_dir}${note ? `  ${note}` : ''}`)
+    .action((opts: { json?: boolean, status?: string, name?: string }) => {
+      try {
+        const status = opts.status === undefined ? undefined : parseRunViewStatus(opts.status)
+        const nameNeedle = opts.name?.toLowerCase()
+        autoCleanupRuns()
+        const runs = listRuns()
+          .map(run => ({ ...run, view_status: computeRunStatus(run, runHasLiveTmuxTarget(run)) }))
+          .filter(run => (status === undefined || run.view_status === status)
+            && (nameNeedle === undefined || run.name.toLowerCase().includes(nameNeedle)))
+        if (opts.json) {
+          console.log(JSON.stringify(runs, null, 2))
+          return
+        }
+        if (runs.length === 0) {
+          console.log('no runs')
+          return
+        }
+        for (const run of runs) {
+          const agents = listAgents(run.id)
+          const root = agents.find(agent => agent.role === 'root')
+          const note = agents.find(agent => agent.task_note.trim())?.task_note ?? ''
+          const rootProvider = root ? providerDisplayName(root.provider) : '-'
+          console.log(`${run.id.slice(0, 8)}  ${run.view_status.padEnd(7)}  ${'agent run'.padEnd(9)}  ${rootProvider.padEnd(14)}  ${String(agents.length).padStart(2)} ${'agents'.padEnd(9)}  ${age(run.started_at).padEnd(4)}  ${run.name}  ${run.working_dir}${note ? `  ${note}` : ''}`)
+        }
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
       }
     })
 }
@@ -362,9 +392,14 @@ export function registerReap(program: Command): void {
 export function registerOpen(program: Command): void {
   program
     .command('open <id>')
-    .description('open a run tmux tab set or an agent window')
+    .description(multiplexerText('open a run tmux tab set or an agent window'))
     .action((id) => {
-      openTarget(id)
+      try {
+        openTarget(id)
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
+      }
     })
 }
 
@@ -373,10 +408,20 @@ export function registerStop(program: Command): void {
     .command('stop <run-id>')
     .description('stop one run')
     .option('-y, --yes', 'confirm stop')
+    .option('--json', 'output JSON')
     .action((id, opts) => {
-      requireDestructiveConfirmation(opts, 'stop run')
-      const run = resolveRun(id)
-      const stopped = stopRun(run.id)
-      console.log(`stopped ${stopped.id.slice(0, 8)}  ${stopped.name}`)
+      try {
+        requireDestructiveConfirmation(opts, 'stop run')
+        const run = resolveRun(id)
+        const stopped = stopRun(run.id)
+        if (opts.json) {
+          console.log(JSON.stringify(stopped, null, 2))
+          return
+        }
+        console.log(`stopped ${stopped.id.slice(0, 8)}  ${stopped.name}`)
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err))
+        process.exit(1)
+      }
     })
 }

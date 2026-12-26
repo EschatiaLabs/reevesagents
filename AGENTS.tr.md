@@ -58,6 +58,7 @@ Bir çalışma alanını teker teker büyütmek için `reevesagents add <spec...
 | `qwen`     | Qwen Code          | `qwen-code`                                    |
 | `opencode` | OpenCode CLI       | `open_code`                                    |
 | `hermes`   | Hermes             |                                                |
+| `omh`      | Oh My Hermes       | `oh-my-hermes`, `oh my hermes`                 |
 | `pi`       | Pi                 |                                                |
 | `aider`    | Aider              |                                                |
 | `deepseek` | DeepSeek CLI       | `deepseek-cli`                                 |
@@ -77,7 +78,7 @@ Bir çalışma alanını teker teker büyütmek için `reevesagents add <spec...
 | `junie`    | Junie CLI          | `junie cli`, `junie-cli`, `jetbrains junie`    |
 | `copilot`  | GitHub Copilot CLI | `copilot cli`, `copilot-cli`, `github copilot` |
 | `cursor`   | Cursor CLI         | `cursor cli`, `cursor-cli`, `cursor-agent`     |
-| `rovo`     | Rovo Dev CLI       | `rovo dev`, `rovo-dev`, `rovodev`              |
+| `rovo`     | Rovo CLI           | `rovo-cli`, `rovo dev`, `rovo-dev`, `rovodev`  |
 
 ## Çalışan agent'ları izle ve yönlendir
 
@@ -163,6 +164,6 @@ Yapma:
 
 ## Daha fazlası
 
-- [Kullanım kılavuzu](https://reevesagents.mertkayacs.com/tr/docs/): tüm komutlar, flag'ler ve yapılandırma anahtarları.
+- [Kullanım kılavuzu](https://reevesagents.com/tr/docs/): tüm komutlar, flag'ler ve yapılandırma anahtarları.
 - [docs/GUIDE.md](docs/GUIDE.md): adım adım kullanıcı rehberi.
 - [docs/mcp.md](docs/mcp.md): agent kontrol MCP tasarımı ve araç listesi.

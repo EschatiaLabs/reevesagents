@@ -81,6 +81,12 @@ export function listPresets(): Preset[] {
         catch { return null }
       })
       .filter((t): t is Preset => t !== null)
+      .sort((a, b) => {
+        const left = a.name.toLowerCase()
+        const right = b.name.toLowerCase()
+        if (left !== right) return left < right ? -1 : 1
+        return a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+      })
   } catch {
     return []
   }
@@ -126,13 +132,14 @@ function agentToSlot(agent: AgentRecord): PresetSlot {
 
 // Capture a live run's agents into a reusable preset: the run's root agent becomes
 // the preset root and the remaining windowed agents become workers in start order.
-// Re-saving under an existing name keeps its created_at. Throws on an empty name or
-// a run with no capturable (non-headless) agents.
+// Agents that have already ended are left out, so starting the preset does not
+// resurrect them. Re-saving under an existing name keeps its created_at. Throws on
+// an empty name or a run with no capturable (non-headless, still-running) agents.
 export function savePresetFromRun(runId: string, name: string, description = ''): Preset {
   const presetName = sanitizePresetName(name)
   if (!presetName) throw new Error('preset name is required')
   const run = readRun(runId)
-  const agents = listAgents(run.id).filter(agent => !agent.headless)
+  const agents = listAgents(run.id).filter(agent => !agent.headless && agent.ended_at === null)
   if (agents.length === 0) throw new Error('run has no agents to save as a preset')
   const root = agents.find(agent => agent.role === 'root') ?? agents[0]!
   const workers = agents.filter(agent => agent !== root)

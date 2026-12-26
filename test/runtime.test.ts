@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { Provider } from '../src/core/types.js'
 import { PROVIDERS } from '../src/core/providers.js'
@@ -20,6 +20,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   delete process.env.REEVES_REGISTRY
   delete process.env.REEVES_CONFIG
   if (savedTmux === undefined) delete process.env.TMUX
@@ -43,6 +44,7 @@ class FakeDriver implements RuntimeDriver {
 
   tmux(args: string[], input?: string): string {
     this.calls.push(input === undefined ? { args } : { args, input })
+    if (args[0] === 'new-session' && args.includes('#{socket_path}')) return '/tmp/aux'
     if (args[0] === 'display-message') return '@0 %0'
     if (args[0] === 'new-window') {
       const id = this.nextWindow++
@@ -70,6 +72,70 @@ class FakeDriver implements RuntimeDriver {
 }
 
 describe('agent-run runtime', () => {
+  it('persists an absolute directory when a run starts with a relative path', async () => {
+    const driver = new FakeDriver()
+    const { startRun, spawnWorker } = await import('../src/core/runtime.js')
+    const { readRun, listAgents } = await import('../src/core/runs.js')
+    const { run } = startRun({
+      name: 'relative directory',
+      working_dir: relative(process.cwd(), tmpDir),
+      root: { provider: 'cc', model: '', task: '' },
+    }, { driver, available })
+    expect(readRun(run.id).working_dir).toBe(tmpDir)
+    spawnWorker({ run_id: run.id, provider: 'cc', model: '', task: '' }, { driver, available })
+    expect(listAgents(run.id).map(agent => agent.working_dir)).toEqual([tmpDir, tmpDir])
+    for (const { args } of driver.calls.filter(call => call.args[0] === 'new-window')) {
+      expect(args[args.indexOf('-c') + 1]).toBe(tmpDir)
+    }
+  })
+
+  it('rolls back only the new batch when the second launch fails', async () => {
+    const driver = new FakeDriver()
+    const { startRun, spawnWorkers } = await import('../src/core/runtime.js')
+    const { readRun, listAgents } = await import('../src/core/runs.js')
+    const { run } = startRun({
+      name: 'existing', working_dir: tmpDir, root: { provider: 'cc', model: '', task: '' },
+    }, { driver, available })
+    const agents = listAgents(run.id)
+    const windows = new Set(driver.windows)
+    const original = driver.tmux.bind(driver)
+    vi.spyOn(driver, 'tmux').mockImplementation((args, input) => {
+      if (args[0] === 'new-window' && driver.nextWindow === 3) throw new Error('launch failed')
+      return original(args, input)
+    })
+
+    expect(() => spawnWorkers(['one', 'two'].map(nickname => ({
+      run_id: run.id, provider: 'cc' as const, model: '', task: '', nickname,
+    })), { driver, available })).toThrow('launch failed')
+    expect(driver.windows).toEqual(windows)
+    expect(listAgents(run.id)).toEqual(agents)
+    expect(readRun(run.id)).toEqual(run)
+  })
+
+  it.each(['metadata', 'record write'])('cleans up an untracked window after a %s failure', async failure => {
+    const driver = new FakeDriver()
+    const { startRun, spawnWorker } = await import('../src/core/runtime.js')
+    const runs = await import('../src/core/runs.js')
+    const { run } = startRun({
+      name: 'existing', working_dir: tmpDir, root: { provider: 'cc', model: '', task: '' },
+    }, { driver, available })
+    const agents = runs.listAgents(run.id)
+    const windows = new Set(driver.windows)
+    if (failure === 'record write') {
+      vi.spyOn(runs, 'writeAgent').mockImplementation(() => { throw new Error('record write failed') })
+    } else {
+      const original = driver.tmux.bind(driver)
+      vi.spyOn(driver, 'tmux').mockImplementation((args, input) => {
+        const output = original(args, input)
+        return args[0] === 'new-window' ? 'invalid metadata' : output
+      })
+    }
+    expect(() => spawnWorker({ run_id: run.id, provider: 'cc', model: '', task: '' }, { driver, available })).toThrow()
+    expect(driver.windows).toEqual(windows)
+    expect(runs.listAgents(run.id)).toEqual(agents)
+    expect(runs.readRun(run.id)).toEqual(run)
+  })
+
   it('parses stable tmux window and pane ids', async () => {
     const { parseTmuxIds } = await import('../src/core/runtime.js')
     expect(parseTmuxIds('@12 %34')).toEqual({ windowId: '@12', paneId: '%34', panePid: undefined })
@@ -93,8 +159,9 @@ describe('agent-run runtime', () => {
     }, { driver, available })
 
     expect(driver.calls[0]?.args).toEqual(['new-session', '-d', '-s', 'reeves', '-n', 'reeves'])
+    const printSocket = process.platform === 'win32' ? [] : ['-P', '-F', '#{socket_path}']
     expect(driver.calls).toEqual(expect.arrayContaining([
-      { args: ['new-session', '-d', '-s', result.run.tmux_session, '-n', 'reeves', '-c', '/tmp'] },
+      { args: ['new-session', '-d', '-s', result.run.tmux_session, '-n', 'reeves', '-c', '/tmp', ...printSocket] },
       { args: ['link-window', '-k', '-s', '@0', '-t', `${result.run.tmux_session}:0`] },
     ]))
     expect(driver.calls.filter(call => call.args[0] === 'new-window')).toHaveLength(2)
@@ -109,6 +176,7 @@ describe('agent-run runtime', () => {
       .map(call => call.input)
 
     expect(readRun(result.run.id).reeves_session).toBe('reeves')
+    expect(readRun(result.run.id).tmux_socket).toBe(process.platform === 'win32' ? undefined : '/tmp/aux')
     expect(readRun(result.run.id).reeves_window_id).toBe('@0')
     expect(readRun(result.run.id).reeves_pane_id).toBe('%0')
     expect(listAgents(result.run.id).map(agent => [agent.role, agent.nickname])).toEqual([
@@ -125,6 +193,13 @@ describe('agent-run runtime', () => {
     expect(pasted.join('\n')).not.toContain('ReevesAgents context')
     expect(pasted.join('\n')).not.toContain('You are the root agent')
     expect(pasted.join('\n')).not.toContain('You are a worker agent')
+  })
+
+  it.skipIf(process.platform === 'win32')('records the owning socket for runs started by a headless host', async () => {
+    const { startRunWithHead } = await import('../src/core/runtime.js')
+    const { readRun } = await import('../src/core/runs.js')
+    const { run } = startRunWithHead('codex', { provider: 'cc', model: '', task: '' }, { driver: new FakeDriver(), available })
+    expect(readRun(run.id).tmux_socket).toBe('/tmp/aux')
   })
 
   it('spawns an agent into an existing agent-run session', async () => {
@@ -184,6 +259,38 @@ describe('agent-run runtime', () => {
     }, { driver, available })
     expect(worker.effort).toBe('max')
     expect(worker.auth_mode).toBe('default')
+  })
+
+  it('records effort and auth_mode only for providers that apply them', async () => {
+    const driver = new FakeDriver()
+    const { startRun, spawnWorker } = await import('../src/core/runtime.js')
+
+    const result = startRun({
+      name: 'knob filtering',
+      working_dir: '/tmp',
+      root: { provider: 'cc', model: '', task: 'root', auth_mode: 'api-key', effort: 'high' },
+      workers: [
+        { provider: 'kimi', model: '', task: 'unsupported both', auth_mode: 'api-key', effort: 'high' },
+      ],
+    }, { driver, available })
+
+    const root = result.agents.find(agent => agent.role === 'root')!
+    const kimi = result.agents.find(agent => agent.provider === 'kimi')!
+    expect(root.auth_mode).toBe('api-key')
+    expect(root.effort).toBe('high')
+    expect(kimi.auth_mode).toBe('default')
+    expect(kimi.effort).toBe('default')
+
+    const codex = spawnWorker({
+      run_id: result.run.id,
+      provider: 'codex',
+      model: '',
+      task: 'effort only',
+      auth_mode: 'api-key',
+      effort: 'medium',
+    }, { driver, available })
+    expect(codex.auth_mode).toBe('default')
+    expect(codex.effort).toBe('medium')
   })
 
   it('opens, peeks, sends input, interrupts, closes agents, and stops runs by stable ids', async () => {
@@ -484,5 +591,93 @@ describe('agent-run runtime', () => {
     const killSessions = driver.calls.filter(call => call.args[0] === 'kill-session').map(call => call.args.at(-1))
     expect(killSessions).toContain('=reevesweb_0badf00d')
     expect(killSessions).toContain(`=${runSession}`)
+  })
+
+  describe('max_agents cap', () => {
+    const capAt = (max_agents: number): void => {
+      writeFileSync(join(tmpDir, 'config.json'), JSON.stringify({ version: 2, global: { max_agents } }), 'utf-8')
+    }
+
+    it('startRun rejects a run larger than the cap before creating any window', async () => {
+      capAt(2)
+      const driver = new FakeDriver()
+      const { startRun } = await import('../src/core/runtime.js')
+      const { listAgents } = await import('../src/core/runs.js')
+
+      expect(() => startRun({
+        name: 'too big',
+        working_dir: '/tmp',
+        root: { provider: 'codex', model: '', task: '' },
+        workers: [
+          { provider: 'cc', model: '', task: '' },
+          { provider: 'cc', model: '', task: '' },
+        ],
+      }, { driver, available })).toThrow('run too big would start 3 agents, above the agent cap (2)')
+      expect(driver.calls).toEqual([])
+      expect(listAgents()).toEqual([])
+    })
+
+    it('startRun still starts a run exactly at the cap', async () => {
+      capAt(2)
+      const driver = new FakeDriver()
+      const { startRun } = await import('../src/core/runtime.js')
+
+      const result = startRun({
+        name: 'full',
+        working_dir: '/tmp',
+        root: { provider: 'codex', model: '', task: '' },
+        workers: [{ provider: 'cc', model: '', task: '' }],
+      }, { driver, available })
+      expect(result.agents).toHaveLength(2)
+    })
+
+    it('spawnWorker refuses to add an agent to a run already at the cap', async () => {
+      capAt(2)
+      const driver = new FakeDriver()
+      const { startRun, spawnWorker } = await import('../src/core/runtime.js')
+      const { listAgents } = await import('../src/core/runs.js')
+
+      const { run } = startRun({
+        name: 'full',
+        working_dir: '/tmp',
+        root: { provider: 'codex', model: '', task: '' },
+        workers: [{ provider: 'cc', model: '', task: '' }],
+      }, { driver, available })
+      const windowsBefore = driver.calls.filter(call => call.args[0] === 'new-window').length
+
+      expect(() => spawnWorker({ run_id: run.id, provider: 'cc', model: '', task: '' }, { driver, available }))
+        .toThrow(`run ${run.id} is at the agent cap (2); raise max_agents in config to add more`)
+      expect(driver.calls.filter(call => call.args[0] === 'new-window')).toHaveLength(windowsBefore)
+      expect(listAgents(run.id)).toHaveLength(2)
+    })
+
+    it('ended agents and a headless head do not count against the cap', async () => {
+      capAt(1)
+      const driver = new FakeDriver()
+      const { startRunWithHead, spawnWorker } = await import('../src/core/runtime.js')
+      const { listAgents, updateAgent } = await import('../src/core/runs.js')
+
+      const { run, agents } = startRunWithHead('cc', { provider: 'codex', model: '', task: '' }, { driver, available })
+      updateAgent(run.id, agents[1]!.id, { ended_at: new Date().toISOString() })
+
+      const worker = spawnWorker({ run_id: run.id, provider: 'codex', model: '', task: '' }, { driver, available })
+      expect(listAgents(run.id).filter(agent => !agent.ended_at && !agent.headless).map(agent => agent.id)).toEqual([worker.id])
+    })
+
+    it('assertRunHasRoom rejects a batch that would go over the cap', async () => {
+      capAt(3)
+      const driver = new FakeDriver()
+      const { startRun, assertRunHasRoom } = await import('../src/core/runtime.js')
+
+      const { run } = startRun({
+        name: 'batch',
+        working_dir: '/tmp',
+        root: { provider: 'codex', model: '', task: '' },
+      }, { driver, available })
+
+      expect(() => assertRunHasRoom(run.id, 2)).not.toThrow()
+      expect(() => assertRunHasRoom(run.id, 3))
+        .toThrow(`adding 3 agents to run ${run.id} would exceed the agent cap (3, 1 running)`)
+    })
   })
 })

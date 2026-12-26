@@ -50,7 +50,13 @@ export function tmuxCommand(platform = process.platform): { file: string; prefix
 
 export function execTmux(args: string[], options: Omit<ExecFileSyncOptions, 'encoding'> & { encoding?: 'utf8' } = {}): string {
   const cmd = tmuxCommand()
-  return execFileSync(cmd.file, [...cmd.prefix, ...args], { encoding: 'utf8', ...options }) as string
+  // Default to capturing stderr: execFileSync otherwise inherits the parent's
+  // stderr, so a dead tmux server sprays raw `error connecting to ...` lines
+  // onto the terminal from every probe in `runs`/`reap`. Callers wrap these
+  // probes in try/catch and turn the failure into "tmux could not answer";
+  // with stderr piped, the message lands in the thrown Error instead.
+  const { stdio = ['ignore', 'pipe', 'pipe'] as ExecFileSyncOptions['stdio'], ...rest } = options
+  return execFileSync(cmd.file, [...cmd.prefix, ...args], { encoding: 'utf8', stdio, ...rest }) as string
 }
 
 export function spawnTmux(args: string[], options: SpawnSyncOptions = {}): ReturnType<typeof spawnSync> {
@@ -116,6 +122,16 @@ export function tmuxVersion(): string | null {
 
 export function sessionExists(session: string): boolean {
   return trySessionExists(session) === true
+}
+
+// Ask the server itself so named sockets, TMUX_TMPDIR and default clients
+// all use the same identity as new-session's #{socket_path}.
+export function trySocketPath(): string | null {
+  try {
+    return execTmux(['display-message', '-p', '#{socket_path}']).trim() || null
+  } catch {
+    return null
+  }
 }
 
 // `null` means the probe failed (no tmux, no socket, a fork error); `false` means tmux

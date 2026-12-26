@@ -3,10 +3,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { RunRecord } from '../src/core/types.js'
-import { writeRun, writeAgent, autoCleanupRuns, listRuns, runHasLiveTmuxTarget } from '../src/core/runs.js'
+import { writeRun, writeAgent, updateRun, updateAgent, autoCleanupRuns, listRuns, runHasLiveTmuxTarget } from '../src/core/runs.js'
 import { sweepAgents, sweepOrphanSessions } from '../src/core/reaper.js'
 import { diagnosticsPath, logDiagnostic, readDiagnostics } from '../src/core/diagnostics.js'
-import { spawnTmux, tryTargetExists } from '../src/core/tmux.js'
+import { execTmux, spawnTmux, tryTargetExists } from '../src/core/tmux.js'
 
 // The failure these tests pin: a sweep that cannot read tmux used to get an empty
 // collection, read it as "every window/session is gone", and archive a live fleet. Each
@@ -175,6 +175,46 @@ describe('an unanswered probe never counts as a dead target', () => {
 describe('target probe distinguishes absence from an unavailable server', () => {
   const responsiveSession = `rv-responsive-${process.pid}`
   const missingSession = 'reeves-missing-a1b2c3d4'
+
+  it.skipIf(process.platform === 'win32')('only archives missing targets on the server that owns them', () => {
+    startTmuxSession(responsiveSession)
+    try {
+      const local = execTmux(['display-message', '-p', '#{socket_path}']).trim()
+      seedLiveRun('foreign', 'reeves-foreign')
+      updateRun('foreign', { tmux_socket: local + '-other' })
+      seedLiveRun('local', missingSession)
+      updateRun('local', { tmux_socket: local })
+
+      expect(autoCleanupRuns().archived).toEqual(['local'])
+      expect(listRuns().map(run => run.id)).toEqual(['foreign'])
+      expect(runHasLiveTmuxTarget(listRuns()[0])).toBe(true)
+
+      seedLiveRun('local2', missingSession)
+      updateRun('local2', { tmux_socket: local })
+      expect(sweepAgents().reaped.map(agent => agent.run_id)).toEqual(['local2'])
+      expect(listRuns().map(run => run.id)).toEqual(['foreign'])
+    } finally {
+      stopTmuxSession(responsiveSession)
+    }
+  })
+
+  it('keeps a legacy run with a live pane pid when its entire session is missing', () => {
+    seedLiveRun('legacy', missingSession)
+    updateAgent('legacy', 'agent-legacy', { pane_pid: process.pid })
+    const targetExists = () => false
+    expect(autoCleanupRuns({ targetExists, sessionExists: () => false }).archived).toEqual([])
+    expect(sweepAgents({ targetExists, driver: { tmux: () => '', delay: fn => fn() } }).reaped).toEqual([])
+    expect(listRuns().map(run => run.id)).toEqual(['legacy'])
+  })
+
+  it('defers cleanup when the current server cannot report its socket', () => {
+    seedLiveRun('unknown', missingSession)
+    updateRun('unknown', { tmux_socket: '/tmp/aux' })
+    const targetExists = () => false
+    expect(autoCleanupRuns({ targetExists }).archived).toEqual([])
+    expect(sweepAgents({ targetExists, driver: { tmux: () => '', delay: fn => fn() } }).reaped).toEqual([])
+    expect(listRuns().map(run => run.id)).toEqual(['unknown'])
+  })
 
   it('returns false for a missing session while the server answers', () => {
     startTmuxSession(responsiveSession)

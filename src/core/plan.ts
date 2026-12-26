@@ -19,7 +19,7 @@
 
 import { createHash } from 'node:crypto'
 import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { flowsDir, flowPath, readFlow, saveFlow } from './flow-store.js'
 import { withRunsLock } from './runs.js'
 import { renderDispatchPrompt, SPEC_ID_PATTERN, validateSpec } from './spec.js'
@@ -566,7 +566,7 @@ export function planSummary(plan: Plan): PlanSummary {
 // The plan is complete when every item is `done` or `skipped`. `missing` items are incomplete by
 // definition: an import that lost half a document must not let a flow declare itself finished.
 export function planComplete(plan: Plan): boolean {
-  return plan.items.every(item => isTerminal(item.status))
+  return plan.items.every(item => isTerminal(item.status) && item.missing_since === null)
 }
 
 export interface SetStatusInput {
@@ -599,6 +599,8 @@ export function setItemStatus(plan: Plan, input: SetStatusInput): { plan: Plan, 
     const engineOwned = item.id === input.id && manualTargets(item.status).includes(input.status)
     if (!(intervened && engineOwned)) throw humanRefusal(item, input.status)
   }
+  // `block_reason` below is the engine's reason for the block this move ends. Kept, it would explain the next block by hand:
+  // a false `rounds_exhausted` incident, or an answered agent question that puts an item the owner parked back in work.
   const at = isoAt(input)
 
   if ((input.status === 'done' || input.status === 'skipped') && input.yes !== true) {
@@ -627,6 +629,7 @@ export function setItemStatus(plan: Plan, input: SetStatusInput): { plan: Plan, 
             ...entry,
             status: input.status,
             owner_action: deriveOwnerAction(input.status),
+            block_reason: null,
             updated_at: at,
             ...(input.status === 'done' ? { closed_by: 'operator' as const } : {}),
           }
@@ -644,6 +647,7 @@ export function setItemStatus(plan: Plan, input: SetStatusInput): { plan: Plan, 
           ...entry,
           status: input.status,
           owner_action: deriveOwnerAction(input.status),
+          block_reason: null,
           updated_at: at,
           ...(input.status === 'done' ? { closed_by: 'operator' as const } : {}),
         }
@@ -1065,29 +1069,37 @@ export interface RepositoryPath {
   relative: string
 }
 
-export function resolveRepositoryPath(path: string, root = process.cwd()): RepositoryPath {
-  const absolute = path.startsWith('/') ? path : `${root}/${path}`
+export interface RepositoryPathOps {
+  path?: Pick<typeof import('node:path'), 'isAbsolute' | 'resolve' | 'relative' | 'sep'>
+  realpath?: (_target: string) => string
+}
+
+export function resolveRepositoryPath(path: string, root = process.cwd(), ops: RepositoryPathOps = {}): RepositoryPath {
+  const pathOps = ops.path ?? { isAbsolute, resolve, relative, sep }
+  const resolveReal = ops.realpath ?? realpathSync
+  const absolute = pathOps.isAbsolute(path) ? path : pathOps.resolve(root, path)
   let realRoot: string
   let realFile: string
   try {
-    realRoot = realpathSync(root)
+    realRoot = resolveReal(root)
   } catch {
     throw new PlanError(`the project directory ${displayPath(root)} does not exist`, 'refused')
   }
   try {
-    realFile = realpathSync(absolute)
+    realFile = resolveReal(absolute)
   } catch {
     // A missing file is a read error, not a containment question; the caller turns it into its own message.
     throw new PlanError(`cannot read ${displayPath(path)}: it does not exist`, 'invalid')
   }
-  const inside = realFile === realRoot || realFile.startsWith(`${realRoot}/`)
-  if (!inside || realFile === realRoot) {
+  const rel = pathOps.relative(realRoot, realFile)
+  const inside = rel !== '' && rel !== '..' && !rel.startsWith(`..${pathOps.sep}`) && !pathOps.isAbsolute(rel)
+  if (!inside) {
     throw new PlanError(
       `${displayPath(path)} is outside the repository (${displayPath(root)}); run the command from the project root or pass a path inside it`,
       'refused',
     )
   }
-  return { absolute: realFile, relative: relative(realRoot, realFile) }
+  return { absolute: realFile, relative: rel }
 }
 
 // The relative form on its own, for a caller that only needs what to store.

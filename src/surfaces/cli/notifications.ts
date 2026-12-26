@@ -6,8 +6,28 @@
 
 import type { Command } from 'commander'
 import {
-  NotificationError, markNotificationsRead, notificationSummary, readNotifications,
+  NOTIFICATION_KINDS, NOTIFICATION_SEVERITIES, NotificationError, markNotificationsRead, notificationSummary,
+  readNotifications, type NotificationKind, type NotificationSeverity,
 } from '../../core/notifications.js'
+import { parseIntegerOption } from './helpers.js'
+
+function collectOption(value: string, previous: string[] = []): string[] {
+  return [...previous, value]
+}
+
+function parseEnumFilter<T extends string>(
+  values: readonly string[] | undefined,
+  allowed: readonly T[],
+  optionName: string,
+): T[] | undefined {
+  if (!values || values.length === 0) return undefined
+  for (const value of values) {
+    if (!allowed.includes(value as T)) {
+      throw new NotificationError(`unknown ${optionName} "${value}"; expected one of: ${allowed.join(', ')}`)
+    }
+  }
+  return values as T[]
+}
 
 function fail(err: unknown): never {
   if (err instanceof NotificationError) {
@@ -32,15 +52,32 @@ export function registerNotifications(program: Command): void {
     .description('recent events, newest first')
     .option('--run <id>', 'only events of this run')
     .option('--unread', 'only events newer than the read watermark')
+    .option('--kind <kind>', 'only events of this kind (repeatable)', collectOption)
+    .option('--severity <level>', `only events of this severity (${NOTIFICATION_SEVERITIES.join(', ')}; repeatable)`, collectOption)
     .option('--limit <n>', 'how many to print (default 20)')
+    .option('--before <seq>', 'only events older than this seq (exclusive), for the next page')
     .option('--json', 'output JSON')
-    .action((opts: { run?: string, unread?: boolean, limit?: string, json?: boolean }) => {
+    .action((opts: {
+      run?: string
+      unread?: boolean
+      kind?: string[]
+      severity?: string[]
+      limit?: string
+      before?: string
+      json?: boolean
+    }) => {
       try {
-        const limit = opts.limit ? Number.parseInt(opts.limit, 10) : 20
+        const limit = opts.limit === undefined ? 20 : parseIntegerOption(opts.limit, '--limit', 1)
+        const before = opts.before === undefined ? undefined : parseIntegerOption(opts.before, '--before', 1)
+        const kind = parseEnumFilter<NotificationKind>(opts.kind, NOTIFICATION_KINDS, '--kind')
+        const severity = parseEnumFilter<NotificationSeverity>(opts.severity, NOTIFICATION_SEVERITIES, '--severity')
         const result = readNotifications({
           run: opts.run,
           unread: opts.unread === true,
-          limit: Number.isFinite(limit) && limit > 0 ? limit : 20,
+          kind,
+          severity,
+          limit,
+          before,
         })
         if (opts.json) {
           console.log(JSON.stringify(result, null, 2))
@@ -69,8 +106,11 @@ export function registerNotifications(program: Command): void {
     .option('--json', 'output JSON')
     .action((opts: { seq?: string, json?: boolean }) => {
       try {
-        const seq = opts.seq ? Number.parseInt(opts.seq, 10) : undefined
-        const result = markNotificationsRead(Number.isFinite(seq) ? seq : undefined)
+        if (opts.seq !== undefined && !/^[0-9]+$/.test(opts.seq)) {
+          throw new NotificationError('Invalid --seq value "' + opts.seq + '": expected a non-negative integer.')
+        }
+        const seq = opts.seq === undefined ? undefined : Number.parseInt(opts.seq, 10)
+        const result = markNotificationsRead(seq)
         if (opts.json) {
           console.log(JSON.stringify({ ...result, summary: notificationSummary() }, null, 2))
           return

@@ -4,7 +4,7 @@
 
 Este guia acompanha-o desde uma instalação feita do zero até ao ponto em que
 tem um agente a conduzir os restantes por si. Quando precisar de cada comando
-e de cada opção, está tudo no [guia online](https://reevesagents.mertkayacs.com/pt/docs/).
+e de cada opção, está tudo no [guia online](https://reevesagents.com/pt/docs/).
 
 ## O que é o ReevesAgents
 
@@ -12,7 +12,7 @@ e de cada opção, está tudo no [guia online](https://reevesagents.mertkayacs.c
   (Claude Code, Codex, Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush,
   Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-  Rovo Dev CLI e outros) trabalham lado a lado na sua máquina.
+  Rovo CLI e outros) trabalham lado a lado na sua máquina.
 - Um agente pode criar e conduzir os outros através do MCP. Por exemplo, uma
   sessão de Claude Code pode pôr agentes Codex e Claude Code a trabalhar em
   tarefas separadas.
@@ -28,14 +28,14 @@ e de cada opção, está tudo no [guia online](https://reevesagents.mertkayacs.c
 
 ## Antes de começar
 
-- macOS, Linux ou WSL (o Windows nativo não é o alvo; use WSL).
+- macOS, Linux ou Windows 10 1809+ (o Windows nativo roda pelo runtime winmux (ConPTY) embutido; WSL também serve).
 - Node.js 22.12 ou mais recente.
-- tmux 3.0 ou mais recente.
+- tmux 3.0 ou mais recente (não é necessário no Windows nativo; o winmux vem com o reevesagents).
 - Pelo menos uma CLI de fornecedor instalada e com sessão iniciada: Claude Code,
   Codex, OpenCode, Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI,
   Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build,
   Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI,
-  Cursor CLI ou Rovo Dev CLI.
+  Cursor CLI ou Rovo CLI.
 
 ## Ferramentas
 
@@ -55,7 +55,7 @@ e de cada opção, está tudo no [guia online](https://reevesagents.mertkayacs.c
 - Verifique a sua máquina: `reevesagents doctor` (verifica o Node, o tmux, a
   pasta de estado e que CLIs de fornecedor consegue ver).
 - Lance-o: `reevesagents`
-- Prefere npm, Yarn, Bun ou npx? Consulte [Instalação](https://reevesagents.mertkayacs.com/pt/docs/#install)
+- Prefere npm, Yarn, Bun ou npx? Consulte [Instalação](https://reevesagents.com/pt/docs/#install)
   no guia online.
 
 ## A sua primeira execução
@@ -123,8 +123,8 @@ Um exemplo concreto: ligue o ReevesAgents ao Claude Code, reinicie-o e, de
 dentro de uma sessão Claude Code, consegue criar um agente Codex numa issue e
 um segundo agente Claude Code noutra, e depois observar e orientar ambos.
 
-- As CLIs que hoje conseguem alojar isto: claude, codex, kimi, qwen, opencode,
-  hermes, agy. O OpenCode liga-se da mesma forma, com `reevesagents attach opencode` ou com um simples `reevesagents attach`.
+- As CLIs que hoje conseguem alojar isto: cc, codex, kimi, qwen, opencode,
+  hermes, agy, grok. O OpenCode liga-se da mesma forma, com `reevesagents attach opencode` ou com um simples `reevesagents attach`.
 - Os trabalhadores não recebem estas ferramentas por defeito, por isso um
   trabalhador não consegue criar mais agentes. Para deixar um trabalhador
   conduzir os seus próprios subagentes, ligue o MCP também à CLI desse
@@ -135,6 +135,10 @@ um segundo agente Claude Code noutra, e depois observar e orientar ambos.
 
 - Veja o que está a correr: `reevesagents runs` (acrescente `--json` para scripts).
 - Observe um agente sem sair da sua shell: `reevesagents peek <agent> -n 40`.
+- Espere que um agente termine em vez de consultar repetidamente o seu estado: `reevesagents wait <agent> --timeout 300`
+  aguarda até que o painel fique inativo e depois mostra as últimas linhas uma única vez.
+  Códigos de saída: 0 inativo, 1 tempo de espera esgotado, 2 o fornecedor não tem um sinal
+  fiável de atividade, 3 o agente ou o seu painel já não está disponível.
 - Entre no painel tmux de um agente: `reevesagents open <agent>`.
 - Pare uma execução inteira: `reevesagents stop <run> --yes`.
 - Pare um único agente: `reevesagents kill <agent> --yes`.
@@ -160,21 +164,20 @@ um segundo agente Claude Code noutra, e depois observar e orientar ambos.
   cada CLI de fornecedor.
 - **tmux em falta:** instale-o (`brew install tmux` ou `apt install tmux`) e
   deixe o doctor confirmar.
-- **Um fornecedor não é detetado:** é quase sempre porque não está instalado
-  ou não tem sessão iniciada. O ReevesAgents só consegue lançar o que está no
-  seu `PATH` e com sessão iniciada.
+- **Um fornecedor não é detetado:** confirme que a CLI está instalada e que o executável está no seu `PATH`. Depois, volte a executar `reevesagents doctor`.
+- **Um fornecedor detetado fica bloqueado após o arranque:** execute `reevesagents peek <agent-id>` para ver se está à espera no ecrã de início de sessão. Nesse caso, inicie sessão pela CLI do fornecedor.
 - **A Web UI reporta pacotes em falta:** os módulos opcionais `ws` e
   `@lydell/node-pty` ficaram de fora na instalação. Uma reinstalação normal
   volta a trazê-los.
 - **Porta já em uso:** não há nada de errado. O `reevesagents web` limita-se a
   ocupar a porta livre seguinte e a imprimir o URL. Passe `--port <n>` se
   quiser uma em concreto.
-- Mais detalhe em [Resolução de Problemas](https://reevesagents.mertkayacs.com/pt/docs/#troubleshooting).
+- Mais detalhe em [Resolução de Problemas](https://reevesagents.com/pt/docs/#troubleshooting).
 
 ## Para onde ir a seguir
 
 - [Início da documentação](README.md): o índice completo da documentação.
-- [Comandos](https://reevesagents.mertkayacs.com/pt/docs/#commands): todos os subcomandos e flags.
-- [Agent control](https://reevesagents.mertkayacs.com/pt/docs/#agent-control): o modelo opt-in completo.
-- [Configuração](https://reevesagents.mertkayacs.com/pt/docs/#configuration): o que fica em `~/.reeves`.
+- [Comandos](https://reevesagents.com/pt/docs/#commands): todos os subcomandos e flags.
+- [Agent control](https://reevesagents.com/pt/docs/#agent-control): o modelo opt-in completo.
+- [Configuração](https://reevesagents.com/pt/docs/#configuration): o que fica em `~/.reeves`.
 - [docs/mcp.md](mcp.md): o design do Agent control e a lista de ferramentas.

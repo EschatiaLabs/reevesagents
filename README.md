@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/brand/svg/reevesagents-logo-on-dark.svg">
-    <img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/brand/svg/reevesagents-logo-on-light.svg" alt="ReevesAgents" width="260">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/brand/svg/reevesagents-logo-on-dark.svg">
+    <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/brand/svg/reevesagents-logo-on-light.svg" alt="ReevesAgents" width="260">
   </picture>
 </p>
 
@@ -9,36 +9,48 @@
 
 <p align="center">
   Open-source workspace that runs AI coding CLIs side by side on your machine.<br>
-  <b>26 CLIs, each in its own tmux window. One of them can drive the rest over MCP.</b>
+  <b>27 CLIs, each in its own tmux window. One of them can drive the rest over MCP.</b>
 </p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img alt="npm version" src="https://img.shields.io/npm/v/reevesagents?style=flat-square&logo=npm&label=npm&color=006D77"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3b82f6?style=flat-square"></a>
+  <a href="https://github.com/EschatiaLabs/reevesagents/actions/workflows/test.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/EschatiaLabs/reevesagents/test.yml?branch=master&style=flat-square&label=CI"></a>
   <img alt="Node.js 22.12 or newer and tmux" src="https://img.shields.io/badge/Node.js%2022.12%2B%20and%20tmux-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white">
-  <img alt="26 supported coding CLIs" src="https://img.shields.io/badge/CLIs-26%20supported-1A202C?style=flat-square">
-  <a href="https://github.com/mertkayacs/reevesagents"><img alt="GitHub stars" src="https://img.shields.io/github/stars/mertkayacs/reevesagents?style=flat-square&logo=github&color=8A6D3B"></a>
+  <img alt="27 supported coding CLIs" src="https://img.shields.io/badge/CLIs-27%20supported-1A202C?style=flat-square">
+  <a href="https://github.com/EschatiaLabs/reevesagents"><img alt="GitHub stars" src="https://img.shields.io/github/stars/EschatiaLabs/reevesagents?style=flat-square&logo=github&color=8A6D3B"></a>
+  <a href="https://github.com/EschatiaLabs/reevesagents/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22"><img alt="Good first issues" src="https://img.shields.io/github/issues/EschatiaLabs/reevesagents/good%20first%20issue?style=flat-square&label=good%20first%20issues&color=006D77"></a>
+  <a href="https://github.com/EschatiaLabs/reevesagents/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22"><img alt="Help wanted issues" src="https://img.shields.io/github/issues/EschatiaLabs/reevesagents/help%20wanted?style=flat-square&label=help%20wanted&color=1A202C"></a>
+  <a href="https://www.npmjs.com/package/reevesagents"><img alt="ReevesAgents downloads on npm" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmertkayacs%2Fmertkayacs%2Fdata%2Ftotals.json&query=%24.projects.reevesagents.byPlatform.npm&label=downloads&style=flat-square&color=8A6D3B&logo=npm&logoColor=white"></a>
+  <a href="https://glama.ai/mcp/servers/mertkayacs/reevesagents"><img alt="Listed on Glama" src="https://img.shields.io/badge/Glama-listed-1A202C?style=flat-square"></a>
+  <a href="https://hol.org/registry/plugins/EschatiaLabs%2Freevesagents"><img alt="Listed on HOL Registry" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fhol.org%2Fapi%2Fregistry%2Fbadges%2Fplugin%3Fslug%3DEschatiaLabs%252Freevesagents%26metric%3Dlisted&style=flat-square"></a>
 </p>
 
 <p align="center">
   <a href="#quick-start"><img alt="Install" src="https://img.shields.io/badge/Install-006D77?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyIj48cGF0aCBkPSJNMTIgMjJWMTIiLz48cGF0aCBkPSJtMTYgMTcgMiAyIDQtNCIvPjxwYXRoIGQ9Ik0yMSAxMS4xMjdWOGEyIDIgMCAwIDAtMS0xLjczbC03LTRhMiAyIDAgMCAwLTIgMGwtNyA0QTIgMiAwIDAgMCAzIDh2OGEyIDIgMCAwIDAgMSAxLjcyOWw3IDRhMiAyIDAgMCAwIDIgLjAwMWwxLjMyLS43NTMiLz48cGF0aCBkPSJNMy4yOSA3IDEyIDEybDguNzEtNSIvPjxwYXRoIGQ9Im03LjUgNC4yNyA4Ljk5NyA1LjE0OCIvPjwvZz48L3N2Zz4%3D&logoColor=white"></a>
-  <a href="https://reevesagents.mertkayacs.com/demo/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=demo-badge"><img alt="Demo" src="https://img.shields.io/badge/Demo-006D77?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyIiBkPSJNNSA1YTIgMiAwIDAgMSAzLjAwOC0xLjcyOGwxMS45OTcgNi45OThhMiAyIDAgMCAxIC4wMDMgMy40NThsLTEyIDdBMiAyIDAgMCAxIDUgMTl6Ii8%2BPC9zdmc%2B&logoColor=white"></a>
-  <a href="https://reevesagents.mertkayacs.com/docs/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=docs-badge"><img alt="Docs" src="https://img.shields.io/badge/Docs-1A202C?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyIiBkPSJNMTIgNXYxNm04LjAwMS0yQTIgMiAwIDAgMCAyMiAxN1Y1YTIgMiAwIDAgMC0xLjk5OS0yTDE2IDMuMDAyQTUgNSAwIDAgMCAxMiA1YTUgNSAwIDAgMC00LTJINGEyIDIgMCAwIDAtMiAydjEyYTIgMiAwIDAgMCAxLjk5OSAySDhhNSA1IDAgMCAxIDQgMmE1IDUgMCAwIDEgNC0yeiIvPjwvc3ZnPg%3D%3D&logoColor=white"></a>
-  <a href="https://reevesagents.mertkayacs.com/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=website-badge"><img alt="Website" src="https://img.shields.io/badge/Website-1A202C?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIvPjxwYXRoIGQ9Ik0xMiAyYTE0LjUgMTQuNSAwIDAgMCAwIDIwYTE0LjUgMTQuNSAwIDAgMCAwLTIwTTIgMTJoMjAiLz48L2c%2BPC9zdmc%2B&logoColor=white"></a>
+  <a href="https://reevesagents.com/demo/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=demo-badge"><img alt="Demo" src="https://img.shields.io/badge/Demo-006D77?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyIiBkPSJNNSA1YTIgMiAwIDAgMSAzLjAwOC0xLjcyOGwxMS45OTcgNi45OThhMiAyIDAgMCAxIC4wMDMgMy40NThsLTEyIDdBMiAyIDAgMCAxIDUgMTl6Ii8%2BPC9zdmc%2B&logoColor=white"></a>
+  <a href="https://reevesagents.com/docs/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=docs-badge"><img alt="Docs" src="https://img.shields.io/badge/Docs-1A202C?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyIiBkPSJNMTIgNXYxNm04LjAwMS0yQTIgMiAwIDAgMCAyMiAxN1Y1YTIgMiAwIDAgMC0xLjk5OS0yTDE2IDMuMDAyQTUgNSAwIDAgMCAxMiA1YTUgNSAwIDAgMC00LTJINGEyIDIgMCAwIDAtMiAydjEyYTIgMiAwIDAgMCAxLjk5OSAySDhhNSA1IDAgMCAxIDQgMmE1IDUgMCAwIDEgNC0yeiIvPjwvc3ZnPg%3D%3D&logoColor=white"></a>
+  <a href="https://reevesagents.com/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=website-badge"><img alt="Website" src="https://img.shields.io/badge/Website-1A202C?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIvPjxwYXRoIGQ9Ik0xMiAyYTE0LjUgMTQuNSAwIDAgMCAwIDIwYTE0LjUgMTQuNSAwIDAgMCAwLTIwTTIgMTJoMjAiLz48L2c%2BPC9zdmc%2B&logoColor=white"></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img alt="npm" src="https://img.shields.io/badge/npm-1A202C?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyIj48cGF0aCBkPSJNMTEgMjEuNzNhMiAyIDAgMCAwIDIgMGw3LTRBMiAyIDAgMCAwIDIxIDE2VjhhMiAyIDAgMCAwLTEtMS43M2wtNy00YTIgMiAwIDAgMC0yIDBsLTcgNEEyIDIgMCAwIDAgMyA4djhhMiAyIDAgMCAwIDEgMS43M3oiLz48cGF0aCBkPSJNMTIgMjJWMTIiLz48cG9seWxpbmUgcG9pbnRzPSIzLjI5IDcgMTIgMTIgMjAuNzEgNyIvPjxwYXRoIGQ9Im03LjUgNC4yNyA5IDUuMTUiLz48L2c%2BPC9zdmc%2B&logoColor=white"></a>
-  <a href="https://registry.modelcontextprotocol.io/?q=io.github.mertkayacs/reevesagents"><img alt="MCP Registry" src="https://img.shields.io/badge/MCP%20Registry-1A202C?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyIj48cmVjdCB3aWR0aD0iMjAiIGhlaWdodD0iOCIgeD0iMiIgeT0iMiIgcng9IjIiIHJ5PSIyIi8%2BPHJlY3Qgd2lkdGg9IjIwIiBoZWlnaHQ9IjgiIHg9IjIiIHk9IjE0IiByeD0iMiIgcnk9IjIiLz48cGF0aCBkPSJNNiA2aC4wMU02IDE4aC4wMSIvPjwvZz48L3N2Zz4%3D&logoColor=white"></a>
+  <a href="https://registry.modelcontextprotocol.io/?q=io.github.EschatiaLabs/reevesagents"><img alt="MCP Registry" src="https://img.shields.io/badge/MCP%20Registry-1A202C?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0Ij48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyIj48cmVjdCB3aWR0aD0iMjAiIGhlaWdodD0iOCIgeD0iMiIgeT0iMiIgcng9IjIiIHJ5PSIyIi8%2BPHJlY3Qgd2lkdGg9IjIwIiBoZWlnaHQ9IjgiIHg9IjIiIHk9IjE0IiByeD0iMiIgcnk9IjIiLz48cGF0aCBkPSJNNiA2aC4wMU02IDE4aC4wMSIvPjwvZz48L3N2Zz4%3D&logoColor=white"></a>
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/hero-dark.webp">
-    <img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/hero-light.webp" alt="The ReevesAgents Web UI with a run of four Kilo Code agents. The fix agent&#x27;s live terminal shows its steps and npm test passing 4 of 4." width="960">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/hero-dark.webp">
+    <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/hero-light.webp" alt="The ReevesAgents Web UI with a run of four Kilo Code agents. The fix agent&#x27;s live terminal shows its steps and npm test passing 4 of 4." width="960">
   </picture>
 </p>
 
-ReevesAgents is a free, open-source workspace for AI coding agents. It runs Claude Code, Codex, Kimi, OpenCode, Gemini CLI, Antigravity CLI and 20 other coding CLIs side by side, each in its own tmux window, and gives you a terminal UI, a browser UI and a scriptable CLI over the same runs. Attach its MCP server to one CLI and that agent can spawn, read, steer and stop the others. Every CLI keeps its own login, and ReevesAgents keeps its state in a few JSON files under `~/.reeves`.
+ReevesAgents is a free, open-source workspace for AI coding agents. It runs Claude Code, Codex, Kimi, OpenCode, Gemini CLI, Antigravity CLI and 21 other coding CLIs side by side, each in its own tmux window, and gives you a terminal UI, a browser UI and a scriptable CLI over the same runs. Attach its MCP server to one CLI and that agent can spawn, read, steer and stop the others. Every CLI keeps its own login, and ReevesAgents keeps its state in a few JSON files under `~/.reeves`.
+
+<p align="center">
+  <a href="https://github.com/EschatiaLabs/reevesagents/graphs/contributors"><img src="https://contrib.rocks/image?repo=EschatiaLabs/reevesagents" alt="Avatars of the people who contributed to ReevesAgents"></a>
+</p>
 
 ---
+
+> Want to support us? For sponsorship inquiries: **[founders@eschatialabs.com](mailto:founders@eschatialabs.com?subject=Sponsorship%20inquiry%3A%20ReevesAgents)**
 
 ## Why ReevesAgents
 
@@ -46,51 +58,51 @@ You already use these CLIs, and you are already signed in to them. ReevesAgents 
 
 |  |  |
 |---|---|
-| <img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/icons/layers.svg" width="18" height="18" alt=""> **26 CLIs, one workspace** | Claude Code, Codex, Kimi, OpenCode, Hermes, Gemini CLI, Antigravity CLI and [19 more](#supported-clis) start from one command. Each runs as the real CLI in its own tmux window, so agents keep running after you close the UI. |
-| <img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/icons/network.svg" width="18" height="18" alt=""> **One agent drives the rest** | `reevesagents attach cc` gives Claude Code the MCP tools to spawn, read, steer and stop other agents. Codex, Kimi Code, Qwen Code, Hermes, OpenCode and Antigravity CLI can host it too, and it stays off until you attach it ([details](docs/mcp.md)). |
-| <img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/icons/key-round.svg" width="18" height="18" alt=""> **Your logins stay put** | Each CLI signs in the way it always does. ReevesAgents stores no API keys, adds no proxy, and redacts token-like text in tasks, notes and approvals before it writes state. |
-| <img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/icons/app-window.svg" width="18" height="18" alt=""> **Four ways in** | A terminal UI, a Web UI with a live pane per agent, a CLI with `--json` output for scripts, and the MCP. All four read and write the same runs. |
-| <img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/icons/folder-lock.svg" width="18" height="18" alt=""> **Plain local state** | A few JSON files under `~/.reeves`, with no database and no Docker. The Web UI answers on 127.0.0.1 only and rejects foreign Host and Origin headers ([guards](src/surfaces/webui/guards.ts)). |
-| <img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/icons/monitor-check.svg" width="18" height="18" alt=""> **macOS, Linux, WSL, Windows** | tmux 3.0 or newer on macOS, Linux and WSL. Native Windows 10 1809 or later runs on the built-in winmux multiplexer over ConPTY, without WSL ([2.1.0](CHANGELOG.md)). |
+| <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/icons/layers.svg" width="18" height="18" alt=""> **27 CLIs, one workspace** | Claude Code, Codex, Kimi, OpenCode, Hermes, Oh My Hermes, Gemini CLI, Antigravity CLI and [19 more](#supported-clis) start from one command. Each runs as the real CLI in its own tmux window, so agents keep running after you close the UI. |
+| <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/icons/network.svg" width="18" height="18" alt=""> **One agent drives the rest** | `reevesagents attach cc` gives Claude Code the MCP tools to spawn, read, steer and stop other agents. Codex, Kimi Code, Qwen Code, Hermes, OpenCode, Grok Build and Antigravity CLI can host it too, and it stays off until you attach it ([details](docs/mcp.md)). |
+| <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/icons/key-round.svg" width="18" height="18" alt=""> **Your logins stay put** | Each CLI signs in the way it always does. ReevesAgents stores no API keys, adds no proxy, and redacts token-like text in tasks, notes and approvals before it writes state. |
+| <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/icons/app-window.svg" width="18" height="18" alt=""> **Four ways in** | A terminal UI, a Web UI with a live pane per agent, a CLI with `--json` output for scripts, and the MCP. All four read and write the same runs. |
+| <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/icons/folder-lock.svg" width="18" height="18" alt=""> **Plain local state** | A few JSON files under `~/.reeves`, with no database and no Docker. The Web UI answers on 127.0.0.1 only and rejects foreign Host and Origin headers ([guards](src/surfaces/webui/guards.ts)). |
+| <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/icons/monitor-check.svg" width="18" height="18" alt=""> **macOS, Linux, WSL, Windows** | tmux 3.0 or newer on macOS, Linux and WSL. Native Windows 10 1809 or later runs on the built-in winmux multiplexer over ConPTY, without WSL ([2.1.0](CHANGELOG.md)). |
 
 ## A quick tour
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/tour.gif" alt="A short tour of the ReevesAgents Web UI: the fix and tests agents&#x27; live terminals, then the New run dialog with the list of CLIs" width="900">
+  <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/tour.gif" alt="A short tour of the ReevesAgents Web UI: the fix and tests agents&#x27; live terminals, then the New run dialog with the list of CLIs" width="900">
 </p>
 
 <table>
   <tr>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/live-panes-dark.webp">
-        <img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/live-panes-light.webp" alt="The tests agent&#x27;s live terminal in the ReevesAgents Web UI, with its steps and npm test reporting two failing cases">
+        <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/live-panes-dark.webp">
+        <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/live-panes-light.webp" alt="The tests agent&#x27;s live terminal in the ReevesAgents Web UI, with its steps and npm test reporting two failing cases">
       </picture>
       <h3>Watch every agent live</h3>
       Pick an agent to open its live terminal. Here the tests agent has added three cases and npm test reports two failures.
     </td>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/new-run-dark.webp">
-        <img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/new-run-light.webp" alt="The New run dialog with a run name field and a grid of coding CLIs with their install state">
+        <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/new-run-dark.webp">
+        <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/new-run-light.webp" alt="The New run dialog with a run name field and a grid of coding CLIs with their install state">
       </picture>
       <h3>Start a run from the browser</h3>
-      Choose one of the 26 CLIs, a model and a permission mode. CLIs that are not installed are marked.
+      Choose one of the 27 CLIs, a model and a permission mode. CLIs that are not installed are marked.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/agent-control-dark.webp">
-        <img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/agent-control-light.webp" alt="The Agent control dialog listing six host CLIs, with Claude Code, Codex and OpenCode attached">
+        <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/agent-control-dark.webp">
+        <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/agent-control-light.webp" alt="The Agent control dialog listing six host CLIs, with Claude Code, Codex and OpenCode attached">
       </picture>
       <h3>Let one agent drive the rest</h3>
-      Attach the MCP to Claude Code, Codex, Kimi Code, Qwen Code, Hermes, OpenCode or Antigravity CLI, then restart that CLI to load the tools.
+      Attach the MCP to Claude Code, Codex, Kimi Code, Qwen Code, Hermes, OpenCode, Grok Build or Antigravity CLI, then restart that CLI to load the tools.
     </td>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/cli-dark.webp">
-        <img src="https://raw.githubusercontent.com/mertkayacs/reevesagents/master/docs/assets/readme/cli-light.webp" alt="A terminal running reevesagents spawn with Claude Code, Codex, Kimi Code and OpenCode, then reevesagents agents listing both runs">
+        <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/cli-dark.webp">
+        <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/cli-light.webp" alt="A terminal running reevesagents spawn with Claude Code, Codex, Kimi Code and OpenCode, then reevesagents agents listing both runs">
       </picture>
       <h3>Script it from the terminal</h3>
       One spawn line starts a mixed team and prints the commands to watch and steer it.
@@ -98,14 +110,14 @@ You already use these CLIs, and you are already signed in to them. ReevesAgents 
   </tr>
 </table>
 
-<p align="center"><sub>The Web UI screenshots show a demo run of four Kilo Code agents on a sample repository. Any of the 26 CLIs works the same way.</sub></p>
+<p align="center"><sub>The Web UI screenshots show a demo run of four Kilo Code agents on a sample repository. Any of the 27 CLIs works the same way.</sub></p>
 
 ## Features
 
 **Run a team**
 
 - `reevesagents spawn provider[:nickname[:model]]` starts a run. The first agent leads and the rest join as workers, and `reevesagents add` grows the latest run.
-- Per agent you choose the model, the permission mode (ask first, or skip with each CLI's own bypass flag), reasoning effort for Claude Code and Codex, and extra launch flags.
+- Per agent you choose the model, the permission mode (ask first, or skip with each CLI's own bypass flag), reasoning effort for Claude Code, Codex and Antigravity CLI, and extra launch flags.
 - Presets save a live run and start it again later. Ended runs move to history, and `reap` ends zombie agents and orphan tmux sessions.
 
 **Watch and steer**
@@ -121,9 +133,9 @@ You already use these CLIs, and you are already signed in to them. ReevesAgents 
 
 **Agent Control (MCP)**
 
-- `reevesagents attach` connects every installed host CLI, or one by its id: `cc`, `codex`, `kimi`, `qwen`, `hermes`, `opencode` or `agy`. `hosts` shows the state and `detach <id>` removes it.
+- `reevesagents attach` connects every installed host CLI, or one by its id: `cc`, `codex`, `kimi`, `qwen`, `hermes`, `opencode`, `grok` or `agy`. `hosts` shows the state and `detach <id>` removes it.
 - The host gets tools to spawn agents, read their output, send text and keys, interrupt, stop, and handle approvals and presets. Workers get none of them unless you attach their CLI too.
-- A Claude Code plugin ships in this repository, and the server is listed in the official MCP Registry as io.github.mertkayacs/reevesagents.
+- A Claude Code plugin ships in this repository, and the server is listed in the official MCP Registry as io.github.EschatiaLabs/reevesagents.
 
 **Local by design**
 
@@ -190,7 +202,7 @@ claude plugin install reevesagents@reevesagents
 
 ## Supported CLIs
 
-Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work there too, while `attach` and `detach` take the id.
+Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work there too, and `attach` and `detach` accept the id or a provider alias, for example `reevesagents attach claude`.
 
 | CLI | id | MCP host |
 |---|---|---|
@@ -198,6 +210,7 @@ Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work the
 | Codex CLI | `codex` | yes |
 | OpenCode CLI | `opencode` | yes |
 | Hermes | `hermes` | yes |
+| Oh My Hermes | `omh` |  |
 | Kimi Code | `kimi` | yes |
 | DeepSeek CLI | `deepseek` |  |
 | Pi | `pi` |  |
@@ -211,7 +224,7 @@ Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work the
 | Kilo Code | `kilo` |  |
 | Letta Code | `letta` |  |
 | Mistral Vibe | `vibe` |  |
-| Grok Build | `grok` |  |
+| Grok Build | `grok` | yes |
 | Kiro CLI | `kiro` |  |
 | Factory Droid | `droid` |  |
 | Qoder CLI | `qoder` |  |
@@ -219,7 +232,7 @@ Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work the
 | Junie CLI | `junie` |  |
 | GitHub Copilot CLI | `copilot` |  |
 | Cursor CLI | `cursor` |  |
-| Rovo Dev CLI | `rovo` |  |
+| Rovo CLI | `rovo` |  |
 
 <sub>Antigravity CLI (`agy`) is the successor to Gemini CLI, and `gemini` is being superseded by it; `gemini` stays supported for now. Antigravity has no fixed model catalog: pick any id printed by `agy models` and it is forwarded with `--model`.</sub>
 
@@ -227,7 +240,11 @@ Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work the
 
 <sub>agy rejects `--effort` for models that do not support it, and `--model` conflicts with `--effort` for models whose id already encodes an effort level, so set one or the other.</sub>
 
-<sub>The binary on your PATH matches the id, except `claude` (cc), `kiro-cli` (kiro), `qodercli` (qoder), `cursor-agent` (cursor) and `acli` (rovo). `reevesagents providers` shows which of them it finds, with their aliases and suggested models.</sub>
+<sub>Oh My Hermes (`omh`) opens its own interactive TUI. Configure its model and approval policy inside OMH; ReevesAgents does not translate model, auth, effort, or permission selections into unsupported OMH flags. Profile and native resume options can be supplied with the existing extra launch flags (`-p work --resume <session-id>`). Initial task delivery is manual: the task stays `queued` with an explanatory note, and ReevesAgents schedules no startup paste, Enter, or screen polling for OMH. Open the pane, complete any session picker, inspect the current draft, then enter the task yourself or explicitly use `reevesagents send <agent-id> "text"` followed by `reevesagents key <agent-id> enter`. These explicit controls remain available; other providers retain their existing startup behavior. Guarded automation is unavailable because OMH has no verified busy detector.</sub>
+
+<sub>`rovo` launches Rovo CLI (`rovo run`), which replaces Rovo Dev CLI (`acli rovodev run`). A machine with only `acli` shows `rovo` as not installed; install Rovo CLI and sign in to it.</sub>
+
+<sub>The binary on your PATH matches the id, except `claude` (cc), `kiro-cli` (kiro), `qodercli` (qoder) and `cursor-agent` (cursor). `reevesagents providers` shows which of them it finds, with their aliases and suggested models.</sub>
 
 ## FAQ
 
@@ -284,15 +301,15 @@ ReevesAgents is free under Apache-2.0. Your providers bill you as usual, and Ree
 - [User guide](docs/GUIDE.md), also in nine other languages
 - [Agent Control MCP](docs/mcp.md): attaching, the tool list and the safety model
 - [AGENTS.md](AGENTS.md): how an AI agent drives ReevesAgents
-- [Online docs](https://reevesagents.mertkayacs.com/docs/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=docs-link): every command, configuration key and provider
-- [FAQ](https://reevesagents.mertkayacs.com/faq/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=faq-link)
+- [Online docs](https://reevesagents.com/docs/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=docs-link): every command, configuration key and provider
+- [FAQ](https://reevesagents.com/faq/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=faq-link)
 - [Changelog](CHANGELOG.md)
 - README in [Deutsch](docs/i18n/README.de.md), [Français](docs/i18n/README.fr.md), [Español](docs/i18n/README.es.md), [Português](docs/i18n/README.pt.md), [Italiano](docs/i18n/README.it.md), [Türkçe](docs/i18n/README.tr.md), [Русский](docs/i18n/README.ru.md), [简体中文](docs/i18n/README.zh-Hans.md) and [العربية](docs/i18n/README.ar.md)
 
 ## Build from source
 
 ```sh
-git clone https://github.com/mertkayacs/reevesagents.git
+git clone https://github.com/EschatiaLabs/reevesagents.git
 cd reevesagents
 pnpm install
 pnpm build
@@ -315,12 +332,22 @@ pnpm verify
 
 ## Contributing and security
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](.github/CONTRIBUTING.md). Report vulnerabilities privately as described in [SECURITY.md](.github/SECURITY.md).
+Issues and pull requests of any size are welcome, from a one-line fix to a new provider or a whole feature. See [CONTRIBUTING.md](.github/CONTRIBUTING.md). Report vulnerabilities privately as described in [SECURITY.md](.github/SECURITY.md).
+
+New here? Pick an issue labelled [good first issue](https://github.com/EschatiaLabs/reevesagents/labels/good%20first%20issue) or [help wanted](https://github.com/EschatiaLabs/reevesagents/labels/help%20wanted) and read [CONTRIBUTING.md](.github/CONTRIBUTING.md) first. There is open work in TypeScript, the TUI, the web UI, Windows support and provider integrations.
+
+To take an issue, comment `/claim` on it. The first claim gets it, you can hold two assigned issues at a time across all of our projects, and you have 48 hours to open a pull request (a draft is fine) before the issue goes back to the pool. Comment `/unclaim` if you can't finish it.
 
 If ReevesAgents is useful to you, a ⭐ helps other people find it.
 
 ## License
 
-[Apache-2.0](LICENSE). ReevesAgents is built by Mert Kaya at Eschatia Labs, an independent, non-profit open-source AI research lab. Photos behind the screenshots are credited in [docs/assets/readme/CREDITS.md](docs/assets/readme/CREDITS.md).
+[Apache-2.0](LICENSE). ReevesAgents is built by Mert Kaya at Eschatia Labs, an independent, non-profit, international open-source AI research lab based in Türkiye. Photos behind the screenshots are credited in [docs/assets/readme/CREDITS.md](docs/assets/readme/CREDITS.md).
 
-[![views](https://hits.sh/github.com/mertkayacs/reevesagents.svg?view=today-total&style=flat-square&label=views&color=006D77&labelColor=1A202C)](https://reevesagents.mertkayacs.com/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=views-badge)
+**More from [Mert Kaya](https://mertkayacs.com/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=more-from) and [Eschatia Labs](https://eschatialabs.com/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=more-from):** [Deixis](https://github.com/EschatiaLabs/Deixis), [xdfdet](https://github.com/mertkayacs/xdfdet), [postkitty](https://github.com/mertkayacs/postkitty), [Ultra Mod](https://github.com/mertkayacs/ultramod), [JevAlt](https://github.com/mertkayacs/jevalt).
+
+[![views](https://hits.sh/github.com/EschatiaLabs/reevesagents.svg?view=today-total&style=flat-square&label=views&color=006D77&labelColor=1A202C)](https://reevesagents.com/?utm_source=github&utm_medium=readme&utm_campaign=reevesagents-repo&utm_content=views-badge)
+
+---
+
+<sub>Like this project? [Become a sponsor](mailto:founders@eschatialabs.com?subject=Sponsorship%20inquiry%3A%20ReevesAgents) and see your company or product here.</sub>

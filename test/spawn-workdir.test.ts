@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { tmpdir, homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { mkdirSync, rmSync } from 'node:fs'
 import { randomInt } from 'node:crypto'
 
@@ -25,9 +25,38 @@ describe('spawn working directory resolution', () => {
       const { expandHome } = await import('../src/core/provider-launch.js')
       expect(expandHome('relative/path')).toBe('relative/path')
     })
+
+    it('expands ~\\projects on win32', async () => {
+      const { expandHome } = await import('../src/core/provider-launch.js')
+      expect(expandHome('~\\projects', 'win32')).toBe(join(homedir(), 'projects'))
+    })
+
+    it('keeps ~ and ~/projects the same on win32', async () => {
+      const { expandHome } = await import('../src/core/provider-launch.js')
+      expect(expandHome('~', 'win32')).toBe(homedir())
+      expect(expandHome('~/projects', 'win32')).toBe(join(homedir(), 'projects'))
+    })
+
+    it('leaves ~\\projects unchanged on linux and darwin', async () => {
+      const { expandHome } = await import('../src/core/provider-launch.js')
+      // A backslash is a valid file name character on POSIX, not a separator.
+      expect(expandHome('~\\projects', 'linux')).toBe('~\\projects')
+      expect(expandHome('~\\projects', 'darwin')).toBe('~\\projects')
+    })
   })
 
   describe('resolveWorkingDir', () => {
+    it('returns an absolute path for an existing relative directory', async () => {
+      const { resolveWorkingDir } = await import('../src/core/provider-launch.js')
+      const dir = join(tmpdir(), `spawn-relative-${randomInt(0, 1e9)}`)
+      mkdirSync(dir)
+      try {
+        expect(resolveWorkingDir(relative(process.cwd(), dir), '/fallback')).toBe(dir)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
     it('returns fallback when requested is undefined', async () => {
       const { resolveWorkingDir } = await import('../src/core/provider-launch.js')
       expect(resolveWorkingDir(undefined, '/fallback')).toBe('/fallback')

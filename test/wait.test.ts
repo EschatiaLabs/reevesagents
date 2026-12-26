@@ -5,7 +5,8 @@
 // difference between slow, unobservable and gone. The fake driver makes the pane scriptable and every pause instant.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { URL } from 'node:url'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { AgentRecord, RunRecord } from '../src/core/types.js'
@@ -138,8 +139,21 @@ describe('waitForAgentIdle', () => {
     expect(result.output).toContain('esc to interrupt')
   })
 
+  it('waits for the Kimi turn to finish even though the composer stays visible', async () => {
+    await seed({ provider: 'kimi' })
+    const driver = new PaneDriver()
+    const { frames } = JSON.parse(readFileSync(new URL('./fixtures/kimi-activity-frames.json', import.meta.url), 'utf8'))
+    driver.captures = [frames.busy, frames.idle]
+
+    const result = waitForAgentIdle('agent-1', { driver, timeoutSeconds: 2 })
+
+    expect(result.state).toBe('idle')
+    expect(driver.captureCount).toBeGreaterThanOrEqual(3)
+    expect(result.output).toContain('Worked for')
+  })
+
   it('refuses to wait on a provider with no verified busy signal', async () => {
-    await seed({ provider: 'cc' })
+    await seed({ provider: 'qwen' })
     const driver = new PaneDriver()
     driver.captures = [CODEX_IDLE]
 
@@ -243,7 +257,7 @@ describe('waitForRunIdle', () => {
   it('shares one deadline across agents and picks the worst state', async () => {
     await seedRun([
       { id: 'agent-1', tmux_pane_id: '%1' },
-      { id: 'agent-2', tmux_pane_id: '%2', provider: 'cc' },
+      { id: 'agent-2', tmux_pane_id: '%2', provider: 'qwen' },
       { id: 'agent-3', tmux_pane_id: '%3' },
     ])
     const driver = new ScriptedRunDriver()

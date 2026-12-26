@@ -1,20 +1,20 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.mertkayacs/reevesagents",
+  "name": "io.github.EschatiaLabs/reevesagents",
   "title": "reevesagents",
   "description": "Spawn, read and steer AI coding CLIs (Claude Code, Codex, Kimi and more) in local tmux windows.",
   "repository": {
-    "url": "https://github.com/mertkayacs/reevesagents",
+    "url": "https://github.com/EschatiaLabs/reevesagents",
     "source": "github"
   },
-  "websiteUrl": "https://reevesagents.mertkayacs.com",
-  "version": "2.6.0",
+  "websiteUrl": "https://reevesagents.com",
+  "version": "2.11.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "reevesagents",
-      "version": "2.6.0",
+      "version": "2.11.0",
       "transport": {
         "type": "stdio"
       },

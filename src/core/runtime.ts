@@ -25,6 +25,7 @@ import {
   nowMs,
   readAgent,
   readRun,
+  removeAgent,
   removeRun,
   updateAgent,
   updateRun,
@@ -35,9 +36,18 @@ import { emitNotification } from './notifications.js'
 import { logDiagnostic } from './diagnostics.js'
 import { loadConfig } from './config.js'
 import { loadPreset } from './store.js'
-import { buildCommand, detectAvailable, isProvider, normalizeAuthMode, normalizeEffort } from './providers.js'
+import {
+  buildCommand,
+  detectAvailable,
+  isProvider,
+  normalizeAuthMode,
+  normalizeEffort,
+  providerSupportsAuthMode,
+  providerSupportsEffort,
+} from './providers.js'
 import { PROVIDER_REGISTRY, type ProviderDef } from './provider-registry.js'
 import { resolveWorkingDir, shellQuote } from './provider-launch.js'
+import { terminalIdentity } from './history-terminal.js'
 import { paneInSession, realDriver, sessionInGroup, STALE_WINDOW_ERROR, VIEWER_SESSION_PATTERN, windowInSession, type RuntimeDriver } from './tmux.js'
 import { reapPaneProcess } from './process.js'
 import {
@@ -124,6 +134,7 @@ const STARTUP_GATE_TIMEOUT_MS = 5 * 60_000
 const STARTUP_GATE_SLOW_POLL_MS = 10_000
 // Past this the gate stops and logs it. The task stays queued and is not pasted.
 const STARTUP_GATE_HARD_CAP_MS = 60 * 60_000
+const MANUAL_INITIAL_TASK_NOTE = 'Initial task is not sent automatically; open the pane and deliver it manually.'
 const lastPasteAtByPane = new Map<string, number>()
 
 function sleepSync(ms: number): void {
@@ -293,14 +304,16 @@ function createRunSessionWithReevesTab(
   tmuxSession: string,
   reevesAnchor: { sessionName: string; windowId: string },
   workingDir: string,
-): void {
-  driver.tmux(['new-session', '-d', '-s', tmuxSession, '-n', 'reeves', '-c', workingDir])
+): string | undefined {
+  const printSocket = process.platform === 'win32' ? [] : ['-P', '-F', '#{socket_path}']
+  const socket = driver.tmux(['new-session', '-d', '-s', tmuxSession, '-n', 'reeves', '-c', workingDir, ...printSocket])
   const source = reevesAnchor.windowId || `${reevesAnchor.sessionName}:reeves`
   try {
     driver.tmux(['link-window', '-k', '-s', source, '-t', `${tmuxSession}:0`])
   } catch {
     // Keep the placeholder window if the TUI window cannot be linked.
   }
+  return socket || undefined
 }
 
 function terminalShellCommand(config: AgentLaunchConfig, permissions: Permissions): string {
@@ -308,8 +321,8 @@ function terminalShellCommand(config: AgentLaunchConfig, permissions: Permission
     provider: config.provider,
     permissions,
     model: config.model,
-    auth_mode: normalizeAuthMode(config.auth_mode),
-    effort: normalizeEffort(config.effort),
+    auth_mode: providerSupportsAuthMode(config.provider) ? normalizeAuthMode(config.auth_mode) : 'default',
+    effort: providerSupportsEffort(config.provider) ? normalizeEffort(config.effort) : 'default',
     rc_enabled: false,
     extra_args: config.extra_args,
   })
@@ -325,6 +338,11 @@ function sendDelayedStartupInput(
   readyDelayMs: number,
 ): void {
   const task = config.task.trim()
+  if (!task) return
+  if (PROVIDER_REGISTRY[config.provider].initialTaskDelivery === 'manual') {
+    logDiagnostic('startup-input-manual', { agent_id: agent.id, provider: agent.provider })
+    return
+  }
 
   function sendStartupTask(): void {
     pasteTextToPane(driver, agent.tmux_pane_id, task)
@@ -408,7 +426,6 @@ function sendDelayedStartupInput(
     }
   }
 
-  if (!task) return
   driver.delay(() => waitForReadyThenSend(), readyDelayMs)
 }
 
@@ -432,15 +449,17 @@ function newAgentRecord(
     working_dir: workingDir,
     task: config.task.trim(),
     task_status: 'queued',
-    task_note: '',
+    task_note: config.task.trim() && PROVIDER_REGISTRY[config.provider].initialTaskDelivery === 'manual'
+      ? MANUAL_INITIAL_TASK_NOTE
+      : '',
     tmux_session: tmuxSession,
     tmux_window_id: ids.windowId,
     tmux_pane_id: ids.paneId,
     pane_pid: ids.panePid ?? null,
     rc_enabled: false,
     permissions,
-    auth_mode: normalizeAuthMode(config.auth_mode),
-    effort: normalizeEffort(config.effort),
+    auth_mode: providerSupportsAuthMode(config.provider) ? normalizeAuthMode(config.auth_mode) : 'default',
+    effort: providerSupportsEffort(config.provider) ? normalizeEffort(config.effort) : 'default',
     inbox: [],
     last_seen: nowMs(),
     started_at: nowIso(),
@@ -463,6 +482,7 @@ function createAgentWindow(
   const permissions = config.permissions ?? cfg.global.default_permissions
   const shellCommand = terminalShellCommand(config, permissions)
   const nickname = config.nickname || providerDisplayName(config.provider)
+  const previousWindows = new Set(driver.tmux(['list-windows', '-t', `=${tmuxSession}`, '-F', '#{window_id}']).trim().split(/\s+/))
   const output = driver.tmux([
     'new-window',
     '-d',
@@ -477,10 +497,30 @@ function createAgentWindow(
     workingDir,
     shellCommand,
   ])
-  const agent = newAgentRecord(id, runId, tmuxSession, role, config, workingDir, parseTmuxIds(output), permissions)
-  writeAgent(agent)
-  sendDelayedStartupInput(driver, agent, config, readyDelayMs)
-  return agent
+  let windowId: string | undefined
+  try {
+    const ids = parseTmuxIds(output)
+    windowId = ids.windowId
+    const agent = newAgentRecord(id, runId, tmuxSession, role, config, workingDir, ids, permissions)
+    if (driver === realDriver && process.platform !== 'win32') agent.terminal_identity = terminalIdentity(agent)
+    writeAgent(agent)
+    sendDelayedStartupInput(driver, agent, config, readyDelayMs)
+    return agent
+  } catch (err) {
+    try {
+      const created = driver.tmux(['list-windows', '-t', `=${tmuxSession}`, '-F', '#{window_id}'])
+        .trim().split(/\s+/).filter(id => /^@\d+$/.test(id) && !previousWindows.has(id))
+      // A partial metadata response can still identify our window. With no id,
+      // only use a single new window; do not choose between concurrent launches.
+      windowId ??= output.trim().match(/^@\d+\b/)?.[0]
+      const target = windowId
+        ? created.includes(windowId) ? windowId : undefined
+        : created.length === 1 ? created[0] : undefined
+      if (target) driver.tmux(['kill-window', '-t', target])
+    } catch { /* preserve the launch error if the server has disappeared */ }
+    try { removeAgent(runId, id) } catch { /* preserve the launch error */ }
+    throw err
+  }
 }
 
 function validateAgents(configs: AgentLaunchConfig[], available: Record<Provider, boolean>): void {
@@ -505,11 +545,27 @@ function emitRunCreated(run: RunRecord): void {
   })
 }
 
+// max_agents caps the live agents with a window in one run (a headless head does
+// not count). Every launch surface (CLI, TUI, Web UI, presets, MCP) goes through
+// startRun or spawnWorker, so the cap is checked here, before any window exists.
+export function assertRunHasRoom(runId: string, adding = 1): void {
+  const cap = loadConfig().global.max_agents
+  const live = listAgents(runId).filter(agent => !agent.ended_at && !agent.headless).length
+  if (live >= cap) throw new Error(`run ${runId} is at the agent cap (${cap}); raise max_agents in config to add more`)
+  if (live + adding > cap) {
+    throw new Error(`adding ${adding} agents to run ${runId} would exceed the agent cap (${cap}, ${live} running); raise max_agents in config to add more`)
+  }
+}
+
 export function startRun(request: StartRunRequest, options: RuntimeOptions = {}): { run: RunRecord, agents: AgentRecord[] } {
   const cfg = loadConfig()
   const driver = options.driver ?? realDriver
   const available = options.available ?? detectAvailable()
   const workers = request.workers ?? []
+  const cap = cfg.global.max_agents
+  if (1 + workers.length > cap) {
+    throw new Error(`run ${request.name} would start ${1 + workers.length} agents, above the agent cap (${cap}); raise max_agents in config to start more`)
+  }
   validateAgents([request.root, ...workers], available)
 
   const runId = randomUUID()
@@ -521,7 +577,7 @@ export function startRun(request: StartRunRequest, options: RuntimeOptions = {})
   let createdRunSession = false
 
   try {
-    createRunSessionWithReevesTab(driver, tmuxSession, reevesAnchor, workingDir)
+    const socket = createRunSessionWithReevesTab(driver, tmuxSession, reevesAnchor, workingDir)
     createdRunSession = true
 
     const root = createAgentWindow(runId, tmuxSession, 'root', request.root, workingDir, readyDelayMs, driver)
@@ -530,6 +586,7 @@ export function startRun(request: StartRunRequest, options: RuntimeOptions = {})
       name: request.name,
       status: 'running',
       tmux_session: tmuxSession,
+      tmux_socket: socket,
       reeves_session: reevesAnchor.sessionName,
       reeves_window_id: reevesAnchor.windowId,
       reeves_pane_id: reevesAnchor.paneId,
@@ -645,7 +702,7 @@ export function startRunWithHead(
   let createdRunSession = false
 
   try {
-    createRunSessionWithReevesTab(driver, tmuxSession, reevesAnchor, workingDir)
+    const socket = createRunSessionWithReevesTab(driver, tmuxSession, reevesAnchor, workingDir)
     createdRunSession = true
 
     const head = createHeadlessHeadAgent(runId, tmuxSession, headProvider, workingDir)
@@ -654,6 +711,7 @@ export function startRunWithHead(
       name: providerDisplayName(headProvider),
       status: 'running',
       tmux_session: tmuxSession,
+      tmux_socket: socket,
       reeves_session: reevesAnchor.sessionName,
       reeves_window_id: reevesAnchor.windowId,
       reeves_pane_id: reevesAnchor.paneId,
@@ -684,6 +742,7 @@ export function spawnWorker(request: SpawnWorkerRequest, options: RuntimeOptions
   requireProvider(request.provider, available)
   const run = readRun(request.run_id)
   if (run.status === 'ended' || run.ended_at) throw new Error(`Run is ended: ${run.id}`)
+  assertRunHasRoom(run.id)
   return createAgentWindow(
     run.id,
     run.tmux_session,
@@ -693,6 +752,26 @@ export function spawnWorker(request: SpawnWorkerRequest, options: RuntimeOptions
     request.ready_delay_ms ?? cfg.global.ready_delay_ms,
     driver,
   )
+}
+
+export function spawnWorkers(requests: SpawnWorkerRequest[], options: RuntimeOptions = {}): AgentRecord[] {
+  const driver = options.driver ?? realDriver
+  const agents: AgentRecord[] = []
+  try {
+    for (const request of requests) agents.push(spawnWorker(request, options))
+    return agents
+  } catch (err) {
+    for (const agent of agents.reverse()) {
+      try {
+        if (windowInSession(driver, agent.tmux_session, agent.tmux_window_id)) {
+          driver.tmux(['kill-window', '-t', agent.tmux_window_id])
+        }
+      } catch { /* continue rolling back the rest of the batch */ }
+      lastPasteAtByPane.delete(agent.tmux_pane_id)
+      try { removeAgent(agent.run_id, agent.id) } catch { /* preserve the launch error */ }
+    }
+    throw err
+  }
 }
 
 export function openReeves(runId: string, options: RuntimeOptions = {}): void {
@@ -912,7 +991,9 @@ export function waitForAgentIdle(
   const timeoutSeconds = Number.isFinite(options.timeoutSeconds) && (options.timeoutSeconds as number) >= 0
     ? Math.floor(options.timeoutSeconds as number)
     : WAIT_DEFAULT_TIMEOUT_SECONDS
-  const lines = Number.isFinite(options.lines) && (options.lines as number) > 0 ? Math.floor(options.lines as number) : 20
+  const lines = Number.isFinite(options.lines) && (options.lines as number) > 0
+    ? Math.floor(options.lines as number)
+    : loadConfig().global.peek_lines
   const intervalMs = Number.isFinite(options.intervalMs) && (options.intervalMs as number) > 0
     ? Math.floor(options.intervalMs as number)
     : WAIT_POLL_MS
@@ -979,7 +1060,9 @@ export function waitForRunIdle(
   const timeoutSeconds = Number.isFinite(options.timeoutSeconds) && (options.timeoutSeconds as number) >= 0
     ? Math.floor(options.timeoutSeconds as number)
     : WAIT_DEFAULT_TIMEOUT_SECONDS
-  const lines = Number.isFinite(options.lines) && (options.lines as number) > 0 ? Math.floor(options.lines as number) : 20
+  const lines = Number.isFinite(options.lines) && (options.lines as number) > 0
+    ? Math.floor(options.lines as number)
+    : loadConfig().global.peek_lines
   const intervalMs = Number.isFinite(options.intervalMs) && (options.intervalMs as number) > 0
     ? Math.floor(options.intervalMs as number)
     : WAIT_POLL_MS
@@ -1173,7 +1256,7 @@ export function sendWhenIdle(agentId: string, text: string, options: IdleSendOpt
   // A configurable window, not a fixed nap: a cold provider can spend most of a minute before its first
   // turn shows a busy marker, and the flow calls that a failed dispatch. It is also the window in which a collapsed
   // paste counts as ours, and the window in which a pane that was busy is still not free to type into.
-  const confirmMs = Math.max(timings.confirmMs ?? timings.submitWaitMs, 0)
+  const confirmMs = Math.max(options.timings?.confirmMs ?? loadConfig().global.dispatch_confirm_seconds * 1000, 0)
   const pollMs = Math.max(timings.confirmPollMs ?? 1000, 1)
 
   // The gate, with the placeholder fallback confirmed by a second capture when that is what the frame needs (block 73).
@@ -1396,7 +1479,11 @@ export function sendText(agentId: string, text: string, options: RuntimeOptions 
   if (!paneInSession(driver, agent.tmux_session, agent.tmux_pane_id)) throw new Error(STALE_WINDOW_ERROR)
   pasteTextToPane(driver, agent.tmux_pane_id, text)
   lastPasteAtByPane.set(agent.tmux_pane_id, Date.now())
-  if (!agent.ended_at && agent.task_status === 'queued') updateAgent(agent.run_id, agent.id, { task_status: 'working' })
+  if (!agent.ended_at && agent.task_status === 'queued') {
+    const clearManualNote = PROVIDER_REGISTRY[agent.provider].initialTaskDelivery === 'manual'
+      && agent.task_note === MANUAL_INITIAL_TASK_NOTE
+    updateAgent(agent.run_id, agent.id, { task_status: 'working', ...(clearManualNote ? { task_note: '' } : {}) })
+  }
 }
 
 function tmuxKey(key: AllowedKey): string {
@@ -1427,7 +1514,11 @@ export function sendKey(agentId: string, key: AllowedKey, options: RuntimeOption
     }
   }
   driver.tmux(['send-keys', '-t', agent.tmux_pane_id, tmuxKey(key)])
-  if (!agent.ended_at && agent.task_status === 'queued') updateAgent(agent.run_id, agent.id, { task_status: 'working' })
+  if (!agent.ended_at && agent.task_status === 'queued') {
+    const clearManualNote = PROVIDER_REGISTRY[agent.provider].initialTaskDelivery === 'manual'
+      && agent.task_note === MANUAL_INITIAL_TASK_NOTE
+    updateAgent(agent.run_id, agent.id, { task_status: 'working', ...(clearManualNote ? { task_note: '' } : {}) })
+  }
 }
 
 export function interrupt(agentId: string, options: RuntimeOptions = {}): void {

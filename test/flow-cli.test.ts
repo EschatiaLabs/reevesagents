@@ -336,6 +336,43 @@ describe('flow start', () => {
     expect(failure?.cli_err).not.toContain(tmpDir)
     expect(failure?.cli_err).toContain('run-c1.json')
   })
+
+  it('accepts positive integer limits, keeps engine defaults when omitted, and rejects invalid numeric options without writing a flow', async () => {
+    seedRun()
+    for (const flag of ['--max-rounds', '--max-total-rounds', '--review-timeout', '--dev-timeout', '--dev-stall-attempts']) {
+      for (const bad of ['abc', '15m', '2.5', '0', '-1']) {
+        const failure = await runCli([
+          'flow', 'start', '--run', 'run-c1', '--dev', 'dev', '--review', 'review', flag, bad,
+        ]).then(() => null, (error: Error & { cli_err?: string }) => error)
+        expect(failure?.message).toMatch(/process\.exit\(1\)/)
+        expect(failure?.cli_err).toContain(flag)
+        expect(flowExists('run-c1')).toBe(false)
+      }
+    }
+
+    await runCli([
+      'flow', 'start', '--run', 'run-c1', '--dev', 'dev', '--review', 'review',
+      '--max-rounds', '4', '--max-total-rounds', '10', '--review-timeout', '120', '--dev-timeout', '180', '--dev-stall-attempts', '5',
+    ])
+    const explicit = readFlow('run-c1')
+    expect(explicit.max_rounds).toBe(4)
+    expect(explicit.max_total_rounds).toBe(10)
+    expect(explicit.review_timeout_sec).toBe(120)
+    expect(explicit.dev_timeout_sec).toBe(180)
+    expect(explicit.dev_stall_max_attempts).toBe(5)
+
+    // Omitting the options keeps engine defaults cleanly
+    writeRun(makeRun('run-c2'))
+    writeAgent(makeAgent('run-c2-dev', 'run-c2'))
+    writeAgent(makeAgent('run-c2-rev', 'run-c2'))
+    await runCli(['flow', 'start', '--run', 'run-c2', '--dev', 'run-c2-dev', '--review', 'run-c2-rev'])
+    const defaults = readFlow('run-c2')
+    expect(defaults.max_rounds).toBeGreaterThan(0)
+    expect(defaults.max_total_rounds).toBe(Math.min(4 * defaults.max_rounds, 100))
+    expect(defaults.review_timeout_sec).toBeGreaterThan(0)
+    expect(defaults.dev_timeout_sec).toBeGreaterThan(0)
+    expect(defaults.dev_stall_max_attempts).toBe(2)
+  })
 })
 
 describe('flow status', () => {
@@ -363,6 +400,71 @@ describe('flow status', () => {
     expect(listFlowIncidents('run-c1', { root: tmpDir })[0]?.status).toBe('acked')
     expect((await runCli(['flow', 'incidents', 'resolve', '--run', 'run-c1', '--incident', incident.id, '--note', 'observed and cleared'])).out).toContain('observed and cleared')
     expect(listFlowIncidents('run-c1', { root: tmpDir, open_only: true })).toHaveLength(0)
+  })
+
+  it('prints flow incidents --json in the MCP shape for list, claim, ACK and resolve', async () => {
+    const { state } = seedFlow()
+    const now = Date.parse('2026-11-04T12:00:00.000Z')
+    const observations: FlowObservations = {
+      now, head: state.claim.head, tree_clean: false, dev_pane: 'idle', review_pane: 'idle', verdict: null, verdict_count: 0,
+    }
+    const agedState = { ...state, stalled_since: now - 11_000, dev_timeout_sec: 10 }
+    saveFlow(agedState, { root: tmpDir })
+    const decision = { kind: 'none', reason: 'tree_dirty', next_state: 'idle', next_rounds: 0,
+      next_claim: state.claim, next_review_started_at: null } as FlowDecision
+    reconcileFlowIncidents(agedState, observations, decision, { root: tmpDir, now, at: new Date(now).toISOString() })
+    const incident = listFlowIncidents('run-c1', { root: tmpDir })[0]!
+
+    // list --json: the same payload the MCP `flow_incidents` list action returns, age included.
+    const listed = JSON.parse((await runCli(['flow', 'incidents', 'list', '--run', 'run-c1', '--json'])).out)
+    expect(listed).toMatchObject({
+      run_id: 'run-c1',
+      incidents: [{ id: incident.id, owner: 'orchestrator', status: 'open', age_ms: expect.any(Number) }],
+    })
+
+    const claimed = JSON.parse((await runCli(['flow', 'incidents', 'claim', '--run', 'run-c1', '--incident', incident.id, '--json'])).out)
+    expect(claimed).toMatchObject({ id: incident.id, owner: 'orchestrator', status: 'open', age_ms: expect.any(Number) })
+
+    const acked = JSON.parse((await runCli(['flow', 'incidents', 'ack', '--run', 'run-c1', '--incident', incident.id, '--json'])).out)
+    expect(acked).toMatchObject({ id: incident.id, status: 'acked', age_ms: expect.any(Number) })
+
+    const resolved = JSON.parse((await runCli(['flow', 'incidents', 'resolve', '--run', 'run-c1', '--incident', incident.id, '--note', 'observed and cleared', '--json'])).out)
+    expect(resolved).toMatchObject({ id: incident.id, status: 'resolved', note: 'observed and cleared', age_ms: expect.any(Number) })
+
+    // Text output without --json stays what it was.
+    expect(listFlowIncidents('run-c1', { root: tmpDir, open_only: true })).toHaveLength(0)
+    expect((await runCli(['flow', 'incidents', 'list', '--run', 'run-c1'])).out).toContain('no open incidents')
+  })
+
+  it('reports invalid run and incident ids from flow incidents as normal CLI failures', async () => {
+    seedFlow()
+
+    for (const args of [
+      ['flow', 'incidents', 'list', '--run', 'missing-run'],
+      ['flow', 'incidents', 'list', '--run', 'missing-run', '--json'],
+    ]) {
+      const failure = await runCli(args).then(
+        () => null,
+        (error: Error & { cli_err?: string }) => error,
+      )
+      expect(failure?.message).toBe('process.exit(1)')
+      expect(failure?.cli_err).toContain('no flow for run missing-run')
+      expect(failure?.cli_err).not.toContain('[FATAL]')
+    }
+
+    for (const args of [
+      ['flow', 'incidents', 'claim', '--run', 'run-c1', '--incident', 'missing-inc'],
+      ['flow', 'incidents', 'ack', '--run', 'run-c1', '--incident', 'missing-inc'],
+      ['flow', 'incidents', 'resolve', '--run', 'run-c1', '--incident', 'missing-inc', '--note', 'checked'],
+    ]) {
+      const failure = await runCli(args).then(
+        () => null,
+        (error: Error & { cli_err?: string }) => error,
+      )
+      expect(failure?.message).toBe('process.exit(1)')
+      expect(failure?.cli_err).toContain('no incident missing-inc')
+      expect(failure?.cli_err).not.toContain('[FATAL]')
+    }
   })
 
   it('reports a damaged flow file without an absolute registry path', async () => {
@@ -853,6 +955,30 @@ describe('flow logs', () => {
 
     expect(entries.map((entry: { event: string }) => entry.event)).toEqual(['flow_paused', 'flow_resumed'])
   })
+
+  it('defaults to 20 entries when --tail is omitted and rejects invalid --tail values before reading the flow', async () => {
+    seedFlow()
+    const events = Array.from({ length: 25 }, (_, i) => ({
+      at: `2026-01-01T00:00:${String(i).padStart(2, '0')}.000Z`,
+      event: `ev_${i + 1}`,
+      detail: `entry ${i + 1}`,
+    }))
+    saveFlow({ ...readFlow('run-c1'), log: events })
+
+    const { out } = await runCli(['flow', 'logs', '--run', 'run-c1', '--json'])
+    const entries = JSON.parse(out) as Array<{ event: string }>
+    expect(entries).toHaveLength(20)
+    expect(entries[0]!.event).toBe('ev_6')
+
+    for (const bad of ['5x', '2.5', '0', '0x2', 'nope']) {
+      const failure = await runCli(['flow', 'logs', '--run', 'ghost', '--tail', bad]).then(
+        () => null,
+        (error: Error & { cli_err?: string }) => error,
+      )
+      expect(failure?.message).toMatch(/process\.exit\(1\)/)
+      expect(failure?.cli_err).toContain('--tail')
+    }
+  })
 })
 
 describe('flow notes', () => {
@@ -955,5 +1081,16 @@ describe('flow notes', () => {
 
     const { out } = await runCli(['flow', 'logs', '--run', 'run-c1'])
     expect(out).toContain(`→ notes/${HEAD}-r1.md  · 1 MAJOR, 1 MINOR`)
+  })
+
+  it('rejects invalid --round values before reading the flow', async () => {
+    for (const bad of ['5x', '2.5', '0', '0x2', 'nope']) {
+      const failure = await runCli(['flow', 'notes', '--run', 'ghost', '--round', bad]).then(
+        () => null,
+        (error: Error & { cli_err?: string }) => error,
+      )
+      expect(failure?.message).toMatch(/process\.exit\(1\)/)
+      expect(failure?.cli_err).toContain('--round')
+    }
   })
 })

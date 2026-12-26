@@ -7,6 +7,7 @@
 // docs/flows-design.md): paths print home-shortened and the log detail goes through the secret
 // redactor.
 
+import { usageText } from '../../core/codex-reserve.js'
 import type { Command } from 'commander'
 import type { FlowState } from '../../core/flow.js'
 import { flowPath, readFlow } from '../../core/flow-store.js'
@@ -24,10 +25,11 @@ import { planExists, readPlan } from '../../core/plan.js'
 import { redactSecrets } from '../../core/redact.js'
 import { shortHomePath } from '../../utils/paths.js'
 import { finalizePlanCommands, registerPlanCommands } from './plan.js'
-import { requireDestructiveConfirmation } from './helpers.js'
+import { parseIntegerOption, requireDestructiveConfirmation } from './helpers.js'
 import {
   ackFlowIncident, claimFlowIncident, flowIncidentAgeMs, listFlowIncidents, resolveFlowIncident,
 } from '../../core/flow-incidents.js'
+import type { FlowIncident } from '../../core/flow-incidents.js'
 
 // Two budgets, two counters, never mixed: the flow's spent rounds go against its own fuse (`max_total_rounds`), and the item the
 // round belongs to reports its own rounds against the per-item budget. Printing one against the other is what put `round 7/6` in
@@ -143,7 +145,8 @@ function printStatus(state: FlowState, path: string): void {
   console.log(`tick      ${tickStateText(readTickStatus())}`)
   console.log(`head      ${head}`)
   console.log(`verdict   ${verdict}  (baseline ${state.claim.verdict_count} in the reviewer pane)`)
-  if (state.pending) {
+  if (state.pending?.usage_hold) console.log('hold      ' + usageText(state.pending.usage_hold))
+  else if (state.pending) {
     console.log(`dispatch  ${state.pending.kind} -> ${state.pending.target} claimed, unsettled (${state.pending.op_id})`)
   }
   // A dispatch nobody confirmed, said out loud: the round has not started, and until block 69 only the journal knew
@@ -181,6 +184,21 @@ function formatIncidentAge(ageMs: number): string {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
 }
 
+// The same payload shape the MCP `flow_incidents` list action returns: one object per open incident,
+// each carrying its age in milliseconds. A script asking for `--json` must see the same data as an
+// MCP client, so a host CLI and an MCP tool cannot disagree about what is open.
+function incidentListJson(runId: string) {
+  const now = Date.now()
+  return {
+    run_id: runId,
+    incidents: listFlowIncidents(runId, { open_only: true }).map(row => ({ ...row, age_ms: flowIncidentAgeMs(row, now) })),
+  }
+}
+
+function incidentJson(row: FlowIncident) {
+  return { ...row, age_ms: flowIncidentAgeMs(row) }
+}
+
 function printIncidents(runId: string): void {
   const rows = listFlowIncidents(runId, { open_only: true })
   if (rows.length === 0) {
@@ -196,23 +214,56 @@ function printIncidents(runId: string): void {
 
 function registerFlowIncidentCommands(flow: Command): void {
   const incidents = flow.command('incidents').description('list and route durable flow incidents')
-  incidents.command('list').requiredOption('--run <id>', 'flow run id or unique prefix').action((options: { run: string }) => {
-    printIncidents(resolveFlowRunId(options.run))
+  incidents.command('list').description('show open incidents with owner, severity, age, count and evidence').requiredOption('--run <id>', 'flow run id or unique prefix').option('--json', 'output JSON').action((options: { run: string, json?: boolean }) => {
+    try {
+      const runId = resolveFlowRunId(options.run)
+      if (options.json) {
+        console.log(JSON.stringify(incidentListJson(runId), null, 2))
+        return
+      }
+      printIncidents(runId)
+    } catch (err) {
+      fail(err)
+    }
   })
-  incidents.command('claim').requiredOption('--run <id>', 'flow run id or unique prefix').requiredOption('--incident <id>', 'incident id or unique prefix').action((options: { run: string, incident: string }) => {
-    const runId = resolveFlowRunId(options.run)
-    const row = claimFlowIncident(runId, options.incident)
-    console.log(`claimed ${row.id} for orchestrator`)
+  incidents.command('claim').description('assign an incident to the orchestrator').requiredOption('--run <id>', 'flow run id or unique prefix').requiredOption('--incident <id>', 'incident id or unique prefix').option('--json', 'output JSON').action((options: { run: string, incident: string, json?: boolean }) => {
+    try {
+      const runId = resolveFlowRunId(options.run)
+      const row = claimFlowIncident(runId, options.incident)
+      if (options.json) {
+        console.log(JSON.stringify(incidentJson(row), null, 2))
+        return
+      }
+      console.log(`claimed ${row.id} for orchestrator`)
+    } catch (err) {
+      fail(err)
+    }
   })
-  incidents.command('ack').requiredOption('--run <id>', 'flow run id or unique prefix').requiredOption('--incident <id>', 'incident id or unique prefix').action((options: { run: string, incident: string }) => {
-    const runId = resolveFlowRunId(options.run)
-    const row = ackFlowIncident(runId, options.incident)
-    console.log(`acknowledged ${row.id}; it remains open until resolved`)
+  incidents.command('ack').description('record responsibility without resolving the incident').requiredOption('--run <id>', 'flow run id or unique prefix').requiredOption('--incident <id>', 'incident id or unique prefix').option('--json', 'output JSON').action((options: { run: string, incident: string, json?: boolean }) => {
+    try {
+      const runId = resolveFlowRunId(options.run)
+      const row = ackFlowIncident(runId, options.incident)
+      if (options.json) {
+        console.log(JSON.stringify(incidentJson(row), null, 2))
+        return
+      }
+      console.log(`acknowledged ${row.id}; it remains open until resolved`)
+    } catch (err) {
+      fail(err)
+    }
   })
-  incidents.command('resolve').requiredOption('--run <id>', 'flow run id or unique prefix').requiredOption('--incident <id>', 'incident id or unique prefix').requiredOption('--note <text>', 'why the incident is resolved').action((options: { run: string, incident: string, note: string }) => {
-    const runId = resolveFlowRunId(options.run)
-    const row = resolveFlowIncident(runId, options.incident, options.note)
-    console.log(`resolved ${row.id}: ${row.note ?? ''}`)
+  incidents.command('resolve').description('resolve an incident with a note explaining what changed').requiredOption('--run <id>', 'flow run id or unique prefix').requiredOption('--incident <id>', 'incident id or unique prefix').requiredOption('--note <text>', 'why the incident is resolved').option('--json', 'output JSON').action((options: { run: string, incident: string, note: string, json?: boolean }) => {
+    try {
+      const runId = resolveFlowRunId(options.run)
+      const row = resolveFlowIncident(runId, options.incident, options.note)
+      if (options.json) {
+        console.log(JSON.stringify(incidentJson(row), null, 2))
+        return
+      }
+      console.log(`resolved ${row.id}: ${row.note ?? ''}`)
+    } catch (err) {
+      fail(err)
+    }
   })
 }
 
@@ -302,11 +353,12 @@ export function registerFlow(program: Command): void {
     .requiredOption('--review <agent>', 'review agent id or nickname inside that run')
     .option('--repo <dir>', 'project directory (defaults to the run working directory)')
     .option('--spec <file...>', 'block spec files to queue on the new flow')
-    .option('--max-rounds <n>', 'fix rounds before the flow escalates', (value: string) => Number(value))
-    .option('--review-timeout <sec>', 'seconds a requested review may stay unanswered', (value: string) => Number(value))
+    .option('--max-rounds <n>', 'fix rounds before the flow escalates', (value: string) => parseIntegerOption(value, '--max-rounds', 1))
+    .option('--max-total-rounds <n>', 'fix-round limit across the whole flow', (value: string) => parseIntegerOption(value, '--max-total-rounds', 1))
+    .option('--review-timeout <sec>', 'seconds a requested review may stay unanswered', (value: string) => parseIntegerOption(value, '--review-timeout', 1))
     .option('--review-prompt-template <text>', 'review instructions for this flow; must contain {{HEAD}} and {{COMMITS}}')
-    .option('--dev-timeout <sec>', 'seconds an idle dev may hold a plan item before a retry', (value: string) => Number(value))
-    .option('--dev-stall-attempts <n>', 're-nudges before a stalled plan item escalates', (value: string) => Number(value))
+    .option('--dev-timeout <sec>', 'seconds an idle dev may hold a plan item before a retry', (value: string) => parseIntegerOption(value, '--dev-timeout', 1))
+    .option('--dev-stall-attempts <n>', 're-nudges before a stalled plan item escalates', (value: string) => parseIntegerOption(value, '--dev-stall-attempts', 1))
     .option('--replace', 'start over on a run whose flow is escalated or done')
     .option('--json', 'output JSON')
     .action((opts: {
@@ -316,6 +368,7 @@ export function registerFlow(program: Command): void {
       repo?: string
       spec?: string[]
       maxRounds?: number
+      maxTotalRounds?: number
       reviewTimeout?: number
       reviewPromptTemplate?: string
       devTimeout?: number
@@ -331,6 +384,7 @@ export function registerFlow(program: Command): void {
           repo: opts.repo,
           specs: opts.spec,
           max_rounds: opts.maxRounds,
+          max_total_rounds: opts.maxTotalRounds,
           review_timeout_sec: opts.reviewTimeout,
           review_prompt_template: opts.reviewPromptTemplate,
           dev_timeout_sec: opts.devTimeout,
@@ -599,7 +653,7 @@ export function registerFlow(program: Command): void {
     .description('print the reviewer findings of one round: the durable notes file of that head')
     .requiredOption('--run <id>', 'run id (a unique prefix is accepted)')
     .option('--head <sha>', 'commit the review was requested for (defaults to the flow claim head)')
-    .option('-r, --round <n>', 'review round (defaults to the newest round that has notes)', (value: string) => Number(value))
+    .option('-r, --round <n>', 'review round (defaults to the newest round that has notes)', (value: string) => parseIntegerOption(value, '--round', 1))
     .option('--json', 'output JSON')
     .action((opts: { run: string, head?: string, round?: number, json?: boolean }) => {
       try {
@@ -661,13 +715,13 @@ export function registerFlow(program: Command): void {
     .command('logs')
     .description('the tail of one flow journal: transitions, dispatches, verdicts, refusals')
     .requiredOption('--run <id>', 'run id (a unique prefix is accepted)')
-    .option('-n, --tail <n>', 'how many entries to show', (value: string) => Number(value), 20)
+    .option('-n, --tail <n>', 'how many entries to show', (value: string) => parseIntegerOption(value, '--tail', 1), 20)
     .option('--json', 'output JSON')
     .action((opts: { run: string, tail: number, json?: boolean }) => {
       try {
         const runId = resolveFlowRunId(opts.run)
         const state = readFlow(runId)
-        const limit = Number.isFinite(opts.tail) && opts.tail > 0 ? Math.floor(opts.tail) : 20
+        const limit = opts.tail
         // The journal is already bounded (FLOW_LOG_LIMIT) and carries no prompt text: only the
         // event, its time and a short reason. Redaction still runs over the detail.
         const entries = state.log.slice(-limit).map(entry => ({

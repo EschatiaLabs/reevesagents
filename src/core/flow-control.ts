@@ -16,7 +16,7 @@
 //   exception the design makes (§3.4): it grants a fresh round budget and logs that it did.
 
 import type { FlowState, FlowStatus } from './flow.js'
-import { FLOW_LOG_LIMIT, FlowStateError, applyOperatorTransition, canTransition } from './flow.js'
+import { FLOW_LOG_LIMIT, FlowStateError, applyOperatorTransition, canTransition, reviewStartAfterHold } from './flow.js'
 import type { BlockSpec } from './spec.js'
 import { readSpecFile } from './flow-queue.js'
 import type { FlowStoreOptions } from './flow-store.js'
@@ -113,7 +113,8 @@ export function pauseFlow(runId: string, options: FlowControlOptions = {}): Flow
       event: 'flow_paused',
       detail: `from ${state.state}${state.pending ? ', dropped an unsettled dispatch' : ''}`,
       at,
-      patch: { paused_from: state.state, paused_at: Math.floor(now) },
+      // Account for the usage hold before the operator transition drops its claim.
+      patch: { paused_from: state.state, paused_at: Math.floor(now), review_started_at: reviewStartAfterHold(state, now) },
     })
   })
 }
@@ -162,7 +163,7 @@ export function releaseRound(runId: string, options: FlowControlOptions & { reas
   // A release is an operator's claim that the engine lost a round, and the journal is the only place that claim survives. Without a reason
   // the entry says what happened but not why, and nobody can tell it from a bug later (block 58).
   const reason = options.reason?.trim()
-  if (!reason) throw new FlowStateError('a release needs a reason: pass --reason "<why the round was lost>"')
+  if (!reason) throw new FlowStateError('a release needs a reason explaining why the round was lost')
   // Read and decide before taking any lock: the plan mutation below takes the runs lock itself, and two nested acquisitions would time out.
   const before = readFlow(runId, { root: options.root })
   const item = before.active_plan_item ?? before.claim.spec_id

@@ -13,6 +13,8 @@ import { NewRunReview } from '../../src/surfaces/tui/screens/newrun/NewRunReview
 import { AgentOutput } from '../../src/surfaces/tui/screens/run/AgentOutput.js'
 import { RouterContext } from '../../src/surfaces/tui/router.js'
 import { ToastProvider } from '../../src/surfaces/tui/contexts/ToastContext.js'
+import { LanguageProvider } from '../../src/surfaces/tui/contexts/LanguageContext.js'
+import { loadConfig, saveConfig } from '../../src/core/config.js'
 import { WizardProvider } from '../../src/surfaces/tui/contexts/WizardContext.js'
 import { writeAgent, writeRun } from '../../src/core/runs.js'
 import type { AgentRecord, RunRecord } from '../../src/core/types.js'
@@ -245,7 +247,8 @@ describe('responsive layout', () => {
 
     setViewport(40, 10)
     const { lastFrame, rerender, unmount } = render(content())
-    expect(lastFrame()).toContain('needs at least')
+    expect(lastFrame()).toContain('ReevesAgents needs at least 40x12.')
+    expect(lastFrame()).toContain('Current: 40x10. Please resize.')
     await new Promise(resolve => setTimeout(resolve, 0))
 
     setViewport(80, 24)
@@ -258,6 +261,30 @@ describe('responsive layout', () => {
     expect(frame).not.toContain('needs at least')
     assertFits(frame, 80)
     unmount()
+  })
+
+  it('localizes the minimum-size alert from the selected language', () => {
+    const config = loadConfig()
+    config.global.language = 'de'
+    saveConfig(config)
+    setViewport(30, 10)
+
+    const { lastFrame, unmount } = render(
+      <LanguageProvider>
+        <Frame breadcrumb={['ReevesAgents', 'Runs']}>
+          <Text>ready body</Text>
+        </Frame>
+      </LanguageProvider>,
+    )
+
+    try {
+      const frame = stripAnsi(lastFrame() ?? '')
+      expect(frame).toContain('ReevesAgents: mind. 40x12.')
+      expect(frame).toContain('Aktuell: 30x10. Vergrößern.')
+      expect(frame).not.toContain('ready body')
+    } finally {
+      unmount()
+    }
   })
 
   it('renders framed page content at the 40x12 floor', () => {

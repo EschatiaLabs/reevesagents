@@ -128,6 +128,12 @@ describe('the schema', () => {
     expect(fileUrl.detail).toContain('file.ts')
   })
 
+  it('drops the tilde with the rest of a home-relative path', () => {
+    const { event } = appendNotification(valid({ title: 'wrote ~/work/app/notes.md', detail: '(~/work/app/a.ts), log:~/logs/today/b.log' }))
+    expect(event.title).toBe('wrote notes.md')
+    expect(event.detail).toBe('(a.ts), log:b.log')
+  })
+
   it('shortens a path whose directory has a space', () => {
     // `My Project` is an ordinary checkout name here: a component class without a space stops the match at `My`
     // and leaves the rest of the tree in the event.
@@ -232,6 +238,25 @@ describe('the log', () => {
     expect(readNotifications({ unread: true }).events).toEqual([])
   })
 
+  it('matches a run by exact id, unique prefix or exact name', () => {
+    appendNotification(valid({ run_id: 'run-alpha-111', run_name: 'alpha', title: 'alpha' }))
+    appendNotification(valid({ run_id: 'run-beta-222', run_name: 'beta', title: 'beta' }))
+
+    expect(readNotifications({ run: 'run-alpha-111' }).events.map(event => event.title)).toEqual(['alpha'])
+    expect(readNotifications({ run: 'run-alph' }).events.map(event => event.title)).toEqual(['alpha'])
+    expect(readNotifications({ run: 'alpha' }).events.map(event => event.title)).toEqual(['alpha'])
+    expect(readNotifications({ run: 'no-such-run' }).events).toEqual([])
+  })
+
+  it('refuses an ambiguous run prefix or run name', () => {
+    appendNotification(valid({ run_id: 'run-alpha-111', run_name: 'alpha' }))
+    appendNotification(valid({ run_id: 'run-beta-222', run_name: 'beta' }))
+    expect(() => readNotifications({ run: 'run-' })).toThrow(/ambiguous run id: run-alpha-111, run-beta-222/)
+
+    appendNotification(valid({ run_id: 'run-gamma-333', run_name: 'alpha' }))
+    expect(() => readNotifications({ run: 'alpha' })).toThrow(/ambiguous run name: run-alpha-111, run-gamma-333/)
+  })
+
   it('pages backward with an exclusive `before` cursor and keeps `total` as the full match count', () => {
     const seqs = Array.from({ length: 5 }, (_, index) => appendNotification(valid({ title: `e${index}` })).event.seq)
 
@@ -305,6 +330,50 @@ describe('the log', () => {
     expect(read.events).toHaveLength(1)
     expect(read.total).toBe(3)
     expect(read.unread).toBe(2)
+  })
+
+  it('filters by kind and severity and keeps total and unread scoped to the match', () => {
+    const first = appendNotification(valid({ kind: 'run.created', title: 'started' })).event
+    appendNotification(valid({ kind: 'agent.needs_human', title: 'needs human' }))
+    appendNotification(valid({ kind: 'agent.failed', title: 'crashed' }))
+    appendNotification(valid({ kind: 'run.stopped', title: 'stopped' }))
+    appendNotification(valid({ kind: 'probe.failed', title: 'probe warn' }))
+
+    markNotificationsRead(first.seq)
+
+    const failed = readNotifications({ kind: 'agent.failed' })
+    expect(failed.events.map(event => event.title)).toEqual(['crashed'])
+    expect(failed.total).toBe(1)
+    expect(failed.unread).toBe(1)
+
+    const lifecycle = readNotifications({ kind: ['run.created', 'run.stopped'] })
+    expect(lifecycle.events.map(event => event.title)).toEqual(['stopped', 'started'])
+    expect(lifecycle.total).toBe(2)
+    expect(lifecycle.unread).toBe(1)
+
+    const warnings = readNotifications({ severity: 'warn', limit: 1 })
+    expect(warnings.events.map(event => event.title)).toEqual(['probe warn'])
+    expect(warnings.total).toBe(2)
+    expect(warnings.unread).toBe(2)
+
+    const highSeverity = readNotifications({ severity: ['warn', 'error'] })
+    expect(highSeverity.events.map(event => event.title)).toEqual(['probe warn', 'crashed', 'needs human'])
+    expect(highSeverity.total).toBe(3)
+    expect(highSeverity.unread).toBe(3)
+
+    // Kind and severity compose together and with `before`.
+    const combined = readNotifications({ kind: ['agent.needs_human', 'agent.failed'], severity: 'warn' })
+    expect(combined.events.map(event => event.title)).toEqual(['needs human'])
+    expect(combined.total).toBe(1)
+
+    const pagedWarn = readNotifications({ severity: 'warn', before: warnings.events[0]!.seq })
+    expect(pagedWarn.events.map(event => event.title)).toEqual(['needs human'])
+    expect(pagedWarn.total).toBe(2)
+  })
+
+  it('rejects unknown kind and severity filters with the accepted values', () => {
+    expect(() => readNotifications({ kind: 'made.up' as never })).toThrow(/unknown kind "made\.up".*agent\.failed/)
+    expect(() => readNotifications({ severity: 'fatal' as never })).toThrow(/unknown severity "fatal".*info, warn, error/)
   })
 })
 
@@ -383,6 +452,41 @@ describe('the watermark', () => {
     const again = notificationSummary()
     expect(again.unread_by.filter(entry => entry.agent_id === 'dev-1')).toHaveLength(1)
     expect(again.unread_by.find(entry => entry.agent_id === 'dev-1')!.latest_ts).toBe(newest.received_at)
+  })
+
+  it('keeps the 50 newest targets when over 50 have unread news', () => {
+    const stamp = (at: number) => new Date(Date.parse('2026-01-01T00:00:00.000Z') + at * 1000).toISOString()
+    const events = Array.from({ length: 51 }, (_, index) => ({
+      seq: index + 1,
+      id: `e${index + 1}`,
+      ts: stamp(index + 1),
+      received_at: stamp(index + 1),
+      run_id: 'run-1',
+      run_name: 'demo',
+      project: 'proj',
+      agent_id: `agent-${index + 1}`,
+      agent_nickname: '',
+      kind: 'agent.needs_human',
+      severity: 'warn',
+      title: 'needs you',
+      detail: '',
+      source: 'product',
+    }))
+    events.push({ ...events[0]!, seq: 52, id: 'e52', ts: stamp(100), received_at: stamp(100), title: 'newest for agent-1' })
+    writeFileSync(notificationPaths(root).log, `${events.map(event => JSON.stringify(event)).join('\n')}\n`)
+
+    const agents = notificationSummary().unread_by.map(entry => entry.agent_id)
+    expect(agents).toHaveLength(50)
+    expect(agents).toContain('agent-1')
+    expect(agents).not.toContain('agent-2')
+    expect(agents[0]).toBe('agent-1')
+  })
+
+  it('keeps first-seen order when 50 or fewer targets have unread news', () => {
+    for (const agentId of ['a', 'b', 'c']) {
+      appendNotification(valid({ run_id: 'run-1', agent_id: agentId, title: `for ${agentId}` }))
+    }
+    expect(notificationSummary().unread_by.map(entry => entry.agent_id)).toEqual(['a', 'b', 'c'])
   })
 
   it('carries the watermark, so another tab sees a read on the state frame', () => {
@@ -506,6 +610,60 @@ describe('the ingest route', () => {
     expect(read.status).toBe(200)
     const after = await json(await request('GET', `${base}/api/notifications?unread=1`)) as { events: unknown[] }
     expect(after.events).toEqual([])
+  })
+
+  it.each([
+    { label: 'no body', body: undefined, expected: 3 },
+    { label: 'no seq', body: {}, expected: 3 },
+    { label: 'zero', body: { seq: 0 }, expected: 0 },
+    { label: 'a valid seq', body: { seq: 2 }, expected: 2 },
+    { label: 'a seq above the latest', body: { seq: 99 }, expected: 3 },
+  ])('marks notifications read with $label', async ({ body, expected }) => {
+    for (const title of ['one', 'two', 'three']) appendNotification(valid({ title }))
+
+    const response = await request('POST', `${base}/api/notifications/read`, {
+      headers: { origin: base },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+
+    expect(response.status).toBe(200)
+    expect(await json(response)).toMatchObject({ read_seq: expected })
+    expect(notificationSummary()).toMatchObject({ read_seq: expected, unread: 3 - expected })
+    if (expected > 0) {
+      expect(JSON.parse(readFileSync(notificationPaths(root).read, 'utf-8')).read_seq).toBe(expected)
+    }
+  })
+
+  it('rejects an array read body without marking notifications read', async () => {
+    for (const title of ['one', 'two', 'three']) appendNotification(valid({ title }))
+    markNotificationsRead(1)
+    const before = readFileSync(notificationPaths(root).read, 'utf-8')
+
+    const response = await request('POST', `${base}/api/notifications/read`, {
+      headers: { origin: base },
+      body: '[]',
+    })
+
+    expect.soft(response.status).toBe(400)
+    expect.soft(readFileSync(notificationPaths(root).read, 'utf-8')).toBe(before)
+    expect.soft(notificationSummary()).toMatchObject({ read_seq: 1, unread: 2 })
+    expect(await json(response)).toEqual({ error: 'expected a JSON object' })
+  })
+
+  it.each(['5', 1.5, -1, null, true, [], {}].map(seq => ({ seq })))('rejects an invalid read seq $seq without changing the watermark', async ({ seq }) => {
+    for (const title of ['one', 'two', 'three']) appendNotification(valid({ title }))
+    markNotificationsRead(1)
+    const before = readFileSync(notificationPaths(root).read, 'utf-8')
+
+    const response = await request('POST', `${base}/api/notifications/read`, {
+      headers: { origin: base },
+      body: JSON.stringify({ seq }),
+    })
+
+    expect.soft(response.status).toBe(400)
+    expect.soft(readFileSync(notificationPaths(root).read, 'utf-8')).toBe(before)
+    expect.soft(notificationSummary()).toMatchObject({ read_seq: 1, unread: 2 })
+    expect(await json(response)).toEqual({ error: 'seq must be a non-negative integer' })
   })
 
   it('pages the journal with an exclusive `before` cursor', async () => {

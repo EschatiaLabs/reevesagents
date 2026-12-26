@@ -83,6 +83,12 @@ describe('validation', () => {
     expect(countFindings(text)).toEqual({ blocker: 1, major: 1, minor: 1 })
     expect(findingsText(text).split('\n')).toHaveLength(3)
   })
+
+  it('extracts an indented finding, which validation already counts', () => {
+    const text = 'VERDICT: CHANGES_REQUESTED\n  MAJOR a.ts:1 — boom\n\tMINOR b.ts:2 — wording\n'
+    expect(validateNotesText(text)).toMatchObject({ verdict: 'CHANGES_REQUESTED', counts: { major: 1, minor: 1 } })
+    expect(findingsText(text)).toBe('MAJOR a.ts:1 — boom\nMINOR b.ts:2 — wording')
+  })
 })
 
 describe('sanitising', () => {

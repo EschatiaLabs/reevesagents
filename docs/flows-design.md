@@ -26,7 +26,7 @@ references and rollout notes are retained for context; current behavior is defin
 | CLI scaffolding | per-domain command files registered in one place, `resolveRun/resolveAgent`, `--yes` gate, `--json` idiom | `src/surfaces/cli/index.ts:13`, `:41`; `src/surfaces/cli/helpers.ts:7`, `:17`, `:31`; `src/surfaces/cli/agents.ts:117` | No `flow` commands |
 | MCP surface | one `TOOLS` array of schema+handler, `MCP_TOOLS`, `handleAgentMcpTool` | `src/surfaces/mcp/server.ts:220`, `:624`, `:630` | Nothing for flows; the "no loops" wording of the contract needs an explicit amendment (§4.3, D3) |
 | Run card / web view model | `WebRun`, `buildWebState()`, derived run status in the TUI list | `src/surfaces/webui/state.ts:42`, `:102`; `src/surfaces/tui/screens/Runs.tsx:111` | No flow field in the view model |
-| Config keys with one validator for four surfaces | `DEFAULT_GLOBAL`, `CONFIG_FIELDS`, `setConfigValues` | `src/core/config.ts:12`, `:105`, `:155` | No `flow_*` keys. Note `peek_interval_ms` exists but **no screen reads it** — screens hardcode 5000 (`RunAgents.tsx:21`, `AgentOutput.tsx:20`) |
+| Config keys with one validator for four surfaces | `DEFAULT_GLOBAL`, `CONFIG_FIELDS`, `setConfigValues` | `src/core/config.ts:12`, `:105`, `:155` | No `flow_*` keys. The output screens read `peek_interval_ms` (`AgentOutput.tsx:83`, `RunOutput.tsx:102`). `RunAgents.tsx:21` still hardcodes 5000 |
 | i18n for new UI copy | `translate()`, `translatePhrase()`, `locales/en.ts` | `src/i18n/catalog.ts:41`, `:53`; `src/i18n/locales/en.ts:3` | New `flow.*` / `web.flow*` keys in 10 locales |
 | Windows package parity | byte-identical copies of three core files, enforced | `packages/reevesagents-win/test/catalog-drift.test.ts:43`; `sync:shared` at `packages/reevesagents-win/package.json:21` | Any edit to `src/core/types.ts` must be synced (§5) |
 
@@ -1151,7 +1151,7 @@ changes a written contract, so the change is deliberate and recorded:
 | `flow_start` | attach a flow to an existing run (`run_id`, `dev`, `review`, `repo`, `review_prompt`) | **shipped**; validates like the CLI; refuses a second flow on the same run (D6) |
 | `flow_add_spec` | queue a block spec file | **shipped**; same validator as §3.2, takes a JSON or markdown path |
 | `flow_step` | one engine step (the `flow tick` equivalent) | **shipped** (block 07); shares the claim protocol, so an MCP step and a cron tick cannot paste twice |
-| `flow_control` | `action: pause \| resume \| stop \| add_spec \| drop_spec` | **shipped** (block 07, `drop_spec` block 65); one tool, five intents, so the surface does not grow five near-identical entries. `stop` needs `confirm: true`, and only a block the engine never dispatched can be dropped — `drop_spec` takes `spec_id`, an optional `reason`, and `confirm: true`, and refuses a dispatched block with `already_dispatched` |
+| `flow_control` | `action: pause \| resume \| stop \| add_spec \| drop_spec \| release_round` | **shipped** (block 07, `drop_spec` block 65); one tool, six intents, so the surface does not grow six near-identical entries. `stop` needs `confirm: true`, and only a block the engine never dispatched can be dropped — `drop_spec` takes `spec_id`, an optional `reason`, and `confirm: true`, and refuses a dispatched block with `already_dispatched`. `release_round` frees a held round and requires a `reason` and `confirm: true` |
 
 - Guardrails, because a host holding these tools can spend money: `flow_step` answers
   `{changed: false, events: []}` when nothing happened, so an agent polling it in a loop is cheap
@@ -1278,7 +1278,7 @@ so two concurrent resolves move the flow once), and only when the flow is still 
 | Web run-card badge + attention | **shipped** (`src/surfaces/webui/state.ts` `WebRun.flow`, `client/app.js`, `client/app.css`) |
 | MCP `flow_status`, `flow_add_spec`, `flow_start` | **shipped** (`src/surfaces/mcp/server.ts`); no tool here ticks a flow on its own |
 | MCP `flow_step` | **shipped** (block 07) — one explicit step per call, same claim protocol as `flow tick`, answers `{changed:false, reason}` on a hold |
-| MCP `flow_control` | **shipped** (block 07) — `pause` / `resume` / `stop` (needs `confirm`) / `add_spec` / `drop_spec` (needs `confirm`; only a block that was never dispatched), answers the status payload |
+| MCP `flow_control` | **shipped** (block 07) — `pause` / `resume` / `stop` (needs `confirm`) / `add_spec` / `drop_spec` (needs `confirm`; only a block that was never dispatched) / `release_round` (needs `reason` and `confirm`), answers the status payload |
 | CLI `flow add-spec` / `drop-spec` / `pause` / `resume` / `stop` / `logs` | **shipped** (block 07; `drop-spec` block 65) |
 | TUI Flow section on the run page (§4.2) | **shipped** (block 17) — `flowSectionLines()` (`src/core/flow-view.ts`) renders state and round budget, the item in flight, queue depth, the waiting item, the attention line and the driver's receipt (`tick last 12s ago · driver …`); every line is capped at 78 columns |
 | `flow-escalated` approval pickup (§4.5) | **shipped** (block 17) — the tick raises one `flow_escalation` approval per episode, approve resumes the flow and re-queues the item, deny closes it with `close_reason`; the decision is only applied on the transition out of `pending` and only to the episode it belongs to |
@@ -1345,7 +1345,7 @@ behaviour:
 | --- | --- | --- |
 | Touching `src/core/types.ts` | `packages/reevesagents-win/test/catalog-drift.test.ts:43` fails until `sync:shared` runs and the copy is committed | Keep **all** flow types in `src/core/flow.ts`; add nothing to `types.ts` |
 | New config key | `test/config-set.test.ts:22`–`:27` pins the exact `CONFIG_FIELDS` order | Extend `DEFAULT_GLOBAL` (`config.ts:12`), `mergeDefaults` (`:45`, merge block `:54`–`:64`) and that test in the same commit. The flow tick has no key at all: its driver is external (block 68) |
-| `peek_interval_ms` is decorative | No screen reads it; screens hardcode 5000 (`RunAgents.tsx:21`, `AgentOutput.tsx:20`) | Do not advertise "the flow tick follows `peek_interval_ms`". Either wire it as a separate chore or add a dedicated key |
+| `peek_interval_ms` is the output poll, not the flow tick | Output screens read it (`AgentOutput.tsx:83`, `RunOutput.tsx:102`). `RunAgents.tsx:21` still hardcodes 5000 | Do not advertise "the flow tick follows `peek_interval_ms`". The flow tick still needs its own key |
 | **Writing into a busy pane** | `sendText`/`sendKey` have no guard (`runtime.ts:598`, `:621`) | `sendWhenIdle` in core (§2.2), fail-closed for providers without a verified marker; a unit test asserts zero sends against a busy pane and a refusal for `unknown` |
 | **A bypassable round budget** | With `rounds` reset per HEAD, a normal cycle never reaches `max_rounds` and `escalated` is unreachable | Cumulative `rounds_total` + `reviews_this_head` (§3.1); escalation tested by the engine tests, not by hand |
 | **Self-deadlock on the runs lock** | `withRunsLock` is not reentrant and `sendText` takes it (`runs.ts:82`, `runtime.ts:605`) | Two-phase claim/settle, never a lock across a send (§2.4); `pending` + `op_id` make a crash recoverable |
@@ -1434,9 +1434,9 @@ visible marker on unstructured blocks (§3.2), raw-capture parsing confined to t
 redaction on everything that is logged (§5), and "who reacts to the approval" spelled out
 (§4.5).
 
-Deferred on purpose: a background worker (documented as a later decision, §2.3), wiring
-`peek_interval_ms` (separate chore), and the exact splitting of `flow_control` into three tools
-(left to implementation review).
+Deferred on purpose: a background worker (documented as a later decision, §2.3) and the exact
+splitting of `flow_control` into three tools (left to implementation review). The output screens
+already follow `peek_interval_ms`; that key still does not drive the flow tick.
 
 ---
 
@@ -1537,3 +1537,9 @@ and the MCP tools that drive a flow. What it changed against the plan above, and
 | `stateRoot` | moved to `src/core/state-path.ts`, re-exported from `runs.ts` | `deleteRunHistory` owns the flow cascade, and the flow store needs the state path: sharing the path module keeps `runs.ts` and `flow-store.ts` acyclic instead of relying on import order |
 | MCP `flow_step` | one step per call, same claim protocol | The tool adds no rule of its own: rounds, deadline, pane guard and the claim live in the engine, and a second concurrent call answers `{changed: false, reason: "dispatch_pending"}` with one paste for both |
 | MCP `flow_control` | `pause` / `resume` / `stop` (needs `confirm`) / `add_spec` | One tool with an explicit action, as §4.3 planned; mutating actions answer the `flow_status` payload, refusals answer the reason (never `ok: true`) |
+
+### Codex usage reserve
+
+Run `reevesagents config codex_reserve_percent 10` to hold automated Codex dispatches when either reported usage window has 10% or less left. Set it to 0 to turn it off (the default). Use this with an agent and ticker that share the same Codex sign-in and home. The ticker asks a local Codex app-server for account limits once per pass, on the first guarded dispatch. Even a failed read is shared until the next pass. Time on hold does not count toward review evidence or a review timeout. It cannot verify a separately configured account in another terminal.
+
+Missing readings and readings older than 30 seconds hold the task. Check `flow status` or hover over the Web flow badge for the last check and any reset time. Each hold generates one local notification. A fresh reading above the reserve lets the next tick proceed. Manual pause still requires resume. Running turns can finish and other clients can spend allowance between checks.

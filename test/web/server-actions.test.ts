@@ -163,10 +163,16 @@ function installFakeRuntimeBins(): void {
     '',
   ].join('\n'))
 
-  for (const bin of ['claude', 'codex', 'opencode', 'hermes', 'kimi', 'deepseek', 'pi', 'qwen', 'aider', 'gemini', 'cline', 'crush', 'goose', 'kilo', 'letta', 'vibe', 'grok', 'kiro-cli', 'droid', 'qodercli', 'warp', 'junie', 'copilot', 'cursor-agent', 'acli', 'agy']) {
+  for (const bin of ['claude', 'codex', 'opencode', 'hermes', 'kimi', 'deepseek', 'pi', 'qwen', 'aider', 'gemini', 'cline', 'crush', 'goose', 'kilo', 'letta', 'vibe', 'grok', 'kiro-cli', 'droid', 'qodercli', 'warp', 'junie', 'copilot', 'cursor-agent', 'rovo', 'agy']) {
     writeExecutable(join(binDir, bin), [
       '#!/bin/sh',
       'if [ "$1" = "--help" ]; then echo "--model"; exit 0; fi',
+      ...(bin === 'grok' ? [
+        'if [ "$#" -eq 3 ] && [ "$1" = "mcp" ] && [ "$2" = "list" ] && [ "$3" = "--json" ]; then',
+        '  echo "[]"',
+        '  exit 0',
+        'fi',
+      ] : []),
       'exit 0',
       '',
     ].join('\n'))
@@ -655,6 +661,7 @@ describe('config and presets web actions', () => {
 
     const state = await get(handle.port, '/api/state')
     expect((JSON.parse(state.body) as { web_theme: string }).web_theme).toBe('light')
+    expect((JSON.parse(state.body) as { default_permissions: string }).default_permissions).toBe('skip')
 
     const badTheme = await post(handle.port, '/api/config', { web_theme: 'sepia' })
     expect(badTheme.status).toBe(400)

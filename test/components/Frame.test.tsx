@@ -1,4 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
+import { writeFileSync } from 'node:fs'
 import { render } from 'ink-testing-library'
 import React from 'react'
 import { Text } from 'ink'
@@ -6,6 +7,7 @@ import { Frame, FLOOR_COLS, FLOOR_ROWS, DETAIL_BREAKPOINT } from '../../src/surf
 import { Header } from '../../src/surfaces/tui/components/Header.js'
 import { StatusBar } from '../../src/surfaces/tui/components/StatusBar.js'
 import { ToastProvider } from '../../src/surfaces/tui/contexts/ToastContext.js'
+import { LanguageProvider } from '../../src/surfaces/tui/contexts/LanguageContext.js'
 
 function wrap(children: React.ReactNode) {
   return <ToastProvider>{children}</ToastProvider>
@@ -192,6 +194,16 @@ describe('StatusBar height tiers', () => {
       wrap(<StatusBar rows={22} cols={80} />),
     )
     expect(lastFrame()).toContain('enter select')
+  })
+
+  it('translates the default key legend using the configured language', () => {
+    writeFileSync(process.env.REEVES_CONFIG!, JSON.stringify({ version: 2, global: { language: 'de' } }))
+    const { lastFrame } = render(
+      <LanguageProvider>
+        {wrap(<StatusBar rows={22} cols={80} />)}
+      </LanguageProvider>,
+    )
+    expect(lastFrame()).toContain('↑↓ Bewegen · enter Auswählen · esc Zurück')
   })
 
   it('boundary without context: rows 21 and 22 show the packed key legend', () => {

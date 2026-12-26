@@ -4,7 +4,7 @@
 
 Это руководство доводит вас от свежей установки до момента, когда один агент
 уже ведёт остальных за вас. А когда понадобится каждая команда и каждый флаг,
-всё это лежит в [онлайн-документации](https://reevesagents.mertkayacs.com/ru/docs/).
+всё это лежит в [онлайн-документации](https://reevesagents.com/ru/docs/).
 
 ## Что такое ReevesAgents
 
@@ -12,7 +12,7 @@
   кодом (Claude Code, Codex, Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-  Rovo Dev CLI и другие) работают бок о бок на вашей машине.
+  Rovo CLI и другие) работают бок о бок на вашей машине.
 - Один агент может создавать других и управлять ими через MCP. Например, сессия
   Claude Code может вести агентов Codex и Claude Code по отдельным задачам.
 - Можно использовать ReevesAgents и как обычное рабочее пространство. Запустите
@@ -27,14 +27,14 @@
 
 ## Перед началом
 
-- macOS, Linux или WSL (нативный Windows не является целевой средой; используйте WSL).
+- macOS, Linux или Windows 10 1809+ (нативный Windows работает через встроенную среду winmux (ConPTY); подходит и WSL).
 - Node.js версии 22.12 или новее.
-- tmux версии 3.0 или новее.
+- tmux версии 3.0 или новее (на нативном Windows не нужен; winmux поставляется с reevesagents).
 - Хотя бы один провайдерский CLI, установленный и с выполненным входом:
   Claude Code, Codex, OpenCode, Hermes, Kimi, DeepSeek, Pi, Qwen, Aider,
   Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe,
   Grok Build, Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI,
-  GitHub Copilot CLI, Cursor CLI или Rovo Dev CLI.
+  GitHub Copilot CLI, Cursor CLI или Rovo CLI.
 
 ## Инструменты
 
@@ -54,7 +54,7 @@
 - Проверьте машину: `reevesagents doctor` (проверяет Node, tmux, папку состояния
   и то, какие провайдерские CLI ему видны).
 - Запустите: `reevesagents`
-- Предпочитаете npm, Yarn, Bun или npx? См. [Установка](https://reevesagents.mertkayacs.com/ru/docs/#install)
+- Предпочитаете npm, Yarn, Bun или npx? См. [Установка](https://reevesagents.com/ru/docs/#install)
   в онлайн-документации.
 
 ## Первый запуск
@@ -127,8 +127,8 @@ reevesagents add codex:worker
 сессии Claude Code вы сможете запустить агента Codex на одну задачу и второго
 агента Claude Code на другую, а затем наблюдать за обоими и направлять их.
 
-- CLI, которые сегодня могут размещать эти инструменты: claude, codex, kimi,
-  qwen, opencode, hermes, agy. OpenCode подключается так же: с помощью `reevesagents attach opencode` или простого `reevesagents attach`.
+- CLI, которые сегодня могут размещать эти инструменты: cc, codex, kimi,
+  qwen, opencode, hermes, agy, grok. OpenCode подключается так же: с помощью `reevesagents attach opencode` или простого `reevesagents attach`.
 - Исполнители по умолчанию эти инструменты не получают, так что породить новых
   агентов исполнитель не может. Если хотите, чтобы он вёл собственных
   субагентов, подключите MCP и к его CLI.
@@ -138,6 +138,10 @@ reevesagents add codex:worker
 
 - Посмотрите, что работает: `reevesagents runs` (добавьте `--json` для скриптов).
 - Наблюдайте за одним агентом, не выходя из оболочки: `reevesagents peek <agent> -n 40`.
+- Дождитесь завершения работы агента вместо постоянного опроса его состояния: `reevesagents wait <agent> --timeout 300`
+  ждёт, пока панель освободится, затем один раз выводит последние строки. Коды выхода:
+  0 панель свободна, 1 истекло время ожидания, 2 у провайдера нет надёжного сигнала занятости,
+  3 агент или его панель больше недоступны.
 - Перейдите в панель tmux агента: `reevesagents open <agent>`.
 - Остановите весь запуск: `reevesagents stop <run> --yes`.
 - Остановите одного агента: `reevesagents kill <agent> --yes`.
@@ -162,21 +166,20 @@ reevesagents add codex:worker
   что проверяет и Node, и tmux, и папку состояния, и каждый провайдерский CLI.
 - **tmux отсутствует:** установите его (`brew install tmux` или
   `apt install tmux`) и дайте doctor это подтвердить.
-- **Провайдер не обнаружен:** почти всегда он просто не установлен, или в него
-  не выполнен вход. ReevesAgents может запустить только то, что есть в `PATH`
-  и куда вы вошли.
+- **Провайдер не обнаружен:** проверьте, установлена ли его CLI и есть ли исполняемый файл в `PATH`. Затем ещё раз запустите `reevesagents doctor`.
+- **Обнаруженный провайдер зависает после запуска:** выполните `reevesagents peek <agent-id>`, чтобы проверить, не ждёт ли провайдер на экране входа. Если это так, войдите через CLI провайдера.
 - **Web UI сообщает об отсутствующих пакетах:** опциональные модули `ws` и
   `@lydell/node-pty` были пропущены при установке. Обычная переустановка
   возвращает их на место.
 - **Порт уже занят:** ничего не сломалось, `reevesagents web` просто берёт
   следующий свободный порт и печатает URL. Передайте `--port <n>`, если вам
   важен конкретный.
-- Подробнее в разделе [Устранение неполадок](https://reevesagents.mertkayacs.com/ru/docs/#troubleshooting).
+- Подробнее в разделе [Устранение неполадок](https://reevesagents.com/ru/docs/#troubleshooting).
 
 ## Что дальше
 
 - [Главная страница документации](README.md): полный указатель документации.
-- [Команды](https://reevesagents.mertkayacs.com/ru/docs/#commands): каждая подкоманда и каждый флаг.
-- [Agent control](https://reevesagents.mertkayacs.com/ru/docs/#agent-control): полная модель явного включения.
-- [Конфигурация](https://reevesagents.mertkayacs.com/ru/docs/#configuration): что лежит под `~/.reeves`.
+- [Команды](https://reevesagents.com/ru/docs/#commands): каждая подкоманда и каждый флаг.
+- [Agent control](https://reevesagents.com/ru/docs/#agent-control): полная модель явного включения.
+- [Конфигурация](https://reevesagents.com/ru/docs/#configuration): что лежит под `~/.reeves`.
 - [docs/mcp.md](mcp.md): дизайн Agent control и список инструментов.
