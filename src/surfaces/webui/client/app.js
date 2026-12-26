@@ -39,6 +39,17 @@
     'web.live': 'live',
     'web.offline': 'offline',
     'web.languageTitle': 'Language',
+    'web.createTypeLabel': 'Create type',
+    'web.mcpHostsLabel': 'MCP host CLIs',
+    'web.healthChecksLabel': 'health checks',
+    'web.planFilterLabel': 'plan filter',
+    'web.workItemsLabel': 'work items',
+    'web.filterByRunLabel': 'filter by run',
+    'web.notificationsLabel': 'notifications',
+    'web.globalSettingsLabel': 'global settings',
+    'web.savedPresetsLabel': 'saved presets',
+    'web.liveUpdateTitle': 'live update stream',
+    'web.presetNamePlaceholder': 'preset name',
     'web.activeAgents': 'active agents',
     'web.agents': 'Agents',
     'web.noAgents': 'No agents yet',
@@ -176,6 +187,7 @@
     'web.mcpDetachError': 'Could not detach {{name}}: {{message}}',
     'web.mcpAttachAllError': 'Could not attach all: {{message}}',
     'web.mcpLoadError': 'Could not load MCP hosts: {{message}}',
+    'web.stateLoadErrorPrefix': 'Could not load state: ',
     'web.config': 'Config',
     'web.themeDark': 'Dark',
     'web.themeLight': 'Light',
@@ -197,6 +209,10 @@
     'web.aboutProvidersNone': 'none detected',
     'web.aboutLicense': 'License',
     'web.aboutRepository': 'Repository',
+    'web.shortcutHelpTitle': 'Keyboard shortcuts',
+    'web.shortcutPreviousNext': 'Previous/next agent',
+    'web.shortcutOpen': 'Open focused agent',
+    'web.shortcutExitTerminal': 'Exit the terminal and focus the agent card; the first Esc is sent to the agent',
     'web.doctorSubtitle': 'Environment health checks for this machine.',
     'web.refresh': 'Refresh',
     'web.aboutSubtitle': 'Local tmux-first workspace manager for AI CLI agents.',
@@ -266,6 +282,7 @@
     brandDuck: document.getElementById('brand-duck'),
     languageLabel: document.getElementById('language-label'),
     languageSelect: document.getElementById('language-select'),
+    stage: document.getElementById('stage'),
     stageTitle: document.getElementById('stage-title'),
     stageSub: document.getElementById('stage-sub'),
     stageStatus: document.getElementById('stage-status'),
@@ -602,6 +619,21 @@
     el.languageLabel.textContent = t('web.languageTitle')
     el.languageSelect.setAttribute('aria-label', t('web.languageTitle'))
     el.languageSelect.parentElement.title = t('web.languageTitle')
+    el.conn.title = t('web.liveUpdateTitle')
+    document.querySelector('.sidebar').setAttribute('aria-label', t('web.agents'))
+    document.querySelector('.create-switch').setAttribute('aria-label', t('web.createTypeLabel'))
+    el.providerGrid.setAttribute('aria-label', t('web.provider'))
+    el.permissionGrid.setAttribute('aria-label', t('web.permissionMode'))
+    el.mcpHostList.setAttribute('aria-label', t('web.mcpHostsLabel'))
+    el.doctorList.setAttribute('aria-label', t('web.healthChecksLabel'))
+    el.aboutList.setAttribute('aria-label', t('web.about'))
+    document.querySelector('.plan-filters').setAttribute('aria-label', t('web.planFilterLabel'))
+    el.planList.setAttribute('aria-label', t('web.workItemsLabel'))
+    el.logsFilterRun.setAttribute('aria-label', t('web.filterByRunLabel'))
+    el.logsList.setAttribute('aria-label', t('web.notificationsLabel'))
+    el.configList.setAttribute('aria-label', t('web.globalSettingsLabel'))
+    el.presetsList.setAttribute('aria-label', t('web.savedPresetsLabel'))
+    el.presetNameInput.placeholder = t('web.presetNamePlaceholder')
     el.newAgentBtn.textContent = t('web.newAgent')
     el.newRunBtn.textContent = t('web.newRun')
     el.newRunBtn.title = t('web.newRunTitle')
@@ -1141,6 +1173,11 @@
       document.querySelector('.empty-title').textContent = history.length > 0 ? t('web.noActiveAgents') : t('web.noAgents')
       document.querySelector('.empty-body').textContent = history.length > 0 ? t('web.noActiveAgentsBody') : t('web.noAgentsBody')
     }
+    const active = document.activeElement
+    const focusedCard = active && el.sidebarList.contains(active) ? active.closest('.card') : null
+    const focusedAgentId = focusedCard ? focusedCard.querySelector('.card-main')?.dataset.agentId : null
+    const focusCardWrapper = focusedCard && active === focusedCard
+    const focusedActionKind = focusedCard ? active.closest('.card-agent-action')?.dataset.kind || null : null
     el.sidebarList.innerHTML = ''
 
     if (approvals.length > 0) {
@@ -1295,6 +1332,17 @@
 
     updateStageActions()
     updateCreateActions()
+    if (focusedAgentId) {
+      const open = [...el.sidebarList.querySelectorAll('.card-main')]
+        .find(button => button.dataset.agentId === focusedAgentId)
+      const card = open ? open.closest('.card') : null
+      const action = focusedActionKind && card
+        ? card.querySelector(`.card-agent-action[data-kind="${focusedActionKind}"]`)
+        : null
+      if (action && !action.disabled) action.focus()
+      else if (card && (focusCardWrapper || open.disabled)) card.focus()
+      else if (open) open.focus()
+    }
   }
 
   function renderApproval(approval) {
@@ -2030,6 +2078,7 @@
     const open = document.createElement('button')
     open.className = 'card-main'
     open.type = 'button'
+    open.dataset.agentId = agent.id
 
     const avatar = document.createElement('span')
     avatar.className = 'avatar'
@@ -2165,6 +2214,7 @@
   // --- agent attach ---------------------------------------------------------
 
   function disposeSession() {
+    lastTerminalEscape = null
     if (!session) return
     try { session.observer.disconnect() } catch { /* not observing */ }
     try { session.ws.close() } catch { /* already closed */ }
@@ -2179,7 +2229,10 @@
   }
 
   function attach(id) {
-    if (session && session.id === id) return
+    if (session && session.id === id) {
+      session.term.focus()
+      return
+    }
     const found = findAgent(id)
     if (found && !found.terminal.canAttach) {
       showUnavailableAgent(id, found)
@@ -2596,6 +2649,36 @@
     repoRow.appendChild(repoKey)
     repoRow.appendChild(link)
     el.aboutList.appendChild(repoRow)
+
+    const section = document.createElement('section')
+    section.className = 'about-shortcuts'
+    section.setAttribute('aria-labelledby', 'about-shortcuts-title')
+    const heading = document.createElement('h2')
+    heading.id = 'about-shortcuts-title'
+    heading.className = 'about-shortcuts-title'
+    heading.textContent = t('web.shortcutHelpTitle')
+    section.appendChild(heading)
+    const list = document.createElement('div')
+    list.className = 'about-shortcut-list'
+    const shortcuts = [
+      [t('web.shortcutPreviousNext'), 'Alt + Shift + ↑ / ↓ / ← / →'],
+      [t('web.shortcutOpen'), 'Enter'],
+      [t('web.shortcutExitTerminal'), 'Esc, Esc (≤ 500 ms)'],
+    ]
+    for (const [label, keys] of shortcuts) {
+      const row = document.createElement('div')
+      row.className = 'about-shortcut-row'
+      const description = document.createElement('span')
+      description.className = 'about-shortcut-description'
+      description.textContent = label
+      const keycap = document.createElement('kbd')
+      keycap.dir = 'ltr'
+      keycap.textContent = keys
+      row.append(description, keycap)
+      list.appendChild(row)
+    }
+    section.appendChild(list)
+    el.aboutList.appendChild(section)
     el.aboutDialog.showModal()
   }
 
@@ -3054,6 +3137,85 @@
     }
   }
 
+  // --- keyboard shortcuts ---------------------------------------------------
+
+  const TERMINAL_ESCAPE_WINDOW_MS = 500
+  let lastTerminalEscape = null
+
+  function agentButtons() {
+    return [...el.sidebarList.querySelectorAll('.card-main:not(:disabled)')]
+  }
+
+  function handleTerminalEscape(ev) {
+    const target = ev.target
+    if (!target || !el.termHost.contains(target)) return
+    if (ev.defaultPrevented || document.querySelector('dialog[open]')) {
+      lastTerminalEscape = null
+      return
+    }
+    const plainEscape = ev.key === 'Escape' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey
+      && !ev.repeat && !ev.isComposing
+    if (!plainEscape) {
+      lastTerminalEscape = null
+      return
+    }
+    const now = window.performance.now()
+    const elapsed = lastTerminalEscape === null ? Infinity : now - lastTerminalEscape
+    if (elapsed >= 0 && elapsed <= TERMINAL_ESCAPE_WINDOW_MS) {
+      lastTerminalEscape = null
+      ev.preventDefault()
+      ev.stopPropagation()
+      const activeId = session ? session.id : selectedId
+      const buttons = agentButtons()
+      const destination = buttons.find(button => button.dataset.agentId === activeId) || buttons[0]
+      if (destination) destination.focus()
+      else el.stage.focus()
+    } else {
+      lastTerminalEscape = now
+    }
+  }
+
+  function handleAgentKeydown(ev) {
+    const target = ev.target
+    if (!target || el.termHost.contains(target)) return
+    lastTerminalEscape = null
+
+    if (ev.defaultPrevented || ev.isComposing || document.querySelector('dialog[open]')) return
+    if (typeof target.closest !== 'function') return
+    if (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+
+    const moving = ev.altKey && ev.shiftKey && !ev.ctrlKey && !ev.metaKey
+      && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(ev.key)
+    if (moving) {
+      const buttons = agentButtons()
+      if (buttons.length === 0) return
+      ev.preventDefault()
+      ev.stopPropagation()
+      if (ev.repeat) return
+      const card = target.closest('.card')
+      const focused = target.closest('.card-main') || (card && card.querySelector('.card-main'))
+      const activeId = session ? session.id : selectedId
+      const selected = buttons.find(button => button.dataset.agentId === activeId)
+      const current = buttons.indexOf(focused)
+      const selectedIndex = current >= 0 ? current : buttons.indexOf(selected)
+      const delta = ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : -1
+      const start = selectedIndex >= 0 ? selectedIndex : delta > 0 ? -1 : 0
+      const next = buttons[(start + delta + buttons.length) % buttons.length]
+      next.focus()
+      return
+    }
+
+    const activating = ev.key === 'Enter' && !ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey
+    if (!activating) return
+    if (!target.classList || !target.classList.contains('card')) return
+    const open = target.querySelector('.card-main:not(:disabled)')
+    if (!open) return
+    ev.preventDefault()
+    ev.stopPropagation()
+    if (ev.repeat) return
+    open.click()
+  }
+
   // --- wire up --------------------------------------------------------------
 
   el.newAgentBtn.addEventListener('click', () => openAgentDialog(preferredRunId()))
@@ -3186,15 +3348,26 @@
   // A second of local clock for the driver line only. It touches `#plan-ticks` and nothing else: the cards are rebuilt
   // when the state changes, never because time passed (block 71).
   globalThis.setInterval(updatePlanTicksClock, 1000)
+  // Only the second terminal Escape is captured, before xterm sees it. Card shortcuts run after element handlers,
+  // so a control that handled its own key can prevent the global navigation or activation.
+  el.termHost.addEventListener('keydown', handleTerminalEscape, true)
+  el.termHost.addEventListener('focusout', (ev) => {
+    if (!ev.relatedTarget || !el.termHost.contains(ev.relatedTarget)) lastTerminalEscape = null
+  })
+  document.addEventListener('keydown', handleAgentKeydown)
   document.addEventListener('visibilitychange', () => {
     // A tab that slept comes back with a stale countdown; the marks and the corrected clock fix it without a request.
     if (!document.hidden) updatePlanTicksClock()
   })
 
   initBrandDuck()
-  loadState().catch((err) => {
+  loadState().catch(async (err) => {
+    // The catalog travels with the state, so a failed first load has to ask for it separately.
+    try { applyLanguage(await api('GET', '/api/language')) } catch { /* the English fallback stays */ }
+    // The stream may have re-read the state in the meantime; a loaded sidebar is not replaced by an old error.
+    if (welcomeChecked) return
     el.sidebarEmpty.hidden = false
-    el.sidebarEmpty.querySelector('.empty-body').textContent = `Could not load state: ${err.message}`
+    el.sidebarEmpty.querySelector('.empty-body').textContent = `${t('web.stateLoadErrorPrefix')}${err.message}`
   })
   subscribe()
 })()

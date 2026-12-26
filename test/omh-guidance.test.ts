@@ -1,5 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { Command } from 'commander'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { AgentLaunchConfig, SpawnWorkerRequest, StartRunRequest } from '../src/core/runtime.js'
 
 const fixture = vi.hoisted(() => ({ run: { id: 'run_guidance_fixture', name: 'guidance' } }))
@@ -18,9 +20,9 @@ vi.mock('../src/core/runtime.js', async original => {
         nickname: config.nickname ?? config.provider, role: index === 0 ? 'root' : 'worker',
       })),
     })),
-    spawnWorker: vi.fn((config: SpawnWorkerRequest) => ({
+    spawnWorkers: vi.fn((configs: SpawnWorkerRequest[]) => configs.map(config => ({
       id: 'agent_guidance_added', provider: config.provider, nickname: config.nickname ?? config.provider, role: 'worker',
-    })),
+    }))),
   }
 })
 vi.mock('../src/surfaces/cli/helpers.js', async original => {
@@ -78,5 +80,25 @@ describe('OMH launch guidance', () => {
   it('keeps JSON output free of human guidance', async () => {
     const output = await run(['spawn', 'omh', '--prompt', 'task', '--json'])
     expect(JSON.parse(output)).toMatchObject({ run: { id: fixture.run.id }, agents: [{ provider: 'omh' }] })
+  })
+})
+
+describe('OMH guidance in the translated READMEs', () => {
+  const dir = join(process.cwd(), 'docs', 'i18n')
+  const pages = readdirSync(dir).filter(name => /^README\..+\.md$/.test(name)).sort()
+
+  it('covers every translated README', () => {
+    expect(pages).toEqual([
+      'README.ar.md', 'README.de.md', 'README.es.md', 'README.fr.md', 'README.it.md',
+      'README.pt.md', 'README.ru.md', 'README.tr.md', 'README.zh-Hans.md',
+    ])
+  })
+
+  it.each(pages)('%s names OMH and its manual task delivery', page => {
+    const text = readFileSync(join(dir, page), 'utf-8')
+    expect(text).toContain('Oh My Hermes')
+    expect(text).toContain('`omh`')
+    expect(text).toContain('`reevesagents send <agent-id> "text"`')
+    expect(text).toContain('`reevesagents key <agent-id> enter`')
   })
 })

@@ -21,10 +21,10 @@ import { PROVIDER_REGISTRY } from '../src/shared/provider-registry.js'
 
 const STUB = fileURLToPath(new URL('./fixtures/stub-cli.mjs', import.meta.url))
 
-async function waitUntil(predicate: () => boolean, timeoutMs = 15_000): Promise<void> {
+async function waitUntil(predicate: () => boolean | Promise<boolean>, timeoutMs = 15_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
-    if (predicate()) return
+    if (await predicate()) return
     await new Promise(resolve => setTimeout(resolve, 50))
   }
   throw new Error('waitUntil timed out')
@@ -46,34 +46,34 @@ describe('pty-runtime (real pty, stub CLI)', () => {
 
   it('captures stub output through read', async () => {
     const { agentId } = spawnStub()
-    await waitUntil(() => readAgent(agentId, 50).includes('STUB READY'))
-    expect(readAgent(agentId, 50)).toContain('STUB READY')
+    await waitUntil(async () => (await readAgent(agentId, 50)).includes('STUB READY'))
+    expect(await readAgent(agentId, 50)).toContain('STUB READY')
   })
 
   it('delivers send_text + send_key enter to the agent', async () => {
     const { agentId } = spawnStub()
-    await waitUntil(() => readAgent(agentId, 50).includes('STUB READY'))
+    await waitUntil(async () => (await readAgent(agentId, 50)).includes('STUB READY'))
     sendText(agentId, 'hello world')
     await sendKey(agentId, 'enter')
-    await waitUntil(() => readAgent(agentId, 80).includes('ECHO: hello world'))
-    expect(readAgent(agentId, 80)).toContain('ECHO: hello world')
+    await waitUntil(async () => (await readAgent(agentId, 80)).includes('ECHO: hello world'))
+    expect(await readAgent(agentId, 80)).toContain('ECHO: hello world')
   })
 
   it('kill terminates the agent, marks it ended, and archives the single-agent run', async () => {
     const { run, agentId } = spawnStub()
-    await waitUntil(() => readAgent(agentId, 50).includes('STUB READY'))
+    await waitUntil(async () => (await readAgent(agentId, 50)).includes('STUB READY'))
 
     const ended = killAgent(agentId)
     expect(ended.ended_at).not.toBeNull()
     expect(isAgentLive(agentId)).toBe(false)
-    expect(() => readAgent(agentId)).toThrow(/not owned/)
+    await expect(readAgent(agentId)).rejects.toThrow(/not owned/)
     // Last live agent gone, so the run is archived and removed.
     expect(listRuns().map(r => r.id)).not.toContain(run.id)
   })
 
   it('interrupt (ctrl-c) makes the stub exit and drops it from the live map', async () => {
     const { agentId } = spawnStub()
-    await waitUntil(() => readAgent(agentId, 50).includes('STUB READY'))
+    await waitUntil(async () => (await readAgent(agentId, 50)).includes('STUB READY'))
     interrupt(agentId)
     await waitUntil(() => !isAgentLive(agentId))
     expect(isAgentLive(agentId)).toBe(false)
@@ -131,21 +131,36 @@ describe('pty-runtime (fake IPty)', () => {
     expect(spawned[0]!.writes).toEqual(['\x03'])
   })
 
-  it('records the pty pid on the agent and buffers onData for read', () => {
+  it('records the pty pid on the agent and buffers onData for read', async () => {
     useFake()
     const { run, agents } = startRun({ name: 't', working_dir: process.cwd(), root: { provider: 'codex', model: '', task: '' } })
     const id = agents[0]!.id
     expect(readAgentRecord(run.id, id).pid).toBe(spawned[0]!.pid)
     spawned[0]!.feed('waiting for input')
-    expect(readAgent(id)).toContain('waiting for input')
+    expect(await readAgent(id)).toContain('waiting for input')
   })
 
-  it('rejects drive ops on an agent this session does not own', () => {
+  it('reads the current frame of a repainted screen, redacted', async () => {
+    useFake()
+    const { agents } = startRun({ name: 't', working_dir: process.cwd(), root: { provider: 'codex', model: '', task: '' } })
+    // Assembled at runtime so the repository never holds a key-shaped literal.
+    const fakeKey = ['sk', 'ant', 'abcdefghijklmnopqrstuvwxyz'].join('-')
+    // The key starts near the right edge, so the terminal wraps it onto the next row.
+    const padding = '.'.repeat(108)
+    spawned[0]!.feed(`Thinking 1s\r\x1b[2KThinking 2s\r\x1b[2K\x1b[32mAllow this?\x1b[0m\r\n${padding} ${fakeKey}`)
+    const output = await readAgent(agents[0]!.id)
+    expect(output).toMatch(/^Allow this\?\n/)
+    expect(output).not.toContain('Thinking')
+    expect(output).toContain('[REDACTED]')
+    expect(output.replace(/\s/g, '')).not.toContain('abcdefghijkl')
+  })
+
+  it('rejects drive ops on an agent this session does not own', async () => {
     useFake()
     const { agents } = startRun({ name: 't', working_dir: process.cwd(), root: { provider: 'cc', model: '', task: '' } })
     const id = agents[0]!.id
     killAgent(id)
-    expect(() => readAgent(id)).toThrow(/not owned/)
+    await expect(readAgent(id)).rejects.toThrow(/not owned/)
     expect(() => sendText(id, 'x')).toThrow(/not owned/)
     expect(() => interrupt(id)).toThrow(/not owned/)
   })

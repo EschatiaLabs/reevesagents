@@ -17,6 +17,17 @@ describe('providers', () => {
       expect(coerceExtraArgs(42)).toEqual([])
       expect(coerceExtraArgs([1, 'ok', null])).toEqual(['ok'])
     })
+    it('keeps quoted groups in one argument', () => {
+      expect(coerceExtraArgs('--profile "team lead"')).toEqual(['--profile', 'team lead'])
+      expect(coerceExtraArgs("--profile='team lead'  --debug")).toEqual(['--profile=team lead', '--debug'])
+      expect(coerceExtraArgs(`--a "it's" --b '"x"' --c ""`)).toEqual(['--a', "it's", '--b', '"x"', '--c', ''])
+      expect(coerceExtraArgs(['--profile "team lead"'])).toEqual(['--profile "team lead"'])
+    })
+    it('rejects an unmatched quote', () => {
+      for (const value of ['--profile "team lead', "--a 'b' 'c", `"a' b`]) {
+        expect(() => coerceExtraArgs(value)).toThrow('unmatched quote in extra launch flags')
+      }
+    })
   })
 
   describe('normalizeProvider', () => {
@@ -27,6 +38,10 @@ describe('providers', () => {
       expect(normalizeProvider('qwen-code')).toBe('qwen')
       expect(normalizeProvider('antigravity')).toBe('agy')
       expect(normalizeProvider('Google Antigravity')).toBe('agy')
+      expect(normalizeProvider('Rovo CLI')).toBe('rovo')
+      expect(normalizeProvider('rovo-cli')).toBe('rovo')
+      expect(normalizeProvider('Rovo Dev')).toBe('rovo')
+      expect(normalizeProvider('rovodev')).toBe('rovo')
       expect(normalizeProvider('not-real')).toBeNull()
       expect(normalizeProvider('__proto__')).toBeNull()
       expect(normalizeProvider('constructor')).toBeNull()
@@ -157,7 +172,7 @@ describe('providers', () => {
       expect(buildCommand({ provider: 'junie', permissions: 'ask', model: '' })[0]).toBe('junie')
       expect(buildCommand({ provider: 'copilot', permissions: 'ask', model: '' })[0]).toBe('copilot')
       expect(buildCommand({ provider: 'cursor', permissions: 'ask', model: '' })[0]).toBe('cursor-agent')
-      expect(buildCommand({ provider: 'rovo', permissions: 'ask', model: '' })[0]).toBe('acli')
+      expect(buildCommand({ provider: 'rovo', permissions: 'ask', model: '' })[0]).toBe('rovo')
       expect(buildCommand({ provider: 'agy', permissions: 'ask', model: '' })[0]).toBe('agy')
     })
 
@@ -444,7 +459,7 @@ describe('providers', () => {
       expect(skip('junie', 'sonnet')).toEqual(['junie', '--brave', '--model', 'sonnet'])
       expect(skip('copilot', 'auto')).toEqual(['copilot', '--allow-all', '--model', 'auto'])
       expect(skip('cursor', 'gpt-5')).toEqual(['cursor-agent', '--force', '--model', 'gpt-5'])
-      expect(skip('rovo', 'auto')).toEqual(['acli', 'rovodev', 'run', '--yolo'])
+      expect(skip('rovo', 'auto')).toEqual(['rovo', 'run', '--yolo'])
       expect(skip('agy', 'gemini-3.5-flash')).toEqual(['agy', '--dangerously-skip-permissions', '--effort', 'high', '--model', 'gemini-3.5-flash'])
     })
 
@@ -459,7 +474,7 @@ describe('providers', () => {
       expect(ask('junie')).toEqual(['junie'])
       expect(ask('copilot')).toEqual(['copilot'])
       expect(ask('cursor')).toEqual(['cursor-agent'])
-      expect(ask('rovo')).toEqual(['acli', 'rovodev', 'run'])
+      expect(ask('rovo')).toEqual(['rovo', 'run'])
       expect(ask('agy')).toEqual(['agy'])
     })
 
@@ -537,7 +552,7 @@ describe('providers', () => {
       expect(helpCommand('junie')).toEqual(['junie', '--help'])
       expect(helpCommand('copilot')).toEqual(['copilot', '--help'])
       expect(helpCommand('cursor')).toEqual(['cursor-agent', '--help'])
-      expect(helpCommand('rovo')).toEqual(['acli', 'rovodev', 'run', '--help'])
+      expect(helpCommand('rovo')).toEqual(['rovo', 'run', '--help'])
       expect(helpCommand('agy')).toEqual(['agy', '--help'])
     })
 
@@ -611,8 +626,8 @@ describe('providers', () => {
       expect(missingHelpFeatures('copilot', 'usage: copilot --model x --allow-all')).toEqual([])
       expect(missingHelpFeatures('cursor', 'usage: agent --model x')).toEqual(['skip permissions'])
       expect(missingHelpFeatures('cursor', 'usage: agent --model x --force')).toEqual([])
-      expect(missingHelpFeatures('rovo', 'usage: acli rovodev run')).toEqual(['skip permissions'])
-      expect(missingHelpFeatures('rovo', 'usage: acli rovodev run --yolo')).toEqual([])
+      expect(missingHelpFeatures('rovo', 'usage: rovo run')).toEqual(['skip permissions'])
+      expect(missingHelpFeatures('rovo', 'usage: rovo run --yolo')).toEqual([])
       expect(missingHelpFeatures('agy', 'usage: agy --model x')).toEqual(['skip permissions', 'reasoning effort'])
       expect(missingHelpFeatures('agy', 'usage: agy --model x --dangerously-skip-permissions --effort')).toEqual([])
     })

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { archiveAndRemoveRun, writeRun, writeAgent } from '../../src/core/runs.js'
@@ -68,6 +68,24 @@ function makeAgent(id: string, runId: string, overrides: Partial<AgentRecord> = 
 describe('buildWebState', () => {
   it('returns no runs on empty state', () => {
     expect(buildWebState()).toEqual({ runs: [], history: [], approvals: [] })
+  })
+
+  it('shows the oldest pending approval of an agent on its tile', () => {
+    writeRun(makeRun('r1'))
+    writeAgent(makeAgent('planner', 'r1'))
+    const dir = join(tmpDir, 'runs', 'r1', 'approvals')
+    mkdirSync(dir, { recursive: true })
+    for (const [id, action, requested_at] of [
+      ['a1', 'deploy', '2026-01-01T00:01:00.000Z'],
+      ['a2', 'publish', '2026-01-01T00:05:00.000Z'],
+    ] as const) {
+      writeFileSync(join(dir, `${id}.json`), JSON.stringify({
+        id, run_id: 'r1', agent_id: 'planner', action, summary: action, details: {}, risk: 'medium', status: 'pending', requested_at,
+      }))
+    }
+
+    const tile = buildWebState({ liveTmuxTarget: () => true }).runs[0]!.terminals[0]!
+    expect(tile.attention).toEqual({ reason: 'approval', detail: 'deploy', since: '2026-01-01T00:01:00.000Z', source: 'approval' })
   })
 
   it('groups terminals under their run with monogram and provider color', () => {

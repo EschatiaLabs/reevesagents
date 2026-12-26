@@ -7,6 +7,7 @@
 // docs/flows-design.md): paths print home-shortened and the log detail goes through the secret
 // redactor.
 
+import { usageText } from '../../core/codex-reserve.js'
 import type { Command } from 'commander'
 import type { FlowState } from '../../core/flow.js'
 import { flowPath, readFlow } from '../../core/flow-store.js'
@@ -144,7 +145,8 @@ function printStatus(state: FlowState, path: string): void {
   console.log(`tick      ${tickStateText(readTickStatus())}`)
   console.log(`head      ${head}`)
   console.log(`verdict   ${verdict}  (baseline ${state.claim.verdict_count} in the reviewer pane)`)
-  if (state.pending) {
+  if (state.pending?.usage_hold) console.log('hold      ' + usageText(state.pending.usage_hold))
+  else if (state.pending) {
     console.log(`dispatch  ${state.pending.kind} -> ${state.pending.target} claimed, unsettled (${state.pending.op_id})`)
   }
   // A dispatch nobody confirmed, said out loud: the round has not started, and until block 69 only the journal knew
@@ -213,39 +215,55 @@ function printIncidents(runId: string): void {
 function registerFlowIncidentCommands(flow: Command): void {
   const incidents = flow.command('incidents').description('list and route durable flow incidents')
   incidents.command('list').description('show open incidents with owner, severity, age, count and evidence').requiredOption('--run <id>', 'flow run id or unique prefix').option('--json', 'output JSON').action((options: { run: string, json?: boolean }) => {
-    const runId = resolveFlowRunId(options.run)
-    if (options.json) {
-      console.log(JSON.stringify(incidentListJson(runId), null, 2))
-      return
+    try {
+      const runId = resolveFlowRunId(options.run)
+      if (options.json) {
+        console.log(JSON.stringify(incidentListJson(runId), null, 2))
+        return
+      }
+      printIncidents(runId)
+    } catch (err) {
+      fail(err)
     }
-    printIncidents(runId)
   })
   incidents.command('claim').description('assign an incident to the orchestrator').requiredOption('--run <id>', 'flow run id or unique prefix').requiredOption('--incident <id>', 'incident id or unique prefix').option('--json', 'output JSON').action((options: { run: string, incident: string, json?: boolean }) => {
-    const runId = resolveFlowRunId(options.run)
-    const row = claimFlowIncident(runId, options.incident)
-    if (options.json) {
-      console.log(JSON.stringify(incidentJson(row), null, 2))
-      return
+    try {
+      const runId = resolveFlowRunId(options.run)
+      const row = claimFlowIncident(runId, options.incident)
+      if (options.json) {
+        console.log(JSON.stringify(incidentJson(row), null, 2))
+        return
+      }
+      console.log(`claimed ${row.id} for orchestrator`)
+    } catch (err) {
+      fail(err)
     }
-    console.log(`claimed ${row.id} for orchestrator`)
   })
   incidents.command('ack').description('record responsibility without resolving the incident').requiredOption('--run <id>', 'flow run id or unique prefix').requiredOption('--incident <id>', 'incident id or unique prefix').option('--json', 'output JSON').action((options: { run: string, incident: string, json?: boolean }) => {
-    const runId = resolveFlowRunId(options.run)
-    const row = ackFlowIncident(runId, options.incident)
-    if (options.json) {
-      console.log(JSON.stringify(incidentJson(row), null, 2))
-      return
+    try {
+      const runId = resolveFlowRunId(options.run)
+      const row = ackFlowIncident(runId, options.incident)
+      if (options.json) {
+        console.log(JSON.stringify(incidentJson(row), null, 2))
+        return
+      }
+      console.log(`acknowledged ${row.id}; it remains open until resolved`)
+    } catch (err) {
+      fail(err)
     }
-    console.log(`acknowledged ${row.id}; it remains open until resolved`)
   })
   incidents.command('resolve').description('resolve an incident with a note explaining what changed').requiredOption('--run <id>', 'flow run id or unique prefix').requiredOption('--incident <id>', 'incident id or unique prefix').requiredOption('--note <text>', 'why the incident is resolved').option('--json', 'output JSON').action((options: { run: string, incident: string, note: string, json?: boolean }) => {
-    const runId = resolveFlowRunId(options.run)
-    const row = resolveFlowIncident(runId, options.incident, options.note)
-    if (options.json) {
-      console.log(JSON.stringify(incidentJson(row), null, 2))
-      return
+    try {
+      const runId = resolveFlowRunId(options.run)
+      const row = resolveFlowIncident(runId, options.incident, options.note)
+      if (options.json) {
+        console.log(JSON.stringify(incidentJson(row), null, 2))
+        return
+      }
+      console.log(`resolved ${row.id}: ${row.note ?? ''}`)
+    } catch (err) {
+      fail(err)
     }
-    console.log(`resolved ${row.id}: ${row.note ?? ''}`)
   })
 }
 

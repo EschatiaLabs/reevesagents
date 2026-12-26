@@ -1,5 +1,12 @@
 <p align="center"><a href="https://reevesagents.com/es/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: ejecuta asistentes de programación con IA en equipo"></a></p>
 
+<h1 align="center">El proyecto #1 gratuito y de código abierto para ejecutar una IA desde otra</h1>
+
+<p align="center">
+  Haz que Claude Code, Codex, Kimi, OpenCode, Hermes y otros 22 agentes de programación se ejecuten unos a otros mediante MCP.<br>
+  <b>O ejecútalos en paralelo desde la CLI, la TUI, la Web UI o MCP.</b>
+</p>
+
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dt/reevesagents" alt="descargas totales en npm" /></a>
@@ -46,7 +53,7 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
@@ -58,16 +65,22 @@
 [English](../../README.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · **Español** · [Português](README.pt.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [简体中文](README.zh-Hans.md) · [العربية](README.ar.md)
 
 ReevesAgents es un espacio de trabajo local para CLIs de programación con IA.
-Ejecuta Claude Code, Codex, OpenCode, Hermes, Kimi, DeepSeek, Qwen, Pi, Aider,
+Ejecuta Claude Code, Codex, OpenCode, Hermes, Oh My Hermes (`omh`), Kimi, DeepSeek, Qwen, Pi, Aider,
 Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe,
 Grok Build, Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI,
-GitHub Copilot CLI, Cursor CLI, Rovo Dev CLI y otras CLIs de proveedor lado a
+GitHub Copilot CLI, Cursor CLI, Rovo CLI y otras CLIs de proveedor lado a
 lado en tmux. Puedes usarlo como una CLI, TUI o Web UI normal, o adjuntar su MCP
 opcional para que un agente pueda generar, leer, dirigir y detener al resto.
 
 El inicio de sesión de cada proveedor se queda en su propia CLI. ReevesAgents guarda su estado
 en unos pocos archivos JSON bajo `~/.reeves` y solo se ejecuta mientras lo usas tú o una CLI
 adjunta.
+
+Oh My Hermes (`omh`) abre su propia TUI. El modelo y la política de aprobaciones
+se configuran dentro de OMH. Con OMH, ReevesAgents no pega ninguna tarea inicial
+ni pulsa Enter al arrancar: escribe tú la tarea en el panel, o envíala de forma
+explícita con `reevesagents send <agent-id> "text"` y después
+`reevesagents key <agent-id> enter`.
 
 <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-hero.webp" width="720" alt="Un panel principal con marco dorado unido por finos hilos de oro a ocho paneles de cristal iluminados, uno por cada herramienta del run">
 
@@ -134,9 +147,9 @@ su estado: instalada y con sesión iniciada (en Ollama: accesible). Añade
 <details>
 <summary><strong>Instalación</strong></summary>
 
-ReevesAgents necesita Node.js `22.12+`, tmux `3.0+` y al menos una CLI de
-proveedor compatible, instalada y con la sesión iniciada. Funciona en macOS,
-Linux y WSL.
+ReevesAgents necesita Node.js `22.12+`, tmux `3.0+` en macOS, Linux y WSL, y al menos una CLI de
+proveedor compatible, instalada y con la sesión iniciada. En Windows 10 1809 o posterior funciona
+de forma nativa con el multiplexor integrado winmux, sin tmux.
 
 ```sh
 # Homebrew
@@ -200,6 +213,7 @@ Sin argumentos, se abre la TUI.
 | `agents [run-id]` | Lista los agentes de todos los runs o de uno concreto. |
 | `open <id>` | Salta a la ventana de tmux de un run o de un agente. |
 | `peek <agent-id>` | Muestra la salida reciente de un agente. |
+| `wait <agent-id>` | Espera a que un agente esté inactivo y luego muestra su salida reciente. |
 | `send <agent-id> <text...>` | Pega texto en un agente sin enviarlo. |
 | `key <agent-id> <key>` | Envía `enter`, `escape`, flechas, `tab`, `space`, `backspace` o `ctrl-c`. |
 | `interrupt <agent-id>` | Envía Ctrl-C a un agente. |
@@ -219,9 +233,12 @@ Sin argumentos, se abre la TUI.
 | `mcp` | Inicia el servidor MCP por stdio. Lo ejecutan las CLIs anfitrionas. |
 | `config [key] [value]` | Muestra o cambia los ajustes editables. |
 | `presets` | Lista los presets de run guardados. |
+| `show-preset <name>` | Muestra los agentes configurados en un preset guardado. |
 | `save-preset` | Guarda un run en marcha como preset. |
 | `start-preset` | Inicia un run a partir de un preset. |
 | `delete-preset` | Elimina un preset. |
+| `flow` | Ejecuta el flujo de desarrollo, revisión y corrección de un run (`start`, `status`, `tick`). |
+| `notifications` | Muestra el registro de notificaciones: los eventos recientes, primero los más nuevos (`list`, `read`). |
 | `delete` | Elimina el registro de un agente terminado. Pide confirmación. |
 | `delete-run` | Elimina un run terminado y lo archiva. Pide confirmación. |
 | `history` | Lista los runs archivados. |

@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url'
 import { prepareTuiColorEnv } from './color-env.js'
 import { writeTuiOpenToken } from '../tui/open-token.js'
 import { REEVESAGENTS_VERSION } from '../../version.js'
-import { openTuiSession } from './tui-launcher.js'
+import { launchErrorText, openTuiSession } from './tui-launcher.js'
+import { multiplexerName } from '../../utils/display.js'
 import { shellQuote } from '../../core/provider-launch.js'
 import { registerSpawn, registerAdd, registerRuns, registerReap, registerOpen, registerStop } from './run.js'
 import { registerPeek, registerWait, registerKill, registerSend, registerKey, registerInterrupt, registerDelete, registerAgents } from './agents.js'
@@ -33,7 +34,7 @@ program
   .version(REEVESAGENTS_VERSION)
   .addHelpText('after', `
 First steps:
-  reevesagents doctor        check tmux, Node, and which provider CLIs are installed
+  reevesagents doctor        check ${multiplexerName()}, Node, and which provider CLIs are installed
   reevesagents providers     list provider ids and aliases you can spawn
   reevesagents spawn --help   agent spec syntax and a multi-agent example
 
@@ -129,7 +130,7 @@ function runCli(): void {
         } else {
           process.stderr.write('reevesagents requires tmux. Install tmux (brew install tmux / apt install tmux) or set REEVES_NO_TMUX_WRAPPER=1 to run without it.\n')
         }
-        process.stderr.write(`tmux launch error: ${err instanceof Error ? err.message : String(err)}\n`)
+        process.stderr.write(launchErrorText(err))
         process.exit(1)
       }
     }

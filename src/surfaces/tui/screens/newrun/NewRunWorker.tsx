@@ -15,7 +15,7 @@ import { useWizard } from '../../contexts/WizardContext.js'
 import type { WorkerConfig } from '../../contexts/WizardContext.js'
 import { PROVIDERS, providerSupportsAuthMode, providerSupportsEffort } from '../../../../core/providers.js'
 import { modelDisplayName } from '../../../../core/model-catalog.js'
-import { modelBadgeLabel, modelColor, providerColor, providerDisplayName } from '../../../../utils/display.js'
+import { modelBadgeLabel, modelColor, multiplexerText, providerColor, providerDisplayName } from '../../../../utils/display.js'
 import type { Permissions, Effort, AuthMode, Provider } from '../../../../core/types.js'
 
 const PERMISSIONS_VALUES: Permissions[] = ['ask', 'skip']
@@ -59,7 +59,7 @@ export function NewRunWorker() {
   const fields: Field[] = (() => {
     if (!worker) return []
     const list: Field[] = [
-      { kind: 'text', id: 'nickname', label: 'Nickname', value: worker.nickname, helpText: 'tmux window name; letters, digits, dashes', required: true },
+      { kind: 'text', id: 'nickname', label: 'Nickname', value: worker.nickname, helpText: multiplexerText('tmux window name; letters, digits, dashes'), required: true },
       { kind: 'picker', id: 'provider', label: 'Provider', current: worker.provider, values: PROVIDERS, display: providerDisplayName(worker.provider) },
       {
         kind: 'picker',

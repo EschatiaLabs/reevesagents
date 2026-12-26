@@ -15,7 +15,7 @@
 
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { join, relative, isAbsolute } from 'node:path'
+import { join, relative, isAbsolute, sep } from 'node:path'
 import type { ParsedItem, Plan, PlanDocument } from './plan.js'
 import { parsePlanDocument, planExists, readPlan } from './plan.js'
 import { readFlow, saveFlow } from './flow-store.js'
@@ -84,7 +84,7 @@ function probeDocument(repo: string, sourcePath: string): DocumentProbe {
   if (!wanted || isAbsolute(wanted)) return { ok: false, reason: `the plan document ${displayPath(sourcePath)} is not inside the project` }
   const target = join(repo, wanted)
   const inside = relative(repo, target)
-  if (inside === '' || inside.startsWith('..') || isAbsolute(inside)) {
+  if (inside === '' || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
     return { ok: false, reason: `the plan document ${displayPath(sourcePath)} is not inside the project` }
   }
   try {
@@ -188,8 +188,10 @@ export function markPlanItems(options: MarkPlanOptions): MarkPlanOutcome {
     const sha = git(options.repo, ['rev-parse', 'HEAD']).trim()
     return { ...outcome, marked, sha, failures: outcome.failures }
   } catch (err) {
-    // Nothing was committed, so the file goes back to what it was: a mark that cannot be committed must not leave the
-    // repository dirty behind it.
+    // Nothing was committed, so the document and its index entry go back to what they were: a mark that cannot be
+    // committed must not leave the repository dirty behind it. Only this document is unstaged, so unrelated index state
+    // stays as it was.
+    try { git(options.repo, ['reset', '-q', 'HEAD', '--', target]) } catch { /* the tree is dirty either way; the journal says so */ }
     try { writeFileSync(target, raw, 'utf-8') } catch { /* the tree is dirty either way; the journal says so */ }
     const reason = err instanceof Error ? err.message.split('\n')[0]!.trim() : String(err)
     return {

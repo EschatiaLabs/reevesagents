@@ -46,7 +46,7 @@ const CONFIG_PATHS = {
   junie: '~/.junie/config.json',
   copilot: '~/.copilot',
   cursor: '~/.cursor/cli-config.json',
-  rovo: '~/.rovodev/config.yml',
+  rovo: '~/.rovo/config.yml',
 }
 
 const PROVIDER_LABEL_WIDTH = Math.max(...PROVIDERS.map(provider => providerDisplayName(provider).length))

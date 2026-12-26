@@ -14,7 +14,7 @@ import { killAgent } from '../../../../core/runtime.js'
 import type { AgentRecord } from '../../../../core/types.js'
 
 export function AgentKill() {
-  const { selectedAgentId, pop, resetStack } = useRouter()
+  const { selectedAgentId, setSelectedRunId, setSelectedAgentId, pop, resetStack } = useRouter()
   const { language, t } = useLanguage()
   const [agent] = useState<AgentRecord | null>(() =>
     selectedAgentId ? (() => { try { return findAgent(selectedAgentId) } catch { return null } })() : null
@@ -31,8 +31,14 @@ export function AgentKill() {
       } else {
         const wasLastLiveAgent = listAgents(agent.run_id).filter(item => !item.ended_at).length <= 1
         killAgent(agent.id)
-        if (wasLastLiveAgent) resetStack('RunHistory')
-        else pop()
+        if (wasLastLiveAgent) {
+          // Ending the last live agent archives the run, so drop the selection with it.
+          setSelectedRunId(null)
+          setSelectedAgentId(null)
+          resetStack('RunHistory')
+        } else {
+          pop()
+        }
       }
     }
   }

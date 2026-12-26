@@ -12,7 +12,7 @@ commande et chaque option, tout est recensé dans le [guide en ligne](https://re
   (Claude Code, Codex, Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush,
   Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-  Rovo Dev CLI et d'autres) travaillent côte à côte sur votre machine.
+  Rovo CLI et d'autres) travaillent côte à côte sur votre machine.
 - Un agent peut créer et piloter les autres via MCP. Par exemple, une session
   Claude Code peut faire travailler des agents Codex et Claude Code sur des
   tâches distinctes.
@@ -36,7 +36,7 @@ commande et chaque option, tout est recensé dans le [guide en ligne](https://re
   Codex, OpenCode, Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI,
   Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build,
   Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI,
-  Cursor CLI ou Rovo Dev CLI.
+  Cursor CLI ou Rovo CLI.
 
 ## Outils
 

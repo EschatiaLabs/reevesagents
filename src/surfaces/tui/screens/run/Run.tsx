@@ -7,10 +7,13 @@ import { Frame, frameBodyRows } from '../../components/Frame.js'
 import { Row } from '../../components/Row.js'
 import { Section, SectionEnd } from '../../components/Section.js'
 import { useRouter } from '../../router.js'
+import { agentCountLabel } from '../../utils/agentLabel.js'
 import { colors } from '../../utils/tokens.js'
 import { listAgents, readRun } from '../../../../core/runs.js'
 import { useToast } from '../../contexts/ToastContext.js'
+import { useLanguage } from '../../contexts/LanguageContext.js'
 import { openRunTabs } from '../../../../core/runtime.js'
+import { multiplexerText } from '../../../../utils/display.js'
 import type { RunRecord } from '../../../../core/types.js'
 
 import { flowSectionLines, planAttentionOf } from '../../../../core/flow-view.js'
@@ -29,8 +32,8 @@ const LABELS: Record<RowItem, string> = {
   Back: 'Back',
   '__section__': '',
 }
-const ACTION_LABEL_WIDTH = Math.max(
-  ...Object.values(LABELS).map(label => label.length),
+const actionLabelWidth = (): number => Math.max(
+  ...Object.values(LABELS).map(label => multiplexerText(label).length),
   'Delete Run'.length,
 )
 
@@ -42,6 +45,7 @@ interface SelectableItem {
 export function Run() {
   const { selectedRunId, push, pop } = useRouter()
   const { toast } = useToast()
+  const { t } = useLanguage()
   const { rows: termRows } = useWindowSize()
   const bodyRows = frameBodyRows(termRows, true, true)
   const compactBody = bodyRows <= 8
@@ -178,7 +182,7 @@ export function Run() {
         statusContext="Run not found"
       >
         <Box flexDirection="column">
-          <Text color={colors.text.dim}>Run not found.</Text>
+          <Text color={colors.text.dim}>{t('run.notFound')}</Text>
           <Box marginTop={1}>
             <Row
               selected={selectedIdx === 0}
@@ -193,18 +197,18 @@ export function Run() {
 
   // Inline summary line. Skips empty/default fields. Truncates at terminal width.
   const isRunEnded = run.status === 'ended' || run.ended_at !== null
-  const summaryParts: string[] = []
-  summaryParts.push(`${agents.length} agents`)
+  const agentCount = agentCountLabel(t, agents.length)
+  const summaryParts = [agentCount]
   if (run.tmux_session) summaryParts.push(`session ${run.tmux_session}`)
   summaryParts.push(`workdir ${run.working_dir}`)
   const summaryLine = summaryParts.join(' · ')
 
-  let statusContext = `${run.name} · ${run.status} · ${agents.length} agents`
+  let statusContext = `${run.name} · ${run.status} · ${agentCount}`
   if (selected && selected.action !== '__section__') {
     const actionLabels: Record<string, string> = {
       Agents: 'view agents',
       Output: 'peek across agents',
-      OpenTabs: isRunEnded ? 'run is ended' : 'switch to this run tmux session',
+      OpenTabs: isRunEnded ? 'run is ended' : multiplexerText('switch to this run tmux session'),
       AddWorker: isRunEnded ? 'run is ended' : 'add an agent to this run',
       StopRun: isRunEnded ? 'delete stopped run' : 'stop the run and move it to history',
       Back: 'return to runs',
@@ -240,11 +244,11 @@ export function Run() {
           <Section label={selectedIdx < 4 ? 'Actions' : 'Lifecycle'} />
           {visibleCompactItems.map(({ item, itemIdx }) => {
             const isDisabledAddWorker = item.action === 'AddWorker' && isRunEnded
-            const primary = item.action === 'StopRun' && isRunEnded ? 'Delete Run' : LABELS[item.action]
+            const primary = item.action === 'StopRun' && isRunEnded ? 'Delete Run' : multiplexerText(LABELS[item.action])
             const hints: Record<RowItem, string> = {
-              Agents: `${agents.length} agents`,
+              Agents: agentCount,
               Output: 'peek across all agents',
-              OpenTabs: isRunEnded ? 'run is ended' : 'switch to tmux tabs for this run',
+              OpenTabs: isRunEnded ? 'run is ended' : multiplexerText('switch to tmux tabs for this run'),
               AddWorker: isRunEnded ? 'run is ended' : 'add an agent to this run',
               StopRun: isRunEnded ? 'delete stopped run' : 'stop the run and move it to history',
               Back: 'return to all runs',
@@ -256,7 +260,7 @@ export function Run() {
                 key={item.action}
                 selected={selectedIdx === itemIdx}
                 primary={primary}
-                primaryWidth={ACTION_LABEL_WIDTH}
+                primaryWidth={actionLabelWidth()}
                 hint={hints[item.action]}
                 disabled={isDisabledAddWorker || isDisabledOpenTabs}
                 danger={item.action === 'StopRun'}
@@ -284,12 +288,12 @@ export function Run() {
             }
 
             const isDisabledAddWorker = item.action === 'AddWorker' && isRunEnded
-            const primary = item.action === 'StopRun' && isRunEnded ? 'Delete Run' : LABELS[item.action]
+            const primary = item.action === 'StopRun' && isRunEnded ? 'Delete Run' : multiplexerText(LABELS[item.action])
 
             const hints: Record<RowItem, string> = {
-              Agents: `${agents.length} agents`,
+              Agents: agentCount,
               Output: 'peek across all agents',
-              OpenTabs: isRunEnded ? 'run is ended' : 'switch to tmux tabs for this run',
+              OpenTabs: isRunEnded ? 'run is ended' : multiplexerText('switch to tmux tabs for this run'),
               AddWorker: isRunEnded ? 'run is ended' : 'add an agent to this run',
               StopRun: isRunEnded ? 'delete stopped run' : 'stop the run and move it to history',
               Back: 'return to all runs',
@@ -302,7 +306,7 @@ export function Run() {
                 key={item.action}
                 selected={isSelected}
                 primary={primary}
-                primaryWidth={ACTION_LABEL_WIDTH}
+                primaryWidth={actionLabelWidth()}
                 hint={hints[item.action]}
                 disabled={isDisabledAddWorker || isDisabledOpenTabs}
                 danger={item.action === 'StopRun'}

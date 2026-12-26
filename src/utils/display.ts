@@ -24,6 +24,17 @@ export const PROVIDER_DISPLAY_NAMES = Object.fromEntries(
   PROVIDER_DEFS.map(def => [def.id, def.displayName]),
 ) as Record<Provider, string>
 
+// Native Windows runs the bundled winmux; every other platform runs tmux.
+export function multiplexerName(platform: typeof process.platform = process.platform): 'tmux' | 'winmux' {
+  return platform === 'win32' ? 'winmux' : 'tmux'
+}
+
+// UI text is written with "tmux"; this names the multiplexer the platform really runs.
+export function multiplexerText(text: string, platform: typeof process.platform = process.platform): string {
+  if (multiplexerName(platform) === 'tmux') return text
+  return text.replaceAll('tmux', 'winmux').replaceAll('Tmux', 'Winmux')
+}
+
 export function providerDisplayName(provider: Provider): string {
   return PROVIDER_DISPLAY_NAMES[provider] ?? provider
 }
