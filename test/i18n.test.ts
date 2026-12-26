@@ -104,6 +104,8 @@ const INSIGHTS_KEYS = [
   'web.planStatus_queued', 'web.planStatus_in_work', 'web.planStatus_reviewing', 'web.planStatus_done',
   'web.planStatus_blocked_owner', 'web.planStatus_skipped', 'web.planStatus_missing', 'web.planMissingSince',
   'web.ticksNow', 'web.ticksNext', 'web.ticksNone', 'web.ticksWaiting', 'web.logsCount', 'web.logsLoadOlder',
+  'web.logsKind', 'web.logsAllKinds', 'web.filterByKindLabel',
+  'web.logsSeverity', 'web.logsAllSeverities', 'web.filterBySeverityLabel',
 ]
 
 describe('insights dialog key parity', () => {
@@ -168,6 +170,15 @@ describe('i18n key parity', () => {
         expect(keys[key]).toContain('{{rows}}')
         expect(keys[key]).not.toBe(en[key])
       }
+    }
+  })
+
+  it('keeps both placeholders in each localized pagination label', () => {
+    expect(translate('en', 'common.pageOf', { page: 2, total: 4 })).toBe('page 2 of 4')
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      expect(keys['common.pageOf'], `${code} is missing common.pageOf`).toContain('{{page}}')
+      expect(keys['common.pageOf']).toContain('{{total}}')
+      expect(keys['common.pageOf']).not.toBe(en['common.pageOf'])
     }
   })
 

@@ -6,6 +6,7 @@ import { Frame } from '../../components/Frame.js'
 import { Row } from '../../components/Row.js'
 import { Section, SectionEnd } from '../../components/Section.js'
 import { useRouter } from '../../router.js'
+import { taskStatusLabel } from '../../utils/agentLabel.js'
 import { translatePhrase } from '../../../../i18n/catalog.js'
 import { useLanguage } from '../../contexts/LanguageContext.js'
 import { colors } from '../../utils/tokens.js'
@@ -65,18 +66,24 @@ export function AgentTask() {
     )
   }
 
+  const status = taskStatusLabel(t, agent.task_status)
   return (
     <Frame
       breadcrumb={['ReevesAgents', 'Runs', run.name, 'Agents', agent.nickname, 'Prompt']}
-      meta={[{ label: 'status', value: agent.task_status }]}
+      meta={[{ label: 'status', value: status }]}
       tagline="Read-only view of this agent's initial prompt and current status."
       statusKeys="enter/esc back"
     >
       <Box flexDirection="column">
         <Section label="Prompt" />
         <Row selected={false} primary="Prompt" trailing={agent.task || '(no prompt)'} />
-        <Row selected={false} primary="Status" trailing={agent.task_status} />
-        <Row selected={false} primary="Note" trailing={agent.task_note || '(no note)'} />
+        <Row selected={false} primary="Status" trailing={status} verbatim="trailing" />
+        <Row
+          selected={false}
+          primary="Note"
+          trailing={agent.task_note || '(no note)'}
+          verbatim={agent.task_note ? 'trailing' : undefined}
+        />
         <Row
           selected={false}
           primary="Last seen"
