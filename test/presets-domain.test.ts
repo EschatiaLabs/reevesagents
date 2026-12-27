@@ -126,6 +126,67 @@ describe('listPresets', () => {
   })
 })
 
+describe('stored preset name resolution (issue #764)', () => {
+  it('loads, starts, and deletes a preset whose filename differs from its stored name', async () => {
+    const { existsSync } = await import('node:fs')
+    const { deletePreset, listPresets, loadPreset, presetsDir } = await import('../src/core/store.js')
+    const { startRunFromPreset } = await import('../src/core/runtime.js')
+
+    mkdirSync(presetsDir(), { recursive: true })
+    const filePath = join(presetsDir(), 'legacy-file.json')
+    writeFileSync(filePath, JSON.stringify({
+      name: 'display-name',
+      description: 'stored under another filename',
+      root: slot({ nickname_template: 'lead', provider: 'cc' }),
+      workers: [slot({ nickname_template: 'helper', provider: 'codex' })],
+    }))
+
+    expect(listPresets().map(p => p.name)).toEqual(['display-name'])
+    expect(loadPreset('display-name')?.description).toBe('stored under another filename')
+    expect(loadPreset('legacy-file')).toBeNull()
+
+    const started = startRunFromPreset('display-name', { working_dir: tmpDir }, { driver: new FakeDriver(), available })
+    expect(started.run.preset_name).toBe('display-name')
+    expect(started.agents.map(a => a.nickname)).toEqual(['lead', 'helper'])
+
+    deletePreset('display-name')
+    expect(existsSync(filePath)).toBe(false)
+    expect(loadPreset('display-name')).toBeNull()
+    expect(listPresets()).toEqual([])
+  })
+
+  it('rejects duplicate stored names with a deterministic ambiguity error', async () => {
+    const { existsSync } = await import('node:fs')
+    const { deletePreset, loadPreset, presetsDir } = await import('../src/core/store.js')
+    const { startRunFromPreset } = await import('../src/core/runtime.js')
+
+    mkdirSync(presetsDir(), { recursive: true })
+    const fileB = join(presetsDir(), 'b.json')
+    const fileA = join(presetsDir(), 'a.json')
+    writeFileSync(fileB, JSON.stringify({ name: 'dup', root: slot({}) }))
+    writeFileSync(fileA, JSON.stringify({ name: 'dup', root: slot({}) }))
+
+    const expected = 'ambiguous preset name "dup": matched a.json, b.json'
+    expect(() => loadPreset('dup')).toThrow(expected)
+    expect(() => startRunFromPreset('dup', {}, { driver: new FakeDriver(), available })).toThrow(expected)
+    expect(() => deletePreset('dup')).toThrow(expected)
+    expect(existsSync(fileA)).toBe(true)
+    expect(existsSync(fileB)).toBe(true)
+  })
+
+  it('returns null for missing presets and surfaces non-ENOENT read errors', async () => {
+    const { deletePreset, listPresets, loadPreset, presetsDir } = await import('../src/core/store.js')
+
+    expect(loadPreset('missing')).toBeNull()
+    expect(() => deletePreset('missing')).not.toThrow()
+
+    mkdirSync(join(presetsDir(), 'not-a-file.json'), { recursive: true })
+    expect(() => listPresets()).toThrow(/EISDIR/)
+    expect(() => loadPreset('anything')).toThrow(/EISDIR/)
+    expect(() => deletePreset('anything')).toThrow(/EISDIR/)
+  })
+})
+
 describe('savePresetFromRun', () => {
   it('captures the root and workers into a sanitized preset', async () => {
     const { writeRun, writeAgent } = await import('../src/core/runs.js')

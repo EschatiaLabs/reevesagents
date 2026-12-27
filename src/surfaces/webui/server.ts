@@ -33,7 +33,7 @@ import type { AuthMode, Effort, Permissions } from '../../core/types.js'
 import { loadConfig, setConfigValues, CONFIG_FIELDS } from '../../core/config.js'
 import { isLanguageCode, LANGUAGE_OPTIONS } from '../../i18n/languages.js'
 import { localeCatalog, translatePhrase } from '../../i18n/catalog.js'
-import { listPresets, savePresetFromRun, deletePreset } from '../../core/store.js'
+import { listPresets, loadPreset, savePresetFromRun, deletePreset } from '../../core/store.js'
 import {
   archiveAndRemoveRun,
   autoCleanupRuns,
@@ -543,13 +543,12 @@ function savePresetAction(body: Record<string, unknown>): unknown {
 }
 
 function startPresetAction(name: string): unknown {
-  if (!listPresets().some(preset => preset.name === name)) throw new Error('preset not found')
   const result = startRunFromPreset(name)
   return { run: result.run, agents: result.agents }
 }
 
 function deletePresetAction(name: string): void {
-  if (!listPresets().some(preset => preset.name === name)) throw new Error('preset not found')
+  if (!loadPreset(name)) throw new Error('preset not found')
   deletePreset(name)
 }
 

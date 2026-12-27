@@ -82,7 +82,7 @@ import { sweepAttentionThrottled } from '../../core/attention.js'
 import { runDoctor } from '../../core/doctor.js'
 import { hostStatus, attach, attachAll, detach } from './installer.js'
 import { installSkills, skillsStatus } from '../../core/skills.js'
-import { listPresets, savePresetFromRun, deletePreset } from '../../core/store.js'
+import { listPresets, loadPreset, savePresetFromRun, deletePreset } from '../../core/store.js'
 import { CONFIG_FIELDS, loadConfig, setConfigValues } from '../../core/config.js'
 import {
   createRunApproval,
@@ -766,7 +766,6 @@ const TOOLS: ToolDef[] = [
     },
     handler: (a) => {
       const presetName = asString(a.name)
-      if (!listPresets().some(preset => preset.name === presetName)) return fail(`preset not found: ${presetName}`)
       const result = startRunFromPreset(presetName, {
         name: typeof a.run_name === 'string' ? a.run_name : undefined,
         working_dir: typeof a.working_dir === 'string' ? a.working_dir : undefined,
@@ -784,7 +783,7 @@ const TOOLS: ToolDef[] = [
     },
     handler: (a) => {
       const name = asString(a.name)
-      if (!listPresets().some(preset => preset.name === name)) return fail('preset not found')
+      if (!loadPreset(name)) return fail('preset not found')
       deletePreset(name)
       return ok({ deleted: true, name })
     },
