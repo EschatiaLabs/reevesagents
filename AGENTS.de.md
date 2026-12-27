@@ -34,8 +34,10 @@ Führe es vor dem Spawnen aus, damit ein Run nicht an einer fehlenden CLI scheit
 (unten) entlarvt ein Fenster, das an einem Login-Bildschirm hängt. `reevesagents doctor --json`
 liefert dasselbe als maschinenlesbares JSON.
 
-Voraussetzungen: Node 22.12+, tmux 3.0+ und mindestens eine Provider-CLI, installiert und
-authentifiziert. macOS, Linux oder WSL (natives Windows ist kein Ziel).
+Voraussetzungen: Node 22.12+ und mindestens eine Provider-CLI, installiert und
+authentifiziert. Auf macOS, Linux und WSL brauchst du außerdem tmux 3.0+. Natives
+Windows 10 1809+ läuft stattdessen mit dem integrierten winmux (ConPTY) und braucht
+kein tmux.
 
 ## Installation
 
@@ -199,7 +201,8 @@ Don'ts:
 - Spawne keinen Provider, der fehlt oder abgemeldet ist; im ersten Fall verweigert spawn den
   Start, im zweiten bleibt ein Fenster an einem Login-Prompt hängen, und die Arbeit wird nie erledigt.
 - Führe `stop`, `kill` oder die `delete`-Befehle nicht ohne `--yes` aus; das sind die destruktiven.
-- Ziele nicht auf natives Windows; arbeite in WSL und installiere tmux und die CLIs dort.
+- Installiere kein tmux unter nativem Windows; winmux wird mit reevesagents mitgeliefert.
+  Installiere unter WSL tmux und die CLIs innerhalb von WSL.
 - Füge keine Geheimnisse in `--prompt` oder `send` ein; die Ausgabe wird mitgeschnitten und über `peek` und die Web UI angezeigt.
 
 ## Scripting-Notizen

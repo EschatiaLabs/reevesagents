@@ -19,7 +19,7 @@ reevesagents doctor
 
 它报告 tmux、Node、`~/.reeves` 状态目录，以及哪些提供方 CLI 已安装且兼容（它会检查每个 CLI 的 `--help`）。它测不出 CLI 是否已登录，所以已安装但未登录的 CLI 在这里也会通过。生成智能体前先跑一遍它，运行就不会因为缺少 CLI 而失败；`peek`（见下文）能发现停在登录界面的窗口。`reevesagents doctor --json` 以机器可读的 JSON 返回同样的内容。
 
-要求：Node 22.12+、tmux 3.0+，以及至少一个已安装并完成认证的提供方 CLI。macOS、Linux 或 WSL（原生 Windows 不是目标）。
+要求：Node 22.12+，以及至少一个已安装并完成认证的提供方 CLI。在 macOS、Linux 和 WSL 上还需要 tmux 3.0+。原生 Windows 10 1809+ 使用内置的 winmux（ConPTY），因此不需要 tmux。
 
 ## 安装
 
@@ -153,7 +153,7 @@ reevesagents stop <run-id> --yes
 - 不要 `send` 完就当它执行了；在你 `key <agent-id> enter` 之前，什么都不会提交。
 - 不要生成缺失或未登录的提供方；前者会被 spawn 直接拒绝，后者会留下一个停在登录提示上的窗口，永远不干活。
 - 不要不带 `--yes` 运行 `stop`、`kill` 或各个 `delete` 命令；它们是破坏性命令。
-- 不要在原生 Windows 上运行；请在 WSL 里使用，并在其中装好 tmux 和各个 CLI。
+- 不要在原生 Windows 上安装 tmux；winmux 随 reevesagents 一起提供。在 WSL 中，请在 WSL 内安装 tmux 和各个 CLI。
 - 不要把机密粘贴进 `--prompt` 或 `send`；输出会被捕获，并通过 `peek` 和 Web UI 展示。
 
 ## 脚本化要点

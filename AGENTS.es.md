@@ -38,8 +38,9 @@ falle por una CLI que falta; `peek` (más abajo) detecta una ventana que se qued
 en la pantalla de inicio de sesión. `reevesagents doctor --json` devuelve lo mismo
 como JSON legible por máquina.
 
-Requisitos: Node 22.12+, tmux 3.0+ y al menos una CLI de proveedor instalada y
-autenticada. macOS, Linux o WSL (Windows nativo no es un objetivo).
+Requisitos: Node 22.12+ y al menos una CLI de proveedor instalada y
+autenticada. En macOS, Linux y WSL también necesitas tmux 3.0+. Windows 10
+1809+ nativo usa el winmux (ConPTY) integrado, así que no necesita tmux.
 
 ## Instalar
 
@@ -214,8 +215,8 @@ Qué no hacer:
   sesión que nunca hace el trabajo.
 - No ejecutes `stop`, `kill` ni los comandos `delete` sin `--yes`; esos son los
   destructivos.
-- No apuntes a Windows nativo; ejecuta dentro de WSL con tmux y las CLI
-  instaladas allí.
+- No instales tmux en Windows nativo; winmux viene incluido con reevesagents.
+  En WSL, instala tmux y las CLI dentro de WSL.
 - No pegues secretos en un `--prompt` ni en `send`; la salida se captura y se
   muestra a través de `peek` y la Web UI.
 

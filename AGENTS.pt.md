@@ -37,8 +37,9 @@ criar agentes, para que uma execução não falhe por uma CLI em falta; o `peek`
 (abaixo) apanha uma janela deixada num ecrã de início de sessão.
 `reevesagents doctor --json` devolve o mesmo em JSON legível por máquina.
 
-Requisitos: Node 22.12+, tmux 3.0+ e pelo menos uma CLI de fornecedor instalada
-e autenticada. macOS, Linux ou WSL (o Windows nativo não é um alvo).
+Requisitos: Node 22.12+ e pelo menos uma CLI de fornecedor instalada e
+autenticada. Em macOS, Linux e WSL também precisa de tmux 3.0+. O Windows 10
+1809+ nativo utiliza o winmux (ConPTY) integrado, pelo que não precisa de tmux.
 
 ## Instalar
 
@@ -216,8 +217,8 @@ Não fazer:
   sessão que nunca faz o trabalho.
 - Não execute `stop`, `kill` nem os comandos `delete` sem `--yes`; esses são os
   destrutivos.
-- Não tenha o Windows nativo como alvo; corra dentro do WSL, com o tmux e as
-  CLIs aí instalados.
+- Não instale o tmux no Windows nativo; o winmux vem incluído com o reevesagents.
+  No WSL, instale o tmux e as CLIs dentro do WSL.
 - Não cole segredos num `--prompt` nem num `send`; a saída é capturada e
   mostrada através do `peek` e da Web UI.
 
