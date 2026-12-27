@@ -63,6 +63,17 @@ describe('doctor', () => {
     expect(check.detail).toContain('winmux')
   })
 
+  it('warns on unknown platforms with all supported targets including native Windows', async () => {
+    const { platformSupportCheck } = await import('../src/core/doctor.js')
+    const check = platformSupportCheck('freebsd' as NodeJS.Platform, {}, '')
+    expect(check.status).toBe('warn')
+    expect(check.detail).toContain('macOS')
+    expect(check.detail).toContain('Linux')
+    expect(check.detail).toContain('WSL')
+    expect(check.detail).toContain('native Windows')
+    expect(check.detail).toContain('winmux')
+  })
+
   it('reports Linux and WSL as supported', async () => {
     const { platformSupportCheck } = await import('../src/core/doctor.js')
     expect(platformSupportCheck('linux', {}, 'Linux version').detail).toBe('Linux supported')
