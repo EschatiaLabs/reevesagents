@@ -58,6 +58,8 @@ describe('model catalog', () => {
     expect(MODEL_CATALOG.cursor.models).toEqual(['gpt-5', 'sonnet-4-thinking', 'claude-opus-4-8'])
     expect(MODEL_CATALOG.rovo.models).toEqual([])
     expect(MODEL_CATALOG.agy.models).toEqual([])
+    expect(MODEL_CATALOG.amp.models).toEqual(['anthropic/claude-opus-5-5', 'anthropic/claude-opus-5-6', 'openai/gpt-6.3-astra', 'openai/gpt-6-astra', 'google/gemini-4-neon'])
+    expect(MODEL_CATALOG.auggie.models).toEqual(['sonnet4.6', 'opus4.7', 'sonnet5-high', 'fable-5', 'haiku4.5'])
   })
 
   it('renders an empty model as the provider default label', () => {

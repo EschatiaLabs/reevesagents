@@ -47,6 +47,8 @@ const CONFIG_PATHS = {
   copilot: '~/.copilot',
   cursor: '~/.cursor/cli-config.json',
   rovo: '~/.rovo/config.yml',
+  amp: '~/.config/amp/settings.json',
+  auggie: '~/.augment/settings.json',
 }
 
 const PROVIDER_LABEL_WIDTH = Math.max(...PROVIDERS.map(provider => providerDisplayName(provider).length))

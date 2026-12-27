@@ -317,6 +317,16 @@ describe('cli parity', () => {
       await expect(runCli(['spawn', 'cc:lead', 'deepseek:x'])).rejects.toThrow()
       expect(listRuns()).toHaveLength(0)
     })
+
+    it('spawns amp and auggie with their documented model and effort flags', async () => {
+      wireTmux()
+      await runCli(['spawn', 'amp:lead:anthropic/claude-opus-5-5', 'auggie:w:sonnet4.6', '--effort', 'high', '--json'])
+      const launches = execFileSync.mock.calls
+        .filter(call => tmuxCmdName(call) === 'new-window')
+        .map(call => tmuxCallArgs(call).flatMap(arg => Array.isArray(arg) ? arg : [String(arg)]).join(' '))
+      expect(launches.some(line => line.includes('amp') && line.includes('--effort high') && line.includes('--model anthropic/claude-opus-5-5'))).toBe(true)
+      expect(launches.some(line => line.includes('auggie') && line.includes('--thinking high') && line.includes('--model sonnet4.6'))).toBe(true)
+    })
   })
 
   describe('add command', () => {
@@ -954,6 +964,29 @@ describe('cli parity', () => {
       expect(withModels).toMatch(/^ok\s+cc\s/m)
       expect(withModels).not.toMatch(/^--\s/m)
       expect(withModels.split('\n').some(line => line.startsWith('      '))).toBe(true)
+    })
+
+    it('detects amp and auggie binaries and reports their aliases in JSON and text output', async () => {
+      execFileSync.mockImplementation((file: string, args: string[]) => {
+        if ((file === 'which' || file === 'where') && (args[0] === 'amp' || args[0] === 'auggie')) return `/usr/bin/${args[0]}`
+        throw new Error('which: not found')
+      })
+      const { out: json } = await runCli(['providers', '--json'])
+      const providers = JSON.parse(json) as Array<{ id: string; available: boolean; aliases: string[]; models: string[]; supports_effort: boolean }>
+      const amp = providers.find(p => p.id === 'amp')!
+      const auggie = providers.find(p => p.id === 'auggie')!
+      expect(amp).toMatchObject({ available: true, supports_effort: true })
+      expect(amp.aliases).toEqual(expect.arrayContaining(['amp', 'ampcode', 'sourcegraph amp']))
+      expect(amp.models.length).toBeGreaterThan(0)
+      expect(auggie).toMatchObject({ available: true, supports_effort: true })
+      expect(auggie.aliases).toEqual(expect.arrayContaining(['auggie', 'augment', 'augment code']))
+      expect(auggie.models.length).toBeGreaterThan(0)
+
+      const { out: text } = await runCli(['providers'])
+      const ampLine = text.match(/^ok\s+amp\s.*$/m)![0]
+      expect(ampLine).toMatch(/aliases:.*\bampcode\b/)
+      const auggieLine = text.match(/^ok\s+auggie\s.*$/m)![0]
+      expect(auggieLine).toMatch(/aliases:.*\baugment code\b/)
     })
   })
 

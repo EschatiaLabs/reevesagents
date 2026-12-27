@@ -11,7 +11,7 @@ that lives in the [online user guide](https://reevesagents.com/docs/).
 - A free, local workspace where your AI coding agents (Claude Code, Codex,
   Hermes, Oh My Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code,
   Letta Code, Mistral Vibe, Grok Build, Kiro CLI, Factory Droid, Qoder CLI,
-  Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, Rovo CLI, and more) work
+  Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, Rovo CLI, Amp, Auggie CLI, and more) work
   side by side on your machine.
 - One agent can create and drive the others through the MCP. For example, a
   Claude Code session can run Codex and Claude Code agents on separate tasks.
@@ -32,8 +32,8 @@ that lives in the [online user guide](https://reevesagents.com/docs/).
 - At least one provider CLI installed and logged in: Claude Code, Codex,
   OpenCode, Hermes, Oh My Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
-  Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, or
-  Rovo CLI.
+  Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
+  Rovo CLI, Amp, or Auggie CLI.
 
 ## Tools
 

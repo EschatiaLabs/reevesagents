@@ -42,7 +42,7 @@
   </picture>
 </p>
 
-ReevesAgents is a free, open-source workspace for AI coding agents. It runs Claude Code, Codex, Kimi, OpenCode, Gemini CLI, Antigravity CLI and 21 other coding CLIs side by side, each in its own tmux window, and gives you a terminal UI, a browser UI and a scriptable CLI over the same runs. Attach its MCP server to one CLI and that agent can spawn, read, steer and stop the others. Every CLI keeps its own login, and ReevesAgents keeps its state in a few JSON files under `~/.reeves`.
+ReevesAgents is a free, open-source workspace for AI coding agents. It runs Claude Code, Codex, Kimi, OpenCode, Gemini CLI, Antigravity CLI and 23 other coding CLIs side by side, each in its own tmux window, and gives you a terminal UI, a browser UI and a scriptable CLI over the same runs. Attach its MCP server to one CLI and that agent can spawn, read, steer and stop the others. Every CLI keeps its own login, and ReevesAgents keeps its state in a few JSON files under `~/.reeves`.
 
 <p align="center">
   <a href="https://github.com/EschatiaLabs/reevesagents/graphs/contributors"><img src="https://contrib.rocks/image?repo=EschatiaLabs/reevesagents" alt="Avatars of the people who contributed to ReevesAgents"></a>
@@ -58,7 +58,7 @@ You already use these CLIs, and you are already signed in to them. ReevesAgents 
 
 |  |  |
 |---|---|
-| <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/icons/layers.svg" width="18" height="18" alt=""> **27 CLIs, one workspace** | Claude Code, Codex, Kimi, OpenCode, Hermes, Oh My Hermes, Gemini CLI, Antigravity CLI and [19 more](#supported-clis) start from one command. Each runs as the real CLI in its own tmux window, so agents keep running after you close the UI. |
+| <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/icons/layers.svg" width="18" height="18" alt=""> **29 CLIs, one workspace** | Claude Code, Codex, Kimi, OpenCode, Hermes, Oh My Hermes, Gemini CLI, Antigravity CLI and [21 more](#supported-clis) start from one command. Each runs as the real CLI in its own tmux window, so agents keep running after you close the UI. |
 | <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/icons/network.svg" width="18" height="18" alt=""> **One agent drives the rest** | `reevesagents attach cc` gives Claude Code the MCP tools to spawn, read, steer and stop other agents. Codex, Kimi Code, Qwen Code, Hermes, OpenCode, Grok Build and Antigravity CLI can host it too, and it stays off until you attach it ([details](docs/mcp.md)). |
 | <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/icons/key-round.svg" width="18" height="18" alt=""> **Your logins stay put** | Each CLI signs in the way it always does. ReevesAgents stores no API keys, adds no proxy, and redacts token-like text in tasks, notes and approvals before it writes state. |
 | <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/icons/app-window.svg" width="18" height="18" alt=""> **Four ways in** | A terminal UI, a Web UI with a live pane per agent, a CLI with `--json` output for scripts, and the MCP. All four read and write the same runs. |
@@ -117,7 +117,7 @@ You already use these CLIs, and you are already signed in to them. ReevesAgents 
 **Run a team**
 
 - `reevesagents spawn provider[:nickname[:model]]` starts a run. The first agent leads and the rest join as workers, and `reevesagents add` grows the latest run.
-- Per agent you choose the model, the permission mode (ask first, or skip with each CLI's own bypass flag), reasoning effort for Claude Code, Codex and Antigravity CLI, and extra launch flags.
+- Per agent you choose the model, the permission mode (ask first, or skip with each CLI's own bypass flag), reasoning effort for Claude Code, Codex, Antigravity CLI, Amp and Auggie CLI, and extra launch flags.
 - Presets save a live run and start it again later. Ended runs move to history, and `reap` ends zombie agents and orphan tmux sessions.
 
 **Watch and steer**
@@ -233,6 +233,8 @@ Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work the
 | GitHub Copilot CLI | `copilot` |  |
 | Cursor CLI | `cursor` |  |
 | Rovo CLI | `rovo` |  |
+| Amp | `amp` |  |
+| Auggie CLI | `auggie` |  |
 
 <sub>Antigravity CLI (`agy`) is the successor to Gemini CLI, and `gemini` is being superseded by it; `gemini` stays supported for now. Antigravity has no fixed model catalog: pick any id printed by `agy models` and it is forwarded with `--model`.</sub>
 
@@ -243,6 +245,8 @@ Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work the
 <sub>Oh My Hermes (`omh`) opens its own interactive TUI. Configure its model and approval policy inside OMH; ReevesAgents does not translate model, auth, effort, or permission selections into unsupported OMH flags. Profile and native resume options can be supplied with the existing extra launch flags (`-p work --resume <session-id>`). Initial task delivery is manual: the task stays `queued` with an explanatory note, and ReevesAgents schedules no startup paste, Enter, or screen polling for OMH. Open the pane, complete any session picker, inspect the current draft, then enter the task yourself or explicitly use `reevesagents send <agent-id> "text"` followed by `reevesagents key <agent-id> enter`. These explicit controls remain available; other providers retain their existing startup behavior. Guarded automation is unavailable because OMH has no verified busy detector.</sub>
 
 <sub>`rovo` launches Rovo CLI (`rovo run`), which replaces Rovo Dev CLI (`acli rovodev run`). A machine with only `acli` shows `rovo` as not installed; install Rovo CLI and sign in to it.</sub>
+
+<sub>`amp` launches Amp (`amp`) interactively and forwards `--model` (a `provider/name` id) and `--effort`. `auggie` launches Auggie CLI (`auggie`) interactively and forwards `--model` and `--thinking` (effort; `max` maps to `xhigh`). Amp runs tools without approval prompts in its default setup, and Auggie has no single skip-permissions flag (tool permissions come from its own settings or per-tool `--permission` rules), so `ask` and `skip` add no launch flag for either.</sub>
 
 <sub>The binary on your PATH matches the id, except `claude` (cc), `kiro-cli` (kiro), `qodercli` (qoder) and `cursor-agent` (cursor). `reevesagents providers` shows which of them it finds, with their aliases and suggested models.</sub>
 
