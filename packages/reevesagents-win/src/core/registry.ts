@@ -412,7 +412,8 @@ function defaultIsPidAlive(pid: number): boolean {
 
 // Read an opaque start-time token for `pid` so a reused PID does not masquerade
 // as a live previous MCP server. Mirrors src/core/flow-dispatch-gate.ts on Linux
-// and macOS, and uses PowerShell Get-Process on Windows.
+// and macOS, and uses PowerShell on Windows. Win32_Process also answers for service
+// processes, where Get-Process needs admin rights.
 function defaultProcessStartTime(pid: number): string | null {
   if (!Number.isInteger(pid) || pid <= 0) return null
   if (process.platform === 'win32') {
@@ -420,7 +421,7 @@ function defaultProcessStartTime(pid: number): string | null {
       const out = execFileSync('powershell.exe', [
         '-NoProfile',
         '-Command',
-        `(Get-Process -Id ${pid}).StartTime.ToUniversalTime().ToString('o')`,
+        `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CreationDate.ToUniversalTime().ToString('o')`,
       ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim()
       return out ? `win:${out}` : null
     } catch {
