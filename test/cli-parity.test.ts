@@ -317,6 +317,16 @@ describe('cli parity', () => {
       await expect(runCli(['spawn', 'cc:lead', 'deepseek:x'])).rejects.toThrow()
       expect(listRuns()).toHaveLength(0)
     })
+
+    it('spawns amp and auggie with their documented model and effort flags', async () => {
+      wireTmux()
+      await runCli(['spawn', 'amp:lead:anthropic/claude-opus-5-5', 'auggie:w:sonnet4.6', '--effort', 'high', '--json'])
+      const launches = execFileSync.mock.calls
+        .filter(call => tmuxCmdName(call) === 'new-window')
+        .map(call => tmuxCallArgs(call).flatMap(arg => Array.isArray(arg) ? arg : [String(arg)]).join(' '))
+      expect(launches.some(line => line.includes('amp') && /'?--model'?\s+'?anthropic\/claude-opus-5-5'?/.test(line) && /'?--effort'?\s+'?high'?/.test(line))).toBe(true)
+      expect(launches.some(line => line.includes('auggie') && /'?--thinking'?\s+'?high'?/.test(line) && /'?--model'?\s+'?sonnet4\.6'?/.test(line))).toBe(true)
+    })
   })
 
   describe('add command', () => {
@@ -513,6 +523,43 @@ describe('cli parity', () => {
         cliErr: 'refusing to stop agent without --yes or ALLOW_DESTRUCTIVE=1',
         cliOut: '',
       })
+    })
+  })
+
+  describe('empty ids', () => {
+    // `stop "$RUN" --yes` with RUN unset reaches the CLI as an empty argument.
+    it.each([
+      { args: ['stop', '', '--yes'], error: 'a run id is required' },
+      { args: ['kill', '', '--yes'], error: 'an agent id is required' },
+      { args: ['delete-run', '', '--yes'], error: 'a run id is required' },
+      { args: ['approve', ''], error: 'an approval id is required' },
+      { args: ['deny', ''], error: 'an approval id is required' },
+      { args: ['add', 'codex', '--run', ''], error: 'a run id is required' },
+      { args: ['spawn', 'codex', '--run', ''], error: 'a run id is required' },
+    ])('refuses $args and leaves the only run, agent and approval alone', async ({ args, error }) => {
+      wireTmux()
+      const { writeRun, writeAgent, listRuns, listAgents } = await import('../src/core/runs.js')
+      const { createRunApproval, listRunApprovals } = await import('../src/core/approvals.js')
+      writeRun(makeRun('only'))
+      writeAgent(makeAgent('only-a', 'only'))
+      createRunApproval({ agent_id: 'only-a', action: 'deploy', summary: 'ship it' })
+
+      await expect(runCli(args)).rejects.toMatchObject({ message: 'process.exit(1)', cliErr: error })
+      expect(listRuns().map(run => [run.id, run.status])).toEqual([['only', 'running']])
+      expect(listAgents().map(agent => [agent.id, agent.ended_at])).toEqual([['only-a', null]])
+      expect(listRunApprovals().map(approval => approval.status)).toEqual(['pending'])
+    })
+
+    it('refuses an empty delete-history id and keeps the only record', async () => {
+      const { writeRun, archiveAndRemoveRun, listRunHistory } = await import('../src/core/runs.js')
+      writeRun(makeRun('kept', { status: 'ended', ended_at: '2026-01-01T01:00:00.000Z' }))
+      archiveAndRemoveRun('kept', 'ended')
+
+      await expect(runCli(['delete-history', '', '--yes'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: 'a history id is required',
+      })
+      expect(listRunHistory().map(record => record.id)).toEqual(['kept'])
     })
   })
 
@@ -918,6 +965,29 @@ describe('cli parity', () => {
       expect(withModels).not.toMatch(/^--\s/m)
       expect(withModels.split('\n').some(line => line.startsWith('      '))).toBe(true)
     })
+
+    it('detects amp and auggie binaries and reports their aliases in JSON and text output', async () => {
+      execFileSync.mockImplementation((file: string, args: string[]) => {
+        if ((file === 'which' || file === 'where') && (args[0] === 'amp' || args[0] === 'auggie')) return `/usr/bin/${args[0]}`
+        throw new Error('which: not found')
+      })
+      const { out: json } = await runCli(['providers', '--json'])
+      const providers = JSON.parse(json) as Array<{ id: string; available: boolean; aliases: string[]; models: string[]; supports_effort: boolean }>
+      const amp = providers.find(p => p.id === 'amp')!
+      const auggie = providers.find(p => p.id === 'auggie')!
+      expect(amp).toMatchObject({ available: true, supports_effort: true })
+      expect(amp.aliases).toEqual(expect.arrayContaining(['amp', 'ampcode', 'sourcegraph amp']))
+      expect(amp.models.length).toBeGreaterThan(0)
+      expect(auggie).toMatchObject({ available: true, supports_effort: true })
+      expect(auggie.aliases).toEqual(expect.arrayContaining(['auggie', 'augment', 'augment code']))
+      expect(auggie.models).toEqual([])
+
+      const { out: text } = await runCli(['providers'])
+      const ampLine = text.match(/^ok\s+amp\s.*$/m)![0]
+      expect(ampLine).toMatch(/aliases:.*\bampcode\b/)
+      const auggieLine = text.match(/^ok\s+auggie\s.*$/m)![0]
+      expect(auggieLine).toMatch(/aliases:.*\baugment code\b/)
+    })
   })
 
   describe('tools', () => {
@@ -956,7 +1026,7 @@ describe('cli parity', () => {
 
       const { out } = await runCli(['tools', '--json'])
       const tools = JSON.parse(out) as Array<{ id: string; display_name: string; installed: boolean; state: string; state_means: string; example: string }>
-      expect(tools.map(tool => tool.id)).toEqual(['pplx', 'colab', 'hf', 'ollama'])
+      expect(tools.map(tool => tool.id)).toEqual(['pplx', 'colab', 'firebase', 'hf', 'ollama'])
 
       const hf = tools.find(tool => tool.id === 'hf')!
       expect(hf.display_name).toBe('Hugging Face CLI')
@@ -1243,6 +1313,64 @@ describe('cli parity', () => {
       const removeCall = execFileSync.mock.calls.find(c => c[0] === 'claude' && c[1]?.[1] === 'remove')
       expect(removeCall?.[1]).toEqual(['mcp', 'remove', 'reevesagents'])
     })
+
+    describe('--json', () => {
+      const claude = { key: 'cc', label: 'Claude Code' }
+
+      beforeEach(() => {
+        process.exitCode = undefined
+        execFileSync.mockImplementation((file: string, args: string[]) => {
+          if ((file === 'which' || file === 'where') && args[0] === 'claude') return Buffer.from('/usr/bin/claude\n')
+          if (file === 'claude') return ''
+          throw new Error(`absent: ${file}`)
+        })
+      })
+
+      afterEach(() => {
+        process.exitCode = undefined
+        vi.doUnmock('../src/surfaces/mcp/installer.js')
+      })
+
+      function mockVerify(verify: { ok: boolean; detail: string }) {
+        vi.doMock('../src/surfaces/mcp/installer.js', async importOriginal => ({
+          ...await importOriginal<typeof import('../src/surfaces/mcp/installer.js')>(),
+          verifyServerLaunch: async () => verify,
+        }))
+      }
+
+      it.each([['attach', 'cc', '--json'], ['attach', '--json']])('%s %s prints the host results and the server check', async (...args) => {
+        const verify = { ok: true, detail: 'server started, 8 tools', toolCount: 8 }
+        mockVerify(verify)
+        const { out } = await runCli(args.filter(Boolean))
+        expect(JSON.parse(out)).toEqual({ results: [{ ...claude, ok: true, message: 'attached' }], verify })
+        expect(process.exitCode).toBeUndefined()
+      })
+
+      it('attach exits 1 when the server does not start', async () => {
+        const verify = { ok: false, detail: 'timed out' }
+        mockVerify(verify)
+        const { out } = await runCli(['attach', 'cc', '--json'])
+        expect(JSON.parse(out).verify).toEqual(verify)
+        expect(process.exitCode).toBe(1)
+      })
+
+      it('attach exits 1 when no host is installed', async () => {
+        execFileSync.mockImplementation((file: string) => { throw new Error(`absent: ${file}`) })
+        const { out } = await runCli(['attach', '--json'])
+        expect(JSON.parse(out)).toEqual({ results: [], verify: null })
+        expect(process.exitCode).toBe(1)
+      })
+
+      it('detach prints its result and exits 1 on failure', async () => {
+        const { out } = await runCli(['detach', 'cc', '--json'])
+        expect(JSON.parse(out)).toEqual({ ...claude, ok: true, message: 'detached' })
+        expect(process.exitCode).toBeUndefined()
+
+        const { out: failed } = await runCli(['detach', 'codex', '--json'])
+        expect(JSON.parse(failed)).toMatchObject({ key: 'codex', ok: false })
+        expect(process.exitCode).toBe(1)
+      })
+    })
   })
 
   describe('spawn launch knobs', () => {
@@ -1406,6 +1534,26 @@ describe('cli parity', () => {
       expect(got.trim()).toBe('25')
     })
 
+    it('prints the saved value as JSON when setting with --json', async () => {
+      const { out: number } = await runCli(['config', 'max_agents', '20', '--json'])
+      expect(JSON.parse(number)).toBe(20)
+      const { out: text } = await runCli(['config', 'language', 'tr', '--json'])
+      expect(text).toBe('"tr"')
+      const { out: got } = await runCli(['config', 'language', '--json'])
+      expect(got).toBe(text)
+    })
+
+    it.each([
+      ['max_agents', '0', 'positive integer'],
+      ['bogus', '1', 'unknown config field'],
+    ])('reports a rejected %s on stderr only with --json', async (key, value, message) => {
+      await expect(runCli(['config', key, value, '--json'])).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliOut: '',
+        cliErr: expect.stringContaining(message),
+      })
+    })
+
     it('sets language and rejects invalid input', async () => {
       const { out } = await runCli(['config', 'language', 'tr'])
       expect(out).toMatch(/language = tr/)
@@ -1514,6 +1662,18 @@ describe('cli parity', () => {
         { nickname: 'lead', provider: 'cc', role: 'root' },
         { nickname: 'hand', provider: 'codex', role: 'worker' },
       ])
+    })
+
+    it('prints the saved preset as JSON under save-preset --json matching show-preset --json', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun('pr-json'))
+      writeAgent(makeAgent('pr-json-root', 'pr-json', { role: 'root', nickname: 'lead', provider: 'cc', task: '' }))
+      writeAgent(makeAgent('pr-json-w', 'pr-json', { role: 'worker', nickname: 'hand', provider: 'codex', task: '' }))
+
+      const { out: savedJson } = await runCli(['save-preset', 'pr-json', 'json-saved', 'team', 'desc', '--json'])
+      const parsedSaved = JSON.parse(savedJson)
+      const { out: shownJson } = await runCli(['show-preset', 'json-saved', '--json'])
+      expect(parsedSaved).toEqual(JSON.parse(shownJson))
     })
   })
 
@@ -1731,6 +1891,38 @@ describe('wait and peek option parsing', () => {
   })
 })
 
+describe('wait --run target validation', () => {
+  interface RejectedWithCli { cliErr: string }
+  const captures = (): number => execFileSync.mock.calls.filter(call =>
+    (call as [string, string[]])[0] === 'tmux' && (call as [string, string[]])[1]?.[0] === 'capture-pane').length
+
+  async function expectUsageError(args: string[], message: string): Promise<void> {
+    const before = captures()
+    let caught: Error | null = null
+    try {
+      await runCli(args)
+    } catch (error) {
+      caught = error as Error
+    }
+    expect(caught, `expected ${args.join(' ')} to reject`).not.toBeNull()
+    expect(caught!.message).toContain('process.exit(1)')
+    expect((caught as unknown as RejectedWithCli).cliErr).toContain(message)
+    expect(captures()).toBe(before)   // rejected before any pane work started
+  }
+
+  it('refuses both an agent id and --run', async () => {
+    await expectUsageError(['wait', 'agent-1', '--run', 'rr'], 'either an agent id or --run')
+  })
+
+  it('refuses neither an agent id nor --run', async () => {
+    await expectUsageError(['wait'], 'pass an agent id or --run')
+  })
+
+  it('fails on an unknown run before any wait starts', async () => {
+    await expectUsageError(['wait', '--run', 'ghost'], 'run not found: ghost')
+  })
+})
+
 // `peek --compact` shapes the pane with the same compactText the MCP `read` tool uses.
 describe('peek --compact', () => {
   const pane = ['╭──────╮', 'first', '', '', '', '│      │', 'second', '╰──────╯'].join('\n')
@@ -1759,6 +1951,33 @@ describe('peek --compact', () => {
 
     const { out: compact } = await runCli(['peek', 'rr-root', '--compact', '--json'])
     expect(JSON.parse(compact)).toEqual({ agent_id: 'rr-root', lines: ['first', '', 'second'] })
+  })
+
+  it('exits 1 with the same stderr error in text and --json modes when the pane cannot be read', async () => {
+    const { writeAgent } = await import('../src/core/runs.js')
+    writeAgent(makeAgent('rr-dead', 'rr', { role: 'worker', tmux_pane_id: '%99' }))
+
+    for (const args of [
+      ['peek', 'rr-dead'],
+      ['peek', 'rr-dead', '--json'],
+      ['peek', 'rr-dead', '--json', '--compact'],
+    ]) {
+      await expect(runCli(args)).rejects.toMatchObject({
+        message: 'process.exit(1)',
+        cliErr: 'no output for agent rr-dead',
+        cliOut: '',
+      })
+    }
+  })
+
+  it('still returns empty lines array in --compact --json mode for a readable border-only pane', async () => {
+    const tmux = execFileSync.getMockImplementation()!
+    execFileSync.mockImplementation((file: string, args: string[]) => (
+      tmuxCmdName([file, args]) === 'capture-pane' ? '╭──────╮\n╰──────╯' : tmux(file, args)
+    ))
+
+    const { out } = await runCli(['peek', 'rr-root', '--compact', '--json'])
+    expect(JSON.parse(out)).toEqual({ agent_id: 'rr-root', lines: [] })
   })
 })
 

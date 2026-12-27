@@ -133,20 +133,22 @@ export function applyEscalationDecision(approval: RunApproval, note = ''): Escal
     return { run_id: runId, decision: 'denied' as const, flow_state: closed.state, item_id: itemId }
   })
 
-  // The item follows the flow, outside the runs lock: `mutatePlan` takes it too and is not reentrant.
-  if (itemId && planExists(runId)) {
+  // The item follows the flow, outside the runs lock: `mutatePlan` takes it too and is not reentrant. The outcome names the
+  // item, not the ticket: a stale ticket changed nothing in the flow, so it must not requeue an item whose round is running.
+  const movedId = outcome.item_id
+  if (movedId && planExists(runId)) {
     try {
       mutatePlan(runId, current => {
         if (!current) return { plan: null, value: null }
         if (outcome.decision === 'approved') {
           // `queued`, not `pending`: the engine table forbids `in_work → pending` (an item in flight may only become
           // queued, reviewing or blocked), and `queued` is exactly "has a brief, waiting for the tick to pick it up".
-          return { plan: moveItemByEngine(current, { id: itemId, status: 'queued', now: Date.now() }), value: null }
+          return { plan: moveItemByEngine(current, { id: movedId, status: 'queued', now: Date.now() }), value: null }
         }
         // `in_work → skipped` is not a legal transition, so the item is closed the same way a human would: queued
         // first (the engine's own edge), then skipped with the reason.
-        const requeued = moveItemByEngine(current, { id: itemId, status: 'queued', now: Date.now() })
-        return { plan: moveItemByEngine(requeued, { id: itemId, status: 'skipped', block_reason: 'escalation_denied', now: Date.now() }), value: null }
+        const requeued = moveItemByEngine(current, { id: movedId, status: 'queued', now: Date.now() })
+        return { plan: moveItemByEngine(requeued, { id: movedId, status: 'skipped', block_reason: 'escalation_denied', now: Date.now() }), value: null }
       })
     } catch {
       // The flow decision is what matters; a plan that cannot be moved is reported by the plan commands.

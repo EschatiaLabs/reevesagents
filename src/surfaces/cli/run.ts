@@ -228,7 +228,7 @@ export function registerSpawn(program: Command): void {
         const auth_mode = parseAuthModeOpt(opts.authMode)
         const effort = parseEffortOpt(opts.effort)
         const extra_args = coerceExtraArgs(opts.extraArgs)
-        if (opts.run) {
+        if (opts.run !== undefined) {
           spawnIntoRun(resolveRun(opts.run), parsed, opts, available)
           return
         }
@@ -299,7 +299,7 @@ export function registerAdd(program: Command): void {
         }
         const parsed = agentSpecs.map(parseAgentSpec)
         const available = preflightAvailability(parsed.map(spec => spec.provider))
-        const run = opts.run ? resolveRun(opts.run) : latestActiveRun()
+        const run = opts.run === undefined ? latestActiveRun() : resolveRun(opts.run)
         if (!run) {
           throw new Error('no active workspace to add to. Start one with "reevesagents spawn"')
         }

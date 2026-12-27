@@ -23,6 +23,8 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { PtyAgentRecord, PtyRunHistoryRecord, PtyRunRecord } from './types-win.js'
@@ -142,6 +144,11 @@ function normalizeRole(value: unknown): AgentRole {
 
 function normalizeRun(raw: Record<string, unknown>): PtyRunRecord {
   const id = asString(raw.id)
+  const ownerId = asString(raw.owner_id)
+  const ownerPid = typeof raw.owner_pid === 'number' && Number.isInteger(raw.owner_pid) && raw.owner_pid > 0
+    ? raw.owner_pid
+    : undefined
+  const ownerStartedAt = asString(raw.owner_started_at)
   return {
     id,
     name: asString(raw.name).trim() || fallbackRunName(id),
@@ -150,6 +157,9 @@ function normalizeRun(raw: Record<string, unknown>): PtyRunRecord {
     working_dir: asString(raw.working_dir),
     started_at: asString(raw.started_at, nowIso()),
     ended_at: asNullableString(raw.ended_at),
+    ...(ownerId ? { owner_id: ownerId } : {}),
+    ...(ownerPid !== undefined ? { owner_pid: ownerPid } : {}),
+    ...(ownerStartedAt ? { owner_started_at: ownerStartedAt } : {}),
   }
 }
 
@@ -379,15 +389,107 @@ export function isEnded(run: PtyRunRecord): boolean {
   return isRunEnded(run)
 }
 
-// Reconcile-on-start: every run dir present at boot belongs to a dead prior MCP
-// process whose ConPTYs are gone, so archive it. Live runs go to history as
-// 'stale' (the process that owned them is gone, like a vanished tmux target);
-// any already-ended leftovers go as 'ended'. This is the win analogue of the unix
-// autoCleanupRuns stale sweep, keyed on "previous process is gone" rather than
-// "tmux target is gone".
+export interface SessionOwner {
+  id: string
+  pid: number
+  started_at: string | null
+}
+
+let cachedSelfStartedAt: string | null | undefined
+const sessionOwnerId = randomUUID()
+let isPidAliveCheck: (_pid: number) => boolean = defaultIsPidAlive
+let processStartTimeCheck: (_pid: number) => string | null = defaultProcessStartTime
+
+function defaultIsPidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (err) {
+    return (err as { code?: string }).code === 'EPERM'
+  }
+}
+
+// Read an opaque start-time token for `pid` so a reused PID does not masquerade
+// as a live previous MCP server. Mirrors src/core/flow-dispatch-gate.ts on Linux
+// and macOS, and uses PowerShell on Windows. Win32_Process also answers for service
+// processes, where Get-Process needs admin rights.
+function defaultProcessStartTime(pid: number): string | null {
+  if (!Number.isInteger(pid) || pid <= 0) return null
+  if (process.platform === 'win32') {
+    try {
+      const out = execFileSync('powershell.exe', [
+        '-NoProfile',
+        '-Command',
+        `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CreationDate.ToUniversalTime().ToString('o')`,
+      ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim()
+      return out ? `win:${out}` : null
+    } catch {
+      return null
+    }
+  }
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf-8')
+    const start = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19]
+    if (start && /^\d+$/.test(start)) return `linux:${start}`
+  } catch {
+    // No /proc here: fall through to ps.
+  }
+  try {
+    const out = execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], {
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 2000,
+    }).trim()
+    return out ? `ps:${out}` : null
+  } catch {
+    return null
+  }
+}
+
+export function currentSessionOwner(): SessionOwner {
+  if (cachedSelfStartedAt === undefined) {
+    cachedSelfStartedAt = processStartTimeCheck(process.pid)
+  }
+  return { id: sessionOwnerId, pid: process.pid, started_at: cachedSelfStartedAt }
+}
+
+export function setIsPidAliveForTest(fn: ((_pid: number) => boolean) | null): void {
+  isPidAliveCheck = fn ?? defaultIsPidAlive
+}
+
+export function setProcessStartTimeForTest(fn: ((_pid: number) => string | null) | null): void {
+  processStartTimeCheck = fn ?? defaultProcessStartTime
+  cachedSelfStartedAt = undefined
+}
+
+export function isOwnerAlive(run: PtyRunRecord): boolean {
+  if (typeof run.owner_pid !== 'number' || !isPidAliveCheck(run.owner_pid)) return false
+  if (!run.owner_started_at) return true
+  const current = processStartTimeCheck(run.owner_pid)
+  if (current === null) return true
+  const sameProbe = current.split(':')[0] === run.owner_started_at.split(':')[0]
+  if (!sameProbe) return true
+  return current === run.owner_started_at
+}
+
+export function isOwnedByAnotherLiveSession(
+  run: PtyRunRecord,
+  owner: SessionOwner = currentSessionOwner(),
+): boolean {
+  if (isRunEnded(run)) return false
+  if (!run.owner_id && !run.owner_pid) return false
+  if (run.owner_id && run.owner_id === owner.id) return false
+  return isOwnerAlive(run)
+}
+
+// Reconcile-on-start: archive leftover runs whose owning MCP process is gone
+// (or unrecorded) while preserving active runs owned by another live MCP server.
+// Dead-owner runs go to history as 'stale'; already-ended leftovers go as 'ended'.
 export function reconcileOnStart(): { archived: string[] } {
   const archived: string[] = []
   for (const run of listRunsUnlocked(true)) {
+    if (!isRunEnded(run) && isOwnerAlive(run)) continue
     try {
       const record = archiveAndRemoveRun(run.id, isRunEnded(run) ? 'ended' : 'stale')
       archived.push(record.id)

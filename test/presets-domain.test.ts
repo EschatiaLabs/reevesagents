@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import type { AgentRecord, Provider, RunRecord, PresetSlot } from '../src/core/types.js'
 import { PROVIDERS } from '../src/core/providers.js'
@@ -126,6 +126,116 @@ describe('listPresets', () => {
   })
 })
 
+describe('stored preset name resolution (issue #764)', () => {
+  it('loads, starts, and deletes a preset whose filename differs from its stored name', async () => {
+    const { existsSync } = await import('node:fs')
+    const { deletePreset, listPresets, loadPreset, presetsDir } = await import('../src/core/store.js')
+    const { startRunFromPreset } = await import('../src/core/runtime.js')
+
+    mkdirSync(presetsDir(), { recursive: true })
+    const filePath = join(presetsDir(), 'legacy-file.json')
+    writeFileSync(filePath, JSON.stringify({
+      name: 'display-name',
+      description: 'stored under another filename',
+      root: slot({ nickname_template: 'lead', provider: 'cc' }),
+      workers: [slot({ nickname_template: 'helper', provider: 'codex' })],
+    }))
+
+    expect(listPresets().map(p => p.name)).toEqual(['display-name'])
+    expect(loadPreset('display-name')?.description).toBe('stored under another filename')
+    expect(loadPreset('legacy-file')).toBeNull()
+
+    const started = startRunFromPreset('display-name', { working_dir: tmpDir }, { driver: new FakeDriver(), available })
+    expect(started.run.preset_name).toBe('display-name')
+    expect(started.agents.map(a => a.nickname)).toEqual(['lead', 'helper'])
+
+    deletePreset('display-name')
+    expect(existsSync(filePath)).toBe(false)
+    expect(loadPreset('display-name')).toBeNull()
+    expect(listPresets()).toEqual([])
+  })
+
+  it('rejects duplicate stored names with a deterministic ambiguity error', async () => {
+    const { existsSync } = await import('node:fs')
+    const { deletePreset, loadPreset, presetsDir } = await import('../src/core/store.js')
+    const { startRunFromPreset } = await import('../src/core/runtime.js')
+
+    mkdirSync(presetsDir(), { recursive: true })
+    const fileB = join(presetsDir(), 'b.json')
+    const fileA = join(presetsDir(), 'a.json')
+    writeFileSync(fileB, JSON.stringify({ name: 'dup', root: slot({}) }))
+    writeFileSync(fileA, JSON.stringify({ name: 'dup', root: slot({}) }))
+
+    const expected = 'ambiguous preset name "dup": matched a.json, b.json'
+    expect(() => loadPreset('dup')).toThrow(expected)
+    expect(() => startRunFromPreset('dup', {}, { driver: new FakeDriver(), available })).toThrow(expected)
+    expect(() => deletePreset('dup')).toThrow(expected)
+    expect(existsSync(fileA)).toBe(true)
+    expect(existsSync(fileB)).toBe(true)
+  })
+
+  it('updates the existing file when saving over a preset stored under another filename', async () => {
+    const { existsSync, readdirSync } = await import('node:fs')
+    const { deletePreset, listPresets, loadPreset, presetsDir, savePreset } = await import('../src/core/store.js')
+
+    mkdirSync(presetsDir(), { recursive: true })
+    const originalPath = join(presetsDir(), '01.json')
+    writeFileSync(originalPath, JSON.stringify({
+      name: 'zebra',
+      description: 'original',
+      root: slot({ nickname_template: 'lead', provider: 'cc' }),
+      workers: [],
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:00.000Z',
+    }))
+
+    savePreset({
+      name: 'zebra',
+      description: 'updated',
+      root: slot({ nickname_template: 'lead', provider: 'codex' }),
+      workers: [],
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-02T00:00:00.000Z',
+    })
+
+    expect(readdirSync(presetsDir())).toEqual(['01.json'])
+    expect(loadPreset('zebra')?.description).toBe('updated')
+    expect(loadPreset('zebra')?.root.provider).toBe('codex')
+    expect(listPresets().map(p => p.name)).toEqual(['zebra'])
+
+    deletePreset('zebra')
+    expect(existsSync(originalPath)).toBe(false)
+    expect(loadPreset('zebra')).toBeNull()
+  })
+
+  it('skips unreadable entries in listPresets while surfacing non-ENOENT errors on load and delete', async () => {
+    const { deletePreset, listPresets, loadPreset, presetsDir, savePreset } = await import('../src/core/store.js')
+
+    expect(loadPreset('missing')).toBeNull()
+    expect(() => deletePreset('missing')).not.toThrow()
+
+    mkdirSync(presetsDir(), { recursive: true })
+    writeFileSync(join(presetsDir(), 'good.json'), JSON.stringify({
+      name: 'readable',
+      root: slot({ nickname_template: 'lead', provider: 'cc' }),
+      workers: [],
+    }))
+    mkdirSync(join(presetsDir(), 'not-a-file.json'), { recursive: true })
+
+    expect(listPresets().map(p => p.name)).toEqual(['readable'])
+    expect(() => loadPreset('anything')).toThrow(/EISDIR/)
+    expect(() => deletePreset('anything')).toThrow(/EISDIR/)
+    expect(() => savePreset({
+      name: 'anything',
+      description: '',
+      root: slot({}),
+      workers: [],
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:00.000Z',
+    })).toThrow(/EISDIR/)
+  })
+})
+
 describe('savePresetFromRun', () => {
   it('captures the root and workers into a sanitized preset', async () => {
     const { writeRun, writeAgent } = await import('../src/core/runs.js')
@@ -246,5 +356,58 @@ describe('startRunFromPreset', () => {
   it('throws for an unknown preset', async () => {
     const { startRunFromPreset } = await import('../src/core/runtime.js')
     expect(() => startRunFromPreset('ghost', {}, { driver: new FakeDriver(), available })).toThrow(/preset not found/)
+  })
+
+  it('applies the new base directory to inherited slots while keeping explicit worker overrides (issue #725)', async () => {
+    const { writeRun, writeAgent, listAgents } = await import('../src/core/runs.js')
+    const { savePresetFromRun, loadPreset } = await import('../src/core/store.js')
+    const { startRunFromPreset } = await import('../src/core/runtime.js')
+
+    const sourceDir = join(tmpDir, 'source-project')
+    const workerOverrideDir = join(tmpDir, 'worker-override')
+    const targetDir = join(tmpDir, 'target-project')
+    mkdirSync(sourceDir, { recursive: true })
+    mkdirSync(workerOverrideDir, { recursive: true })
+    mkdirSync(targetDir, { recursive: true })
+
+    writeRun(makeRun('cwd1', { working_dir: sourceDir }))
+    writeAgent(makeAgent('cwd1-root', 'cwd1', {
+      role: 'root',
+      nickname: 'lead',
+      provider: 'cc',
+      working_dir: sourceDir,
+      started_at: '2026-01-01T00:00:01.000Z',
+    }))
+    writeAgent(makeAgent('cwd1-w', 'cwd1', {
+      role: 'worker',
+      nickname: 'worker',
+      provider: 'codex',
+      working_dir: workerOverrideDir,
+      started_at: '2026-01-01T00:00:02.000Z',
+    }))
+
+    const saved = savePresetFromRun('cwd1', 'cwd-inherit')
+    expect(saved.root.working_dir).toBe('')
+    expect(saved.workers[0]!.working_dir).toBe(workerOverrideDir)
+
+    const loaded = loadPreset('cwd-inherit')!
+    expect(loaded.root.working_dir).toBe('')
+    expect(loaded.workers[0]!.working_dir).toBe(workerOverrideDir)
+
+    const driver = new FakeDriver()
+    const result = startRunFromPreset('cwd-inherit', { working_dir: targetDir }, { driver, available })
+    expect(result.run.working_dir).toBe(resolve(targetDir))
+    expect(listAgents(result.run.id).map(agent => [agent.role, agent.working_dir])).toEqual([
+      ['root', resolve(targetDir)],
+      ['worker', resolve(workerOverrideDir)],
+    ])
+
+    const launchDirs = driver.calls
+      .filter(call => call.args[0] === 'new-window')
+      .map(call => {
+        const idx = call.args.indexOf('-c')
+        return idx >= 0 ? call.args[idx + 1] : undefined
+      })
+    expect(launchDirs).toEqual([resolve(targetDir), resolve(workerOverrideDir)])
   })
 })

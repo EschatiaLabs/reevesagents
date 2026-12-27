@@ -65,9 +65,9 @@ describe('tool registry', () => {
     expect(new Set(bins).size).toBe(bins.length)
   })
 
-  it('pins the catalogue: four tools in a stable order', async () => {
+  it('pins the catalogue: five tools in a stable order', async () => {
     const { TOOLS } = await import('../src/core/tool-registry.js')
-    expect(TOOLS).toEqual(['pplx', 'colab', 'hf', 'ollama'])
+    expect(TOOLS).toEqual(['pplx', 'colab', 'firebase', 'hf', 'ollama'])
   })
 
   it('tool colors are unique and distinct from provider and cursor colors', async () => {
@@ -86,6 +86,7 @@ describe('tool registry', () => {
     const { TOOL_REGISTRY } = await import('../src/core/tool-registry.js')
     expect(TOOL_REGISTRY.pplx.authCheckArgs).toBeUndefined() // a real search would spend API credit
     expect(TOOL_REGISTRY.colab.authCheckArgs).toEqual(['--auth=oauth2', 'whoami'])
+    expect(TOOL_REGISTRY.firebase.authCheckArgs).toEqual(['projects:list']) // login:list exits 0 when signed out
     expect(TOOL_REGISTRY.hf.authCheckArgs).toEqual(['auth', 'whoami'])
     expect(TOOL_REGISTRY.ollama.authCheckArgs).toEqual(['list']) // server reachability, not sign-in
     expect(TOOL_REGISTRY.ollama.stateLabel).toBe('reachable')
@@ -114,11 +115,33 @@ describe('tool state', () => {
     spawnSync.mockImplementation(() => ({ status: 0, stdout: 'whoever', stderr: '' }))
     expect(toolState(TOOL_REGISTRY.hf, {}, tmpHome)).toBe('yes')
     expect(toolState(TOOL_REGISTRY.colab, {}, tmpHome)).toBe('yes')
+    expect(toolState(TOOL_REGISTRY.firebase, {}, tmpHome)).toBe('yes')
     spawnSync.mockImplementation(() => ({ status: 1, stdout: '', stderr: '' }))
     expect(toolState(TOOL_REGISTRY.hf, {}, tmpHome)).toBe('no')
     expect(toolState(TOOL_REGISTRY.colab, {}, tmpHome)).toBe('no')
+    expect(toolState(TOOL_REGISTRY.firebase, {}, tmpHome)).toBe('no')
     expect(spawnSync).toHaveBeenCalledWith('hf', ['auth', 'whoami'], expect.objectContaining({ stdio: 'ignore' }))
+    expect(spawnSync).toHaveBeenCalledWith('firebase', ['projects:list'], expect.objectContaining({ stdio: 'ignore' }))
     expect(spawnSync).toHaveBeenCalledWith('colab', ['--auth=oauth2', 'whoami'], expect.objectContaining({ stdio: 'ignore' }))
+  })
+
+  it('authCheckEnv reaches the check command on top of the inherited environment', async () => {
+    const { TOOL_REGISTRY, toolState } = await import('../src/core/tool-registry.js')
+    toolState(TOOL_REGISTRY.firebase, {}, tmpHome)
+    expect(spawnSync).toHaveBeenCalledWith('firebase', ['projects:list'], expect.objectContaining({
+      env: { ...process.env, METADATA_SERVER_DETECTION: 'none' },
+    }))
+    spawnSync.mockClear()
+    toolState(TOOL_REGISTRY.hf, {}, tmpHome)
+    expect(spawnSync).toHaveBeenCalledWith('hf', ['auth', 'whoami'], expect.not.objectContaining({ env: expect.anything() }))
+  })
+
+  it('authCheckTimeoutMs replaces the default limit for that tool only', async () => {
+    const { TOOL_REGISTRY, toolState } = await import('../src/core/tool-registry.js')
+    toolState(TOOL_REGISTRY.firebase, {}, tmpHome)
+    expect(spawnSync).toHaveBeenCalledWith('firebase', ['projects:list'], expect.objectContaining({ timeout: 10_000 }))
+    toolState(TOOL_REGISTRY.hf, {}, tmpHome)
+    expect(spawnSync).toHaveBeenCalledWith('hf', ['auth', 'whoami'], expect.objectContaining({ timeout: 3000 }))
   })
 
   it('a probe that cannot run (timeout, missing binary) is unknown', async () => {
@@ -256,6 +279,6 @@ describe('detectToolStatuses', () => {
   it('runs the auth probe only for tools that declare one', async () => {
     const { detectToolStatuses } = await import('../src/core/tool-registry.js')
     detectToolStatuses({}, tmpHome)
-    expect(spawnSync).toHaveBeenCalledTimes(3) // colab, hf, ollama; pplx has no command probe
+    expect(spawnSync).toHaveBeenCalledTimes(4) // colab, firebase, hf, ollama; pplx has no command probe
   })
 })

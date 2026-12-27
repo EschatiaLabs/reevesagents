@@ -6,6 +6,7 @@ import { Frame, frameBodyRows } from '../../components/Frame.js'
 import { Row } from '../../components/Row.js'
 import { Section, SectionEnd } from '../../components/Section.js'
 import { useRouter } from '../../router.js'
+import { taskStatusLabel } from '../../utils/agentLabel.js'
 import { colors } from '../../utils/tokens.js'
 import { modelBadgeLabel, modelColor, multiplexerText, providerColor, providerDisplayName } from '../../../../utils/display.js'
 import { findAgent, listAgents, readRun } from '../../../../core/runs.js'
@@ -189,7 +190,8 @@ export function AgentDetail() {
   const isRootLocked = agent.role === 'root' && liveAgents.length > 1
   const agentLifecycleHint = isRootLocked ? 'stop workers first' : isAgentEnded ? 'delete stopped agent' : 'stop this agent'
 
-  let statusContext = `${agent.nickname} · ${providerLabel} · ${agent.task_status}`
+  const status = taskStatusLabel(t, agent.task_status)
+  let statusContext = `${agent.nickname} · ${providerLabel} · ${status}`
   if (selected && selected.action !== '__section__') {
     const actionLabels: Record<RowItem, string> = {
       Output: 'view recent output',
@@ -207,7 +209,7 @@ export function AgentDetail() {
       breadcrumb={['ReevesAgents', 'Runs', run.name, 'Agents', agent.nickname]}
       meta={[
         { label: 'provider', value: providerLabel },
-        { label: 'status', value: agent.task_status },
+        { label: 'status', value: status },
       ]}
       tagline={t('agentDetail.tagline', { provider: providerLabel, name: run.name })}
       statusContext={statusContext}

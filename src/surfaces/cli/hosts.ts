@@ -30,9 +30,16 @@ export function registerAttach(program: Command): void {
     .description('attach the reevesagents MCP to one CLI, or all installed when omitted')
     .option('--force', 'rewrite the registration even if already attached (upgrades an old launcher)')
     .addOption(new Option('--tools <set>', 'tool set the registered server advertises (default: full)').choices(['core', 'full']))
-    .action(async (cli: string | undefined, opts: { force?: boolean; tools?: ToolSet }) => {
+    .option('--json', 'output JSON')
+    .action(async (cli: string | undefined, opts: { force?: boolean; tools?: ToolSet; json?: boolean }) => {
       try {
         const results = cli ? [attach(cli, opts.force, opts.tools)] : attachAll(opts.force, opts.tools)
+        if (opts.json) {
+          const verify = results.some(result => result.ok) ? await verifyServerLaunch(resolveLaunchCmd(undefined, opts.tools)) : null
+          console.log(JSON.stringify({ results, verify }, null, 2))
+          if (!verify?.ok) process.exitCode = 1
+          return
+        }
         if (results.length === 0) {
           console.log('no MCP-capable CLI is installed here.')
           console.log('Install a host CLI (for example Claude Code or Codex) and sign in, then run "reevesagents attach" again.')
@@ -69,10 +76,12 @@ export function registerDetach(program: Command): void {
   program
     .command('detach <cli>')
     .description('detach the reevesagents MCP from one CLI')
-    .action((cli: string) => {
+    .option('--json', 'output JSON')
+    .action((cli: string, opts) => {
       try {
         const result = detach(cli)
-        console.log(`${(result.ok ? 'ok' : '--').padEnd(3)} ${result.key.padEnd(10)} ${result.message}`)
+        if (opts.json) console.log(JSON.stringify(result, null, 2))
+        else console.log(`${(result.ok ? 'ok' : '--').padEnd(3)} ${result.key.padEnd(10)} ${result.message}`)
         if (!result.ok) process.exitCode = 1
       } catch (err) {
         console.error(err instanceof Error ? err.message : String(err))

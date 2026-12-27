@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { tmpdir, homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { mkdirSync, rmSync } from 'node:fs'
 import { randomInt } from 'node:crypto'
 
@@ -46,6 +46,17 @@ describe('spawn working directory resolution', () => {
   })
 
   describe('resolveWorkingDir', () => {
+    it('returns an absolute path for an existing relative directory', async () => {
+      const { resolveWorkingDir } = await import('../src/core/provider-launch.js')
+      const dir = join(tmpdir(), `spawn-relative-${randomInt(0, 1e9)}`)
+      mkdirSync(dir)
+      try {
+        expect(resolveWorkingDir(relative(process.cwd(), dir), '/fallback')).toBe(dir)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+
     it('returns fallback when requested is undefined', async () => {
       const { resolveWorkingDir } = await import('../src/core/provider-launch.js')
       expect(resolveWorkingDir(undefined, '/fallback')).toBe('/fallback')

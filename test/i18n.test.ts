@@ -104,6 +104,8 @@ const INSIGHTS_KEYS = [
   'web.planStatus_queued', 'web.planStatus_in_work', 'web.planStatus_reviewing', 'web.planStatus_done',
   'web.planStatus_blocked_owner', 'web.planStatus_skipped', 'web.planStatus_missing', 'web.planMissingSince',
   'web.ticksNow', 'web.ticksNext', 'web.ticksNone', 'web.ticksWaiting', 'web.logsCount', 'web.logsLoadOlder',
+  'web.logsKind', 'web.logsAllKinds', 'web.filterByKindLabel',
+  'web.logsSeverity', 'web.logsAllSeverities', 'web.filterBySeverityLabel',
 ]
 
 describe('insights dialog key parity', () => {
@@ -134,6 +136,24 @@ describe('insights dialog key parity', () => {
   })
 })
 
+describe('shortcut help key parity', () => {
+  const SHORTCUT_KEYS = [
+    'web.shortcutHelpTitle', 'web.shortcutPreviousNext', 'web.shortcutOpen', 'web.shortcutExitTerminal',
+  ] as const
+
+  it('defines every shortcut help key in all nine translated locales', () => {
+    for (const key of SHORTCUT_KEYS) {
+      expect((en as Record<string, string>)[key], `en is missing ${key}`).toBeTruthy()
+    }
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      for (const key of SHORTCUT_KEYS) {
+        expect(keys[key], `${code} is missing ${key}`).toBeTruthy()
+        expect(keys[key], `${code}.${key} still holds the English source`).not.toBe((en as Record<string, string>)[key])
+      }
+    }
+  })
+})
+
 describe('i18n key parity', () => {
   // A locale may legitimately spell a word exactly as English does; it is listed here with the
   // reason instead of weakening the rule for every key.
@@ -150,6 +170,15 @@ describe('i18n key parity', () => {
         expect(keys[key]).toContain('{{rows}}')
         expect(keys[key]).not.toBe(en[key])
       }
+    }
+  })
+
+  it('keeps both placeholders in each localized pagination label', () => {
+    expect(translate('en', 'common.pageOf', { page: 2, total: 4 })).toBe('page 2 of 4')
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      expect(keys['common.pageOf'], `${code} is missing common.pageOf`).toContain('{{page}}')
+      expect(keys['common.pageOf']).toContain('{{total}}')
+      expect(keys['common.pageOf']).not.toBe(en['common.pageOf'])
     }
   })
 
@@ -178,6 +207,19 @@ describe('i18n key parity', () => {
       expect(badge).not.toContain('{{')
       // The bare form drops the ratio, not the language.
       expect(translate(option.code, 'flow.badge.status', { status: 'review' })).toContain('review')
+    }
+  })
+})
+
+describe('usage hold placeholders', () => {
+  it('keeps the same placeholders in every locale', () => {
+    const placeholders = (text: string) => (text.match(/\{\{\w+\}\}/g) ?? []).sort()
+    const holdKeys = (Object.keys(en) as TranslationKey[]).filter(key => key.startsWith('flow.hold.'))
+    expect(holdKeys).toHaveLength(5)
+    for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+      for (const key of holdKeys) {
+        expect(placeholders(keys[key] ?? ''), `${code}.${key}`).toEqual(placeholders(en[key]))
+      }
     }
   })
 })
@@ -289,6 +331,22 @@ describe('TUI phrase parity', () => {
     'Checks',
   ]
 
+  it('defines every fixed hint on the Agent Detail and Agent Output screens in every translated locale', () => {
+    const hints = [
+      'view recent output', 'view initial prompt and status', 'switch to this agent window',
+      'agent has ended', 'no tmux window', 'fetch output now',
+      'live peek of the tmux pane', 'no output', 'initial prompt and status', 'switch tmux to this agent window',
+      'stop this agent', 'stop workers first', 'delete stopped agent',
+      'return to agents list', 'return to agent detail',
+    ]
+    for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {
+      for (const hint of hints) {
+        expect(phrases[hint], `${code} is missing "${hint}"`).toBeTruthy()
+        expect(phrases[hint], `${code} "${hint}" still holds the English source`).not.toBe(hint)
+      }
+    }
+  })
+
   it('defines the launch flags field, status hints and section titles in every translated locale', () => {
     for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {
       for (const phrase of NEW_RUN_AND_STATUS_PHRASES) {
@@ -334,6 +392,50 @@ describe('TUI phrase parity', () => {
       for (const key of ['web.themeDark', 'web.themeLight'] as const) {
         expect(keys[key], `${code} is missing ${key}`).toBeTruthy()
         expect(keys[key], `${code}.${key} still holds the English source`).not.toBe(en[key])
+      }
+    }
+  })
+
+  it('defines the fallback TUI labels in every non-English locale and keeps English unchanged', () => {
+    const fallbackPhrases = [
+      'Provider default',
+      '(no prompt)',
+      '(no note)',
+      '(no prompt set)',
+      'ReevesAgents reference',
+    ] as const
+    for (const phrase of fallbackPhrases) {
+      expect(translatePhrase('en', phrase)).toBe(phrase)
+      for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {
+        expect(phrases[phrase], `${code} is missing "${phrase}"`).toBeTruthy()
+        expect(phrases[phrase], `${code} still holds English for "${phrase}"`).not.toBe(phrase)
+        expect(translatePhrase(code as LanguageCode, phrase)).toBe(phrases[phrase])
+      }
+    }
+  })
+
+  it('defines the preset description labels and save hints in every translated locale', () => {
+    for (const key of ['web.presetDescriptionLabel', 'web.presetDescriptionPlaceholder'] as const) {
+      expect((en as Record<string, string>)[key], `en is missing ${key}`).toBeTruthy()
+      for (const [code, keys] of Object.entries(LOCALE_KEYS)) {
+        expect(keys[key], `${code} is missing ${key}`).toBeTruthy()
+        expect(keys[key], `${code}.${key} still holds the English source`).not.toBe((en as Record<string, string>)[key])
+      }
+    }
+    const savePhrases = [
+      'Description',
+      'letters, digits, dashes · enter next · esc cancel',
+      'optional description · enter save · esc back',
+      'enter next · esc cancel',
+      'enter save · esc back',
+    ] as const
+    // French spells "Description" identically to English.
+    const samePhraseAsEnglish = new Set(['fr.Description'])
+    for (const phrase of savePhrases) {
+      for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {
+        expect(phrases[phrase], `${code} is missing "${phrase}"`).toBeTruthy()
+        if (samePhraseAsEnglish.has(`${code}.${phrase}`)) continue
+        expect(phrases[phrase], `${code} still holds English for "${phrase}"`).not.toBe(phrase)
       }
     }
   })

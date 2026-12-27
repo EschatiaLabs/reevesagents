@@ -9,9 +9,9 @@ that lives in the [online user guide](https://reevesagents.com/docs/).
 ## What ReevesAgents is
 
 - A free, local workspace where your AI coding agents (Claude Code, Codex,
-  Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code,
+  Hermes, Oh My Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code,
   Letta Code, Mistral Vibe, Grok Build, Kiro CLI, Factory Droid, Qoder CLI,
-  Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, Rovo Dev CLI, and more) work
+  Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, Rovo CLI, Amp, Auggie CLI, and more) work
   side by side on your machine.
 - One agent can create and drive the others through the MCP. For example, a
   Claude Code session can run Codex and Claude Code agents on separate tasks.
@@ -30,21 +30,25 @@ that lives in the [online user guide](https://reevesagents.com/docs/).
 - Node.js 22.12 or newer.
 - tmux 3.0 or newer (not needed on native Windows; winmux ships with reevesagents).
 - At least one provider CLI installed and logged in: Claude Code, Codex,
-  OpenCode, Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
+  OpenCode, Hermes, Oh My Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
-  Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, or
-  Rovo Dev CLI.
+  Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
+  Rovo CLI, Amp, or Auggie CLI.
 
 ## Tools
 
-- Four tools sit next to the coding CLIs: Perplexity CLI (web search),
-  Google Colab CLI (CPU, GPU and TPU runtimes), Hugging Face CLI (models and
-  datasets on the Hub) and Ollama (local and cloud models). Agents run them from
-  their own shell.
+- Five tools sit next to the coding CLIs: Perplexity CLI (web search),
+  Google Colab CLI (CPU, GPU and TPU runtimes), Firebase CLI (web app hosting),
+  Hugging Face CLI (models and datasets on the Hub) and Ollama (local and cloud
+  models). Agents run them from their own shell.
 - `reevesagents tools` shows which of them are installed and whether you are
   signed in (for Ollama: whether the server answers), with a purpose and an
   example command for each. Add `--json` for scripts.
 - An agent with the MCP attached calls `list_tools` to get the same list.
+- Firebase setup, once: `npm install -g firebase-tools`, then `firebase login`, then
+  `firebase init hosting` in the project folder. After that you can ask any agent to
+  put the app online, and it gives you a preview link from Firebase Hosting. The link
+  is public and expires after 7 days with the example command.
 
 ## Install and check
 
@@ -157,6 +161,9 @@ exported for typed callers.
 - Wait for an agent to finish instead of polling it: `reevesagents wait <agent> --timeout 300`
   blocks until the pane is idle, then prints the last lines once. Exit codes: 0 idle, 1 timeout,
   2 the provider has no verified busy signal, 3 the agent or its pane is gone.
+  `reevesagents wait --run <run> --timeout 300` does the same for a whole run: every live agent
+  under one shared deadline, and the worst exit code wins. Add `--json` for scripts (with `--run`
+  it is an array of `{ agent_id, state, lines }`, one object per agent).
 - Jump into an agent's tmux pane: `reevesagents open <agent>`.
   Inside the pane, press `Ctrl-b` and then a key. On native Windows, `open` attaches through
   winmux, which reads these keys itself; tmux uses the same defaults on macOS, Linux and WSL.
@@ -287,8 +294,8 @@ human is highlighted with the same warning colour as a stale run.
 ### What you see in the Web UI
 
 The **Logs** button in the header (right after About) opens the notification journal: time, run, agent and what was
-reported, with a run filter and "Unread only", plus *Mark all read*. It refreshes itself from the live stream, so there
-is nothing to reload.
+reported, with filters for run, kind and severity and "Unread only", plus *Mark all read*. It refreshes itself from the
+live stream, so there is nothing to reload.
 
 The plan icon on a run card, drawn only when the run has a plan or spec-queue work items, opens that run's plan: a
 `done/total` bar, a *waiting for you* block (items without a brief, blocked items), the items in document order with
@@ -305,20 +312,23 @@ Every run that starts, every approval that waits for you, every flow that escala
 closes or blocks is written to `~/.reeves/notifications.jsonl` (append-only, `0600`, rotated at 2000 events or
 2 MiB and trimmed to the newest 1500 / 1.5 MiB). Read it without a browser:
 
-- `reevesagents notifications list [--run <id>] [--unread] [--limit N] [--before <seq>] [--json]` — newest first; `*` marks unread; `--before` pages to older events (exclusive seq).
-- `reevesagents notifications read [--seq N]` — move the watermark (monotonic; it never goes back).
+- `reevesagents notifications list [--run <id>] [--unread] [--kind <kind>] [--severity <level>] [--limit N] [--before <seq>] [--json]`
+  lists events newest first. An asterisk marks unread events. `--before` pages to older events, excluding the given
+  sequence number. Repeat `--kind` or `--severity` to match multiple values. Severity can be `info`, `warn`, or `error`.
+- `reevesagents notifications read [--seq N] [--json]` marks events read through `N` (defaulting to all current events).
+  The watermark only moves forward. With `--json`, the result includes `read_seq`, `changed`, and the notification `summary`.
 
 `kind` says what happened (`run.created`, `run.stopped`, `run.archived`, `agent.needs_human`, `agent.failed`,
-`agent.finished`, `probe.failed`, `flow.escalated`, `flow.review_timeout`, `plan.item_done`, `plan.item_blocked`,
-`plan.item_needs_brief`, `external`) and `severity` says whether it needs you now: `error` — something failed, `warn` — a human is
-required, `info` — progress. The two flow kinds and the three plan kinds are product-only: the ingest route refuses
-them, and it always stores an ingested event as `source: external`, so a supervisor cannot fake "a human is
-required".
+`agent.finished`, `probe.failed`, `flow.escalated`, `flow.review_timeout`, `flow.usage_hold`, `plan.item_done`,
+`plan.item_blocked`, `plan.item_needs_brief`, `plan.item_marked`, `external`) and `severity` says whether it needs you now:
+`error`: something failed, `warn`: a human is required, `info`: progress. The three flow kinds and four plan kinds are
+product-only: the ingest route refuses them, and it always stores an ingested event as `source: external`, so a
+supervisor cannot fake "a human is required".
 
 Read the journal from the CLI above, from `GET /api/notifications` or `GET /api/state` (which
 carries `{latest_seq, unread, latest_ts}`), or select **Logs** in the Web UI. The dialog lets you
-filter by run, show unread entries only, or mark all entries read. When an agent card has unread
-news, `agent_pulse_ms` controls how long it pulses from the notification's timestamp.
+filter by run, kind and severity, show unread entries only, or mark all entries read. When an agent card has unread news,
+`agent_pulse_ms` controls how long it pulses from the notification's timestamp.
 Set it to `0` to turn off the pulse.
 
 ### When the flow escalates

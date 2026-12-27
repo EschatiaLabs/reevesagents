@@ -21,6 +21,7 @@ import { flowPath, readFlow } from '../../core/flow-store.js'
 import { readTickStatus, systemdTimerState } from '../../core/tick-status.js'
 import {
   NotificationError, appendNotification, markNotificationsRead, notificationSummary, readNotifications,
+  type NotificationKind, type NotificationSeverity,
 } from '../../core/notifications.js'
 import { placeholderPage } from './client-shell.js'
 import { archivedTarget } from '../../core/history-terminal.js'
@@ -32,7 +33,7 @@ import type { AuthMode, Effort, Permissions } from '../../core/types.js'
 import { loadConfig, setConfigValues, CONFIG_FIELDS } from '../../core/config.js'
 import { isLanguageCode, LANGUAGE_OPTIONS } from '../../i18n/languages.js'
 import { localeCatalog, translatePhrase } from '../../i18n/catalog.js'
-import { listPresets, savePresetFromRun, deletePreset } from '../../core/store.js'
+import { listPresets, loadPreset, savePresetFromRun, deletePreset } from '../../core/store.js'
 import {
   archiveAndRemoveRun,
   autoCleanupRuns,
@@ -52,6 +53,7 @@ import {
   attach as attachMcpHost,
   detach as detachMcpHost,
   attachAll as attachAllMcpHosts,
+  resolveLaunchCmd,
   verifyServerLaunch,
 } from '../mcp/installer.js'
 import type { ToolSet } from '../mcp/server.js'
@@ -497,7 +499,7 @@ async function attachAllMcpHostsAction(body: Record<string, unknown> = {}): Prom
   const tools = parseMcpToolSet(body.tools)
   const force = body.force === true || body.tools !== undefined
   const results = attachAllMcpHosts(force, tools)
-  const verify = await verifyServerLaunch()
+  const verify = await verifyServerLaunch(resolveLaunchCmd(undefined, tools))
   return { results, hosts: mcpHostStatus(), verify }
 }
 
@@ -541,13 +543,12 @@ function savePresetAction(body: Record<string, unknown>): unknown {
 }
 
 function startPresetAction(name: string): unknown {
-  if (!listPresets().some(preset => preset.name === name)) throw new Error('preset not found')
   const result = startRunFromPreset(name)
   return { run: result.run, agents: result.agents }
 }
 
 function deletePresetAction(name: string): void {
-  if (!listPresets().some(preset => preset.name === name)) throw new Error('preset not found')
+  if (!loadPreset(name)) throw new Error('preset not found')
   deletePreset(name)
 }
 
@@ -803,12 +804,16 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse, ctx: Req
       sendJson(res, 200, readNotifications({
         limit,
         run: query.get('run') ?? undefined,
+        // Checked by `readNotifications`, which names the accepted values.
+        kind: query.get('kind') as NotificationKind | undefined,
+        severity: query.get('severity') as NotificationSeverity | undefined,
         since,
         before: rawBefore === undefined ? undefined : Number(rawBefore),
         unread: query.get('unread') === '1' || query.get('unread') === 'true',
       }))
     } catch (err) {
-      sendJson(res, 500, { error: errMessage(err) })
+      const invalid = err instanceof NotificationError && err.code === 'invalid'
+      sendJson(res, invalid ? 400 : 500, { error: errMessage(err) })
     }
     return
   }

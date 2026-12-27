@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { NOTIFICATION_KINDS, NOTIFICATION_SEVERITIES } from '../../src/core/notifications.js'
 
 const clientRoot = join(process.cwd(), 'src/surfaces/webui/client')
 
@@ -161,6 +162,9 @@ describe('web client create flow', () => {
     expect(html).toContain('id="presets-list"')
     expect(html).toContain('<label class="field-label" for="preset-name-input">Save current run</label>')
     expect(html).toContain('<input id="preset-name-input"')
+    expect(html).toContain('<input id="preset-description-input"')
+    expect(html).toContain('placeholder="description (optional)"')
+    expect(html).toContain('aria-label="preset description"')
 
     expect(js).toContain('auth_mode: el.fAuthMode.value')
     expect(js).toContain('effort: el.fEffort.value')
@@ -174,6 +178,10 @@ describe('web client create flow', () => {
     expect(js).toContain('function renderPresets(presets)')
     expect(js).toContain('function savePreset()')
     expect(js).toContain("document.querySelector('#preset-save-field .field-label').textContent = t('web.saveCurrentRun')")
+    expect(js).toContain("el.presetDescriptionInput.placeholder = t('web.presetDescriptionPlaceholder')")
+    expect(js).toContain("el.presetDescriptionInput.setAttribute('aria-label', t('web.presetDescriptionLabel'))")
+    expect(js).toContain('const description = el.presetDescriptionInput.value.trim()')
+    expect(js).toContain("api('POST', '/api/presets/save', { run_id: runId, name, description })")
     expect(js).toContain("api('GET', '/api/presets')")
     expect(js).toContain("api('POST', '/api/presets/save'")
     expect(js).toContain("api('POST', `/api/presets/${encodeURIComponent(name)}/start`")
@@ -247,6 +255,15 @@ describe('insights dialog (Plan + Logs) and the card pulse', () => {
     expect(html).toContain('id="plan-empty"')
     expect(js).toContain('function renderPlan(')
     expect(js).toContain('function showPlanDetail(')
+  })
+
+  it('offers every notification kind and severity in the Logs filters, and an unfiltered choice', () => {
+    const values = (id: string) => {
+      const options = new RegExp(`<select id="${id}"[^>]*>([\\s\\S]*?)</select>`).exec(html)![1]!
+      return [...options.matchAll(/<option value="([^"]*)">/g)].map(match => match[1])
+    }
+    expect(values('logs-filter-kind')).toEqual(['', ...NOTIFICATION_KINDS])
+    expect(values('logs-filter-severity')).toEqual(['', ...NOTIFICATION_SEVERITIES])
   })
 
   it('has the Logs tab: run filter, unread toggle, list, mark-read, live refresh, empty state', () => {

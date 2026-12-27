@@ -38,6 +38,14 @@ describe('providers', () => {
       expect(normalizeProvider('qwen-code')).toBe('qwen')
       expect(normalizeProvider('antigravity')).toBe('agy')
       expect(normalizeProvider('Google Antigravity')).toBe('agy')
+      expect(normalizeProvider('Rovo CLI')).toBe('rovo')
+      expect(normalizeProvider('rovo-cli')).toBe('rovo')
+      expect(normalizeProvider('Rovo Dev')).toBe('rovo')
+      expect(normalizeProvider('rovodev')).toBe('rovo')
+      expect(normalizeProvider('Amp CLI')).toBe('amp')
+      expect(normalizeProvider('ampcode')).toBe('amp')
+      expect(normalizeProvider('Auggie CLI')).toBe('auggie')
+      expect(normalizeProvider('augment code')).toBe('auggie')
       expect(normalizeProvider('not-real')).toBeNull()
       expect(normalizeProvider('__proto__')).toBeNull()
       expect(normalizeProvider('constructor')).toBeNull()
@@ -168,8 +176,10 @@ describe('providers', () => {
       expect(buildCommand({ provider: 'junie', permissions: 'ask', model: '' })[0]).toBe('junie')
       expect(buildCommand({ provider: 'copilot', permissions: 'ask', model: '' })[0]).toBe('copilot')
       expect(buildCommand({ provider: 'cursor', permissions: 'ask', model: '' })[0]).toBe('cursor-agent')
-      expect(buildCommand({ provider: 'rovo', permissions: 'ask', model: '' })[0]).toBe('acli')
+      expect(buildCommand({ provider: 'rovo', permissions: 'ask', model: '' })[0]).toBe('rovo')
       expect(buildCommand({ provider: 'agy', permissions: 'ask', model: '' })[0]).toBe('agy')
+      expect(buildCommand({ provider: 'amp', permissions: 'ask', model: '' })[0]).toBe('amp')
+      expect(buildCommand({ provider: 'auggie', permissions: 'ask', model: '' })[0]).toBe('auggie')
     })
 
     it('always returns an array for all providers', () => {
@@ -455,7 +465,7 @@ describe('providers', () => {
       expect(skip('junie', 'sonnet')).toEqual(['junie', '--brave', '--model', 'sonnet'])
       expect(skip('copilot', 'auto')).toEqual(['copilot', '--allow-all', '--model', 'auto'])
       expect(skip('cursor', 'gpt-5')).toEqual(['cursor-agent', '--force', '--model', 'gpt-5'])
-      expect(skip('rovo', 'auto')).toEqual(['acli', 'rovodev', 'run', '--yolo'])
+      expect(skip('rovo', 'auto')).toEqual(['rovo', 'run', '--yolo'])
       expect(skip('agy', 'gemini-3.5-flash')).toEqual(['agy', '--dangerously-skip-permissions', '--effort', 'high', '--model', 'gemini-3.5-flash'])
     })
 
@@ -470,7 +480,7 @@ describe('providers', () => {
       expect(ask('junie')).toEqual(['junie'])
       expect(ask('copilot')).toEqual(['copilot'])
       expect(ask('cursor')).toEqual(['cursor-agent'])
-      expect(ask('rovo')).toEqual(['acli', 'rovodev', 'run'])
+      expect(ask('rovo')).toEqual(['rovo', 'run'])
       expect(ask('agy')).toEqual(['agy'])
     })
 
@@ -488,6 +498,36 @@ describe('providers', () => {
     it('always starts a new conversation', () => {
       expect(buildCommand({ provider: 'letta', permissions: 'ask', model: '' })).toEqual(['letta', '--new'])
       expect(buildCommand({ provider: 'letta', permissions: 'skip', model: 'zai-org/GLM-5.3-max' })).toEqual(['letta', '--new', '--permission-mode', 'unrestricted', '--model', 'zai-org/GLM-5.3-max'])
+    })
+  })
+
+  describe('amp and auggie', () => {
+    it('Amp forwards model and effort (only when a model is set) and adds no permission flag', () => {
+      expect(buildCommand({ provider: 'amp', permissions: 'skip', model: '', effort: 'default' })).toEqual(['amp'])
+      expect(buildCommand({ provider: 'amp', permissions: 'skip', model: '', effort: 'high' })).toEqual(['amp'])
+      expect(buildCommand({ provider: 'amp', permissions: 'skip', model: 'anthropic/claude-opus-5-5', effort: 'high' }))
+        .toEqual(['amp', '--model', 'anthropic/claude-opus-5-5', '--effort', 'high'])
+      expect(buildCommand({ provider: 'amp', permissions: 'ask', model: 'openai/gpt-6.3-astra', effort: 'xhigh' }))
+        .toEqual(['amp', '--model', 'openai/gpt-6.3-astra', '--effort', 'xhigh'])
+    })
+
+    it('Auggie forwards model and thinking effort (passing max through) and adds no permission flag', () => {
+      expect(buildCommand({ provider: 'auggie', permissions: 'skip', model: '', effort: 'default' })).toEqual(['auggie'])
+      expect(buildCommand({ provider: 'auggie', permissions: 'skip', model: 'sonnet4.6', effort: 'high' }))
+        .toEqual(['auggie', '--thinking', 'high', '--model', 'sonnet4.6'])
+      expect(buildCommand({ provider: 'auggie', permissions: 'ask', model: 'opus4.7', effort: 'max' }))
+        .toEqual(['auggie', '--thinking', 'max', '--model', 'opus4.7'])
+      expect(buildCommand({ provider: 'auggie', permissions: 'skip', model: '', effort: 'default' }))
+        .toEqual(buildCommand({ provider: 'auggie', permissions: 'ask', model: '', effort: 'default' }))
+    })
+
+    it('stays on the interactive TUI: no print or input flags', () => {
+      for (const provider of ['amp', 'auggie'] as const) {
+        const cmd = buildCommand({ provider, permissions: 'skip', model: 'x', effort: 'high' })
+        for (const bad of ['-p', '--print', '--execute', '-x', '--prompt', '-i']) {
+          expect(cmd, `${provider} ${bad}`).not.toContain(bad)
+        }
+      }
     })
   })
 
@@ -548,8 +588,10 @@ describe('providers', () => {
       expect(helpCommand('junie')).toEqual(['junie', '--help'])
       expect(helpCommand('copilot')).toEqual(['copilot', '--help'])
       expect(helpCommand('cursor')).toEqual(['cursor-agent', '--help'])
-      expect(helpCommand('rovo')).toEqual(['acli', 'rovodev', 'run', '--help'])
+      expect(helpCommand('rovo')).toEqual(['rovo', 'run', '--help'])
       expect(helpCommand('agy')).toEqual(['agy', '--help'])
+      expect(helpCommand('amp')).toEqual(['amp', '--help'])
+      expect(helpCommand('auggie')).toEqual(['auggie', '--help'])
     })
 
     it('detects missing opencode prompt and model support', () => {
@@ -622,10 +664,14 @@ describe('providers', () => {
       expect(missingHelpFeatures('copilot', 'usage: copilot --model x --allow-all')).toEqual([])
       expect(missingHelpFeatures('cursor', 'usage: agent --model x')).toEqual(['skip permissions'])
       expect(missingHelpFeatures('cursor', 'usage: agent --model x --force')).toEqual([])
-      expect(missingHelpFeatures('rovo', 'usage: acli rovodev run')).toEqual(['skip permissions'])
-      expect(missingHelpFeatures('rovo', 'usage: acli rovodev run --yolo')).toEqual([])
+      expect(missingHelpFeatures('rovo', 'usage: rovo run')).toEqual(['skip permissions'])
+      expect(missingHelpFeatures('rovo', 'usage: rovo run --yolo')).toEqual([])
       expect(missingHelpFeatures('agy', 'usage: agy --model x')).toEqual(['skip permissions', 'reasoning effort'])
       expect(missingHelpFeatures('agy', 'usage: agy --model x --dangerously-skip-permissions --effort')).toEqual([])
+      expect(missingHelpFeatures('amp', 'usage: amp')).toEqual(['model selection', 'reasoning effort'])
+      expect(missingHelpFeatures('amp', 'usage: amp --model x --effort high')).toEqual([])
+      expect(missingHelpFeatures('auggie', 'usage: auggie --model x')).toEqual(['reasoning effort'])
+      expect(missingHelpFeatures('auggie', 'usage: auggie --model x --thinking high')).toEqual([])
     })
   })
 })

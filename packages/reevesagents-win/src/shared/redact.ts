@@ -5,7 +5,9 @@
 // Ordered: longer prefix patterns must come before shorter ones (e.g. sk-ant before sk-)
 const SECRET_PATTERNS = [
   /sk-ant-[A-Za-z0-9\-_]{20,}/g,
-  /sk-[A-Za-z0-9\-_]{20,}/g,
+  // The key must start a word: "task-", "disk-" and "risk-" also contain `sk-`. A letter that ends an escape before
+  // it (an ANSI color code, or `\n` inside JSON text) does not count as part of the word.
+  /(?:(?<![A-Za-z0-9])|(?<=\[[0-9;]*m)|(?<=\\[nrt]))sk-[A-Za-z0-9\-_]{20,}/g,
   /AIza[A-Za-z0-9\-_]{35}/g,
   /gsk_[A-Za-z0-9\-_]{20,}/g,
   // GitHub tokens: `ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_` followed by 36 characters. They show up in tool output and in

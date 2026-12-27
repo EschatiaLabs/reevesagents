@@ -1,7 +1,8 @@
 // Single source of truth for the helper tool CLIs reevesagents advertises to
-// agents: web search, remote GPU/TPU runtimes, the model hub, local or cloud
-// models. These are not providers (they cannot take a chat task and are never
-// spawned into a run); they are utilities an agent runs from its own shell.
+// agents: web search, remote GPU/TPU runtimes, web app hosting, the model hub,
+// local or cloud models. These are not providers (they cannot take a chat task
+// and are never spawned into a run); they are utilities an agent runs from its
+// own shell.
 // The CLI `tools` command, the MCP list_tools tool, and the doctor tools check
 // all derive from this map, so adding a tool is one entry here.
 
@@ -10,7 +11,7 @@ import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { binaryOnPath, spawnCliSync } from './providers.js'
 
-export type Tool = 'pplx' | 'colab' | 'hf' | 'ollama'
+export type Tool = 'pplx' | 'colab' | 'firebase' | 'hf' | 'ollama'
 
 export interface ToolDef {
   id: Tool
@@ -26,6 +27,10 @@ export interface ToolDef {
   // commands verified against the tool's real behavior; a probe that cannot
   // run counts as unknown.
   authCheckArgs?: readonly string[]
+  // Extra environment variables for that command.
+  authCheckEnv?: Readonly<Record<string, string>>
+  // How long that command may run, when the default limit is too short for it.
+  authCheckTimeoutMs?: number
   // A bespoke state probe for a tool whose sign-in sources the generic
   // env/exit-code judgement above cannot express. Same contract: presence
   // only, so credentials are never read and variable values are never
@@ -66,6 +71,29 @@ export const TOOL_REGISTRY: Record<Tool, ToolDef> = {
     stateLabel: 'signed in',
     example: 'colab --auth=oauth2 run job.py',
     docsUrl: 'https://github.com/googlecolab/google-colab-cli',
+  },
+  firebase: {
+    id: 'firebase',
+    bin: 'firebase',
+    displayName: 'Firebase CLI',
+    color: '#d9703d', // muted Firebase orange
+    purpose: 'Put a web app online with Google Firebase: temporary preview links and live deploys.',
+    // FIREBASE_TOKEN and Application Default Credentials also sign the CLI in;
+    // the check below covers both, so no variable is trusted by presence alone.
+    // The exception is a machine signed in only through its Google Cloud
+    // server: authCheckEnv turns that lookup off, so it shows as no.
+    authEnv: [],
+    // Not login:list, which exits 0 when signed out, and not
+    // `login --non-interactive`, which starts a new sign-in.
+    authCheckArgs: ['projects:list'],
+    // Signed out, the CLI first looks for a Google Cloud server and takes 4
+    // seconds.
+    authCheckEnv: { METADATA_SERVER_DETECTION: 'none' },
+    // Signed in, it refreshes the token and lists projects over the network.
+    authCheckTimeoutMs: 10_000,
+    stateLabel: 'signed in',
+    example: 'firebase hosting:channel:deploy preview --expires 7d',
+    docsUrl: 'https://firebase.google.com/docs/cli',
   },
   hf: {
     id: 'hf',
@@ -150,7 +178,8 @@ export function toolState(def: ToolDef, env: Record<string, string | undefined> 
   try {
     const checked = spawnCliSync(def.bin, [...def.authCheckArgs], {
       stdio: 'ignore',
-      timeout: TOOL_AUTH_CHECK_TIMEOUT_MS,
+      timeout: def.authCheckTimeoutMs ?? TOOL_AUTH_CHECK_TIMEOUT_MS,
+      ...(def.authCheckEnv && { env: { ...process.env, ...def.authCheckEnv } }),
     })
     if (checked.error) return 'unknown'
     return checked.status === 0 ? 'yes' : 'no'

@@ -4,7 +4,7 @@ import type { Command } from 'commander'
 import { archiveAndRemoveRun, listRunHistory, listStoredRuns, deleteRunHistory } from '../../core/runs.js'
 import type { RunHistoryStatus, RunRecord } from '../../core/types.js'
 import { providerDisplayName } from '../../utils/display.js'
-import { parseIntegerOption, requireDestructiveConfirmation } from './helpers.js'
+import { parseIntegerOption, requireDestructiveConfirmation, requireId } from './helpers.js'
 
 const HISTORY_STATUSES: readonly RunHistoryStatus[] = ['ended', 'stale']
 
@@ -12,6 +12,7 @@ const HISTORY_STATUSES: readonly RunHistoryStatus[] = ['ended', 'stale']
 // a unique prefix of one. Resolve against every stored run, since listRuns leaves
 // out the ended runs this command deletes.
 function resolveStoredRun(id: string): RunRecord {
+  requireId(id, 'a run id')
   const runs = listStoredRuns()
   const exact = runs.find(run => run.id === id)
   if (exact) return exact
@@ -85,6 +86,7 @@ export function registerDeleteHistory(program: Command): void {
     .action((id, opts) => {
       try {
         requireDestructiveConfirmation(opts, 'delete history record')
+        requireId(id, 'a history id')
         const history = listRunHistory()
         const exact = history.find(record => record.id === id)
         let target = exact

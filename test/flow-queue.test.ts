@@ -194,7 +194,7 @@ describe('queueSpecFile', () => {
 
   it('refuses a closed flow instead of queuing into a pipeline nothing will read', () => {
     const path = writeFile('block_04.json', jsonSpec())
-    for (const status of ['escalated', 'done'] as const) {
+    for (const status of ['escalated', 'done', 'orphaned'] as const) {
       const err = message(() => queueSpecFile(makeState({ state: status }), path))
       expect(err).toContain(status)
     }

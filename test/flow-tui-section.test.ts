@@ -68,6 +68,13 @@ describe('the flow section', () => {
     for (const line of [...driven, ...none]) expect(line).not.toContain('flow_tick_ms')
   })
 
+  it('says when the last dispatch was never confirmed', () => {
+    const log = [{ at: AT, event: 'dispatch_unconfirmed', detail: 'unconfirmed review_requested abc1234' }]
+    const line = 'attention dispatch not confirmed — check the agent pane'
+    expect(flowSectionLines(state({ log }), { now: NOW, tick: tick() })).toContain(line)
+    expect(flowSectionLines(state({ log, state: 'paused' }), { now: NOW, tick: tick() })).not.toContain(line)
+  })
+
   it('points at the approvals screen when the flow escalated', () => {
     const lines = flowSectionLines(state({ state: 'escalated', rounds: 3 }), { now: NOW, tick: tick() })
     expect(lines).toContain('attention rounds spent — approve or deny in Approvals')

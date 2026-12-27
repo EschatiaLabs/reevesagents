@@ -37,9 +37,10 @@ run не падал из-за отсутствующего CLI, а окно, з�
 заметите через `peek` (ниже). `reevesagents doctor --json` возвращает то же самое в
 машиночитаемом JSON.
 
-Требования: Node 22.12+, tmux 3.0+ и хотя бы один провайдерский CLI,
-установленный и с выполненным входом. macOS, Linux или WSL (нативный Windows
-не является целью).
+Требования: Node 22.12+ и хотя бы один провайдерский CLI, установленный и с
+выполненным входом. На macOS, Linux и WSL также нужен tmux 3.0+. Нативный
+Windows 10 1809+ работает через встроенный winmux (ConPTY), поэтому tmux не
+нужен.
 
 ## Установка
 
@@ -116,7 +117,9 @@ run без id run'а (передайте `--run <run-id>`, чтобы указа
 | `junie`    | Junie CLI          | `junie cli`, `junie-cli`, `jetbrains junie`    |
 | `copilot`  | GitHub Copilot CLI | `copilot cli`, `copilot-cli`, `github copilot` |
 | `cursor`   | Cursor CLI         | `cursor cli`, `cursor-cli`, `cursor-agent`     |
-| `rovo`     | Rovo Dev CLI       | `rovo dev`, `rovo-dev`, `rovodev`              |
+| `rovo`     | Rovo CLI           | `rovo-cli`, `rovo dev`, `rovo-dev`, `rovodev`  |
+| `amp`      | Amp                | `amp cli`, `amp-cli`, `ampcode`, `sourcegraph amp` |
+| `auggie`   | Auggie CLI         | `auggie cli`, `auggie-cli`, `augment`, `augment code`, `augmentcode` |
 
 ## Наблюдение за запущенными агентами и управление ими
 
@@ -215,8 +218,8 @@ tests) и исполнитель Kimi для документации. Проп�
   стоять на экране входа и работу не начнёт.
 - Не запускайте `stop`, `kill` и команды `delete` без `--yes`; это и есть
   деструктивные команды.
-- Не рассчитывайте на нативный Windows; работайте внутри WSL с установленными
-  там tmux и CLI.
+- Не устанавливайте tmux на нативный Windows; winmux входит в состав
+  reevesagents. В WSL устанавливайте tmux и CLI внутри WSL.
 - Не вставляйте секреты в `--prompt` или `send`; вывод захватывается и виден
   через `peek` и Web UI.
 

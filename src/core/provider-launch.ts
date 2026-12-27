@@ -3,7 +3,7 @@
 
 import { existsSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 export function expandHome(p: string, platform: string = process.platform): string {
   if (p === '~') return homedir()
@@ -18,7 +18,7 @@ export function resolveWorkingDir(requested: string | undefined, fallback: strin
   if (!requested) return fallback
   const expanded = expandHome(requested.trim())
   if (!expanded) return fallback
-  if (existsSync(expanded) && statSync(expanded).isDirectory()) return expanded
+  if (existsSync(expanded) && statSync(expanded).isDirectory()) return resolve(expanded)
   throw new Error(`Working directory does not exist: ${expanded}`)
 }
 

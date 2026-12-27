@@ -1,5 +1,12 @@
 <p align="center"><a href="https://reevesagents.com/de/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: KI-Coding-Assistenten gemeinsam ausführen"></a></p>
 
+<h1 align="center">Das #1 kostenlose Open-Source-Projekt, um KI aus anderer KI zu starten</h1>
+
+<p align="center">
+  Lass Claude Code, Codex, Kimi, OpenCode, Hermes und 22 weitere Coding-Agents sich über MCP gegenseitig starten.<br>
+  <b>Oder lass sie über CLI, TUI, Web UI oder MCP nebeneinander laufen.</b>
+</p>
+
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dt/reevesagents" alt="npm-Downloads insgesamt" /></a>
@@ -46,11 +53,12 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
   <img src="../assets/providers/colab.svg" width="40" height="40" alt="Google Colab" title="Google Colab">
+  <img src="../assets/providers/firebase.svg" width="40" height="40" alt="Firebase" title="Firebase">
   <img src="../assets/providers/hf.svg" width="40" height="40" alt="Hugging Face" title="Hugging Face">
   <img src="../assets/providers/ollama.svg" width="40" height="40" alt="Ollama" title="Ollama">
 </p>
@@ -61,7 +69,7 @@ ReevesAgents ist ein lokaler Workspace für KI-Coding-CLIs. Es lässt Claude Cod
 Codex, OpenCode, Hermes, Oh My Hermes (`omh`), Kimi, DeepSeek, Qwen, Pi, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
 Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
 Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-Rovo Dev CLI und weitere Anbieter-CLIs nebeneinander in tmux laufen. Du kannst
+Rovo CLI und weitere Anbieter-CLIs nebeneinander in tmux laufen. Du kannst
 es als ganz normale CLI/TUI/Web UI nutzen oder seinen Opt-in-MCP anhängen, damit
 ein Agent die übrigen starten, auslesen, lenken und stoppen kann.
 
@@ -126,13 +134,13 @@ benutzt.
 
 ## Tools
 
-Neben den Coding-CLIs kennt ReevesAgents vier Tools. Perplexity CLI durchsucht
+Neben den Coding-CLIs kennt ReevesAgents fünf Tools. Perplexity CLI durchsucht
 das Web, Google Colab CLI führt Skripte und Notebooks auf CPU-, GPU- und
-TPU-Runtimes aus, Hugging Face CLI lädt Modelle und Datensätze herunter und hoch
+TPU-Runtimes aus, Firebase CLI stellt Web-Apps online, Hugging Face CLI lädt Modelle und Datensätze herunter und hoch
 und startet Jobs auf dem Hub, und Ollama führt lokale oder Cloud-Modelle im
 Terminal aus. Die Agenten rufen sie aus ihrer eigenen Shell auf.
 
-`reevesagents tools` listet die vier mit Zweck, Beispielbefehl und Status auf:
+`reevesagents tools` listet die fünf mit Zweck, Beispielbefehl und Status auf:
 installiert und angemeldet (bei Ollama: erreichbar). Für Skripte gibt es `--json`.
 Ein Agent mit angehängtem MCP bekommt dieselbe Liste über `list_tools`.
 
@@ -216,7 +224,7 @@ Ohne Argumente startet die TUI.
 | `doctor` | Prüft Node, tmux, State und Anbieter-CLIs. |
 | `web` | Startet die Web UI, die nur auf Loopback lauscht. |
 | `providers` | Listet Anbieter-IDs, Aliasse, Modelle und Verfügbarkeit auf. |
-| `tools` | Listet Perplexity, Google Colab, Hugging Face und Ollama mit Zweck, Beispiel sowie Installations- und Anmeldestatus auf. |
+| `tools` | Listet Perplexity, Google Colab, Firebase, Hugging Face und Ollama mit Zweck, Beispiel sowie Installations- und Anmeldestatus auf. |
 | `approvals` | Listet offene Freigabeanfragen auf. |
 | `approve` / `deny` | Entscheidet eine Freigabeanfrage. |
 | `hosts` | Zeigt, an welchen Host-CLIs ReevesAgents hängt. |

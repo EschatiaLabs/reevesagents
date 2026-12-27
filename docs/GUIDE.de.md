@@ -9,10 +9,10 @@ Option brauchst: Das steht im [Online-Handbuch](https://reevesagents.com/de/docs
 ## Was ReevesAgents ist
 
 - Ein kostenloser, lokaler Arbeitsbereich, in dem deine KI-Coding-Agenten
-  (Claude Code, Codex, Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush,
+  (Claude Code, Codex, Hermes, Oh My Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush,
   Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-  Rovo Dev CLI und weitere) Seite an Seite auf deiner Maschine arbeiten.
+  Rovo CLI und weitere) Seite an Seite auf deiner Maschine arbeiten.
 - Ein Agent kann die anderen per MCP erstellen und steuern. Eine
   Claude-Code-Sitzung kann zum Beispiel Codex- und Claude-Code-Agenten an
   getrennten Aufgaben betreiben.
@@ -33,21 +33,25 @@ Option brauchst: Das steht im [Online-Handbuch](https://reevesagents.com/de/docs
 - Node.js 22.12 oder neuer.
 - tmux 3.0 oder neuer (auf nativem Windows nicht nötig; winmux kommt mit reevesagents).
 - Mindestens eine Provider-CLI installiert und angemeldet: Claude Code, Codex,
-  OpenCode, Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
+  OpenCode, Hermes, Oh My Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI oder
-  Rovo Dev CLI.
+  Rovo CLI.
 
 ## Tools
 
-- Neben den Coding-CLIs gibt es vier Tools: Perplexity CLI (Websuche),
-  Google Colab CLI (CPU-, GPU- und TPU-Runtimes), Hugging Face CLI (Modelle und
+- Neben den Coding-CLIs gibt es fünf Tools: Perplexity CLI (Websuche),
+  Google Colab CLI (CPU-, GPU- und TPU-Runtimes), Firebase CLI (Hosting für Web-Apps), Hugging Face CLI (Modelle und
   Datensätze auf dem Hub) und Ollama (lokale und Cloud-Modelle). Die Agenten
   starten sie aus ihrer eigenen Shell.
 - `reevesagents tools` zeigt, welche davon installiert sind und ob du angemeldet
   bist (bei Ollama: ob der Server antwortet), jeweils mit Zweck und
   Beispielbefehl. Für Skripte gibt es `--json`.
 - Ein Agent mit angehängtem MCP holt sich dieselbe Liste über `list_tools`.
+- Firebase einmalig einrichten: `npm install -g firebase-tools`, dann `firebase login`,
+  dann `firebase init hosting` im Projektordner. Danach kannst du jeden Agenten bitten,
+  die App online zu stellen, und er gibt dir einen Vorschau-Link von Firebase Hosting.
+  Der Link ist öffentlich und läuft mit dem Beispielbefehl nach 7 Tagen ab.
 
 ## Installation und Überprüfung
 

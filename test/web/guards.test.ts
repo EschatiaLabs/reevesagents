@@ -48,8 +48,18 @@ describe('isAllowedOrigin', () => {
     expect(isAllowedOrigin('http://localhost:8080', 8080)).toBe(true)
     expect(isAllowedOrigin('http://[::1]:8080', 8080)).toBe(true)
   })
+  it('accepts omitted default HTTP port when bound on port 80', () => {
+    expect(isAllowedOrigin('http://127.0.0.1', 80)).toBe(true)
+    expect(isAllowedOrigin('http://localhost', 80)).toBe(true)
+    expect(isAllowedOrigin('http://[::1]', 80)).toBe(true)
+    expect(isAllowedOrigin('http://127.0.0.1:80', 80)).toBe(true)
+  })
   it('rejects wrong port, foreign host, and malformed origins', () => {
     expect(isAllowedOrigin('http://127.0.0.1:9999', 8080)).toBe(false)
+    expect(isAllowedOrigin('http://127.0.0.1', 8080)).toBe(false)
+    expect(isAllowedOrigin('https://127.0.0.1', 80)).toBe(false)
+    expect(isAllowedOrigin('http://127.0.0.1:8080', 80)).toBe(false)
+    expect(isAllowedOrigin('http://evil.com', 80)).toBe(false)
     expect(isAllowedOrigin('http://evil.com:8080', 8080)).toBe(false)
     expect(isAllowedOrigin(undefined, 8080)).toBe(false)
     expect(isAllowedOrigin('not a url', 8080)).toBe(false)

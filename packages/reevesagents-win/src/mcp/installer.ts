@@ -11,8 +11,10 @@
 // On non-Windows the same code runs the host bin directly, which keeps the installer
 // testable off Windows.
 
-import { execFileSync, type SpawnSyncOptionsWithStringEncoding } from 'node:child_process'
-import { realpathSync } from 'node:fs'
+import { execFileSync, spawnSync, type SpawnSyncOptionsWithStringEncoding } from 'node:child_process'
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { PROVIDER_REGISTRY } from '../shared/provider-registry.js'
 import type { Provider } from '../shared/types.js'
 
@@ -121,8 +123,12 @@ const HOSTS: HostCli[] = [
     list: ['mcp', 'list'],
   },
   {
-    // opencode's `mcp add` prompts interactively and has no remove subcommand.
+    // Current OpenCode exposes non-interactive `mcp add`/`mcp list` (and some
+    // builds `mcp remove`); older versions only have an interactive `mcp add`.
+    // opencodeCommands() probes the installed binary and falls back to manual.
     provider: 'opencode',
+    add: cmd => ['mcp', 'add', SERVER_NAME, '--', cmd.command, ...cmd.args],
+    remove: ['mcp', 'remove', SERVER_NAME],
     list: ['mcp', 'list'],
   },
 ]
@@ -153,6 +159,154 @@ export interface AttachResult {
 
 function isInstalled(bin: string): boolean {
   return resolvePath(bin) !== null
+}
+
+interface OpencodeMcpCommands {
+  add: boolean
+  list: boolean
+  remove: boolean
+  global: boolean
+}
+
+// OpenCode prints its help on stderr (with an empty stdout), both on success and
+// on error, so capture both streams. Mirrors runHostCommand's Windows shim path.
+function opencodeHelp(host: HostCli, args: string[]): string {
+  const options: SpawnSyncOptionsWithStringEncoding = { encoding: 'utf8', timeout: STATUS_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'pipe'] }
+  try {
+    const bin = hostBin(host)
+    if (IS_WINDOWS) {
+      const resolved = resolvePath(bin)
+      if (!resolved) return ''
+      if (!/\.(cmd|bat)$/i.test(resolved)) {
+        const result = spawnSync(resolved, args, options)
+        return `${result.stdout ?? ''}\n${result.stderr ?? ''}`
+      }
+      const tokens = [resolved, ...args]
+      if (tokens.some(token => /[%!"\r\n]/.test(token))) return ''
+      const command = '"' + tokens.map(token => `"${token}"`).join(' ') + '"'
+      const shimOptions: SpawnSyncOptionsWithStringEncoding = { ...options, windowsVerbatimArguments: true }
+      const result = spawnSync(process.env.ComSpec ?? 'cmd.exe', ['/d', '/v:off', '/s', '/c', command], shimOptions)
+      return `${result.stdout ?? ''}\n${result.stderr ?? ''}`
+    }
+    const result = spawnSync(bin, args, options)
+    return `${result.stdout ?? ''}\n${result.stderr ?? ''}`
+  } catch {
+    return ''
+  }
+}
+
+// Probe the installed OpenCode binary for its non-interactive MCP commands.
+// Older versions only have an interactive `mcp add`, whose help lacks the
+// `--global` / `--` command-separator flags and `mcp remove`.
+// Match a subcommand only where help lists it as a command line, so prose such as
+// "remove OAuth credentials" in another command's description does not count.
+function hasMcpCommand(help: string, name: string): boolean {
+  return new RegExp(`^\\s*(?:opencode\\s+mcp\\s+)?${name}\\b`, 'm').test(help)
+}
+
+function opencodeCommands(host: HostCli): OpencodeMcpCommands {
+  const mcpHelp = opencodeHelp(host, ['mcp', '--help'])
+  if (!hasMcpCommand(mcpHelp, 'add')) return { add: false, list: false, remove: false, global: false }
+  const addHelp = opencodeHelp(host, ['mcp', 'add', '--help'])
+  const add = /--global\b/.test(addHelp) || /--url\b/.test(addHelp) || /--(?=\s|$)/.test(addHelp)
+  return {
+    add,
+    list: add && hasMcpCommand(mcpHelp, 'list'),
+    remove: add && hasMcpCommand(mcpHelp, 'remove'),
+    // `--global` only exists in some builds; pass it only when help lists it.
+    global: add && /--global\b/.test(addHelp),
+  }
+}
+
+// OpenCode reads its MCP servers from the global config. Read that config first:
+// it is fast and sees a switched-off entry (`enabled: false` in v1, `disabled:
+// true` in v2) that `opencode mcp list` still names. Only an unreadable config
+// (JSONC comments, bad shape) falls back to the CLI status probe.
+function opencodeConfigPath(): string {
+  const base = process.env.REEVES_HOME || homedir()
+  const dir = !process.env.REEVES_HOME && process.env.XDG_CONFIG_HOME
+    ? join(process.env.XDG_CONFIG_HOME, 'opencode')
+    : join(base, '.config', 'opencode')
+  const jsonc = join(dir, 'opencode.jsonc')
+  const json = join(dir, 'opencode.json')
+  if (existsSync(json)) return json
+  if (existsSync(jsonc)) return jsonc
+  return json
+}
+
+function opencodeState(): 'attached' | 'disabled' | 'absent' | 'unreadable' {
+  try {
+    const path = opencodeConfigPath()
+    if (!existsSync(path)) return 'absent'
+    const raw = readFileSync(path, 'utf-8').trim()
+    if (!raw) return 'absent'
+    let cfg: unknown
+    try { cfg = JSON.parse(raw) } catch { return 'unreadable' }
+    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) return 'unreadable'
+    const mcp = (cfg as Record<string, unknown>).mcp
+    if (mcp === undefined) return 'absent'
+    if (!mcp || typeof mcp !== 'object' || Array.isArray(mcp)) return 'unreadable'
+    const v2 = 'servers' in mcp
+    const map = v2 ? (mcp as Record<string, unknown>).servers : mcp
+    if (!map || typeof map !== 'object' || Array.isArray(map)) return 'unreadable'
+    if (!(SERVER_NAME in map)) return 'absent'
+    const entry = (map as Record<string, unknown>)[SERVER_NAME] as { enabled?: unknown; disabled?: unknown } | undefined
+    return (v2 ? entry?.disabled !== true : entry?.enabled !== false) ? 'attached' : 'disabled'
+  } catch {
+    return 'unreadable'
+  }
+}
+
+// Turn a switched-off entry back on in place (the config is readable strict JSON).
+function opencodeEnable(): boolean {
+  try {
+    const path = opencodeConfigPath()
+    const cfg = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown>
+    const mcp = cfg.mcp as Record<string, unknown>
+    const v2 = 'servers' in mcp
+    const map = (v2 ? mcp.servers : mcp) as Record<string, { enabled?: unknown; disabled?: unknown }>
+    const entry = map[SERVER_NAME]
+    if (!entry || typeof entry !== 'object') return false
+    if (v2) delete entry.disabled
+    else entry.enabled = true
+    writeFileSync(path, `${JSON.stringify(cfg, null, 2)}\n`, 'utf-8')
+    return true
+  } catch {
+    return false
+  }
+}
+
+function hostIsManual(host: HostCli, commands?: OpencodeMcpCommands): boolean {
+  if (host.provider === 'opencode') return !(commands ?? opencodeCommands(host)).add
+  return host.add === undefined
+}
+
+function hostIsDrivable(host: HostCli, commands?: OpencodeMcpCommands): boolean {
+  if (host.provider === 'opencode') return (commands ?? opencodeCommands(host)).add
+  return host.add !== undefined
+}
+
+function hostAddArgs(host: HostCli, cmd: LaunchCmd, commands?: OpencodeMcpCommands): string[] | undefined {
+  if (host.provider === 'opencode') {
+    const info = commands ?? opencodeCommands(host)
+    if (!info.add) return undefined
+    const args = ['mcp', 'add', SERVER_NAME]
+    if (info.global) args.push('--global')
+    args.push('--', cmd.command, ...cmd.args)
+    return args
+  }
+  return host.add?.(cmd)
+}
+
+function hostRemoveArgs(host: HostCli, commands?: OpencodeMcpCommands): string[] | undefined {
+  if (host.provider === 'opencode') {
+    const info = commands ?? opencodeCommands(host)
+    if (!info.remove) return undefined
+    const args = ['mcp', 'remove', SERVER_NAME]
+    if (info.global) args.push('--global')
+    return args
+  }
+  return host.remove
 }
 
 // Native executables keep argv boundaries without a shell. Shims need one
@@ -194,9 +348,14 @@ function grokAttached(host: HostCli): boolean {
   }
 }
 
-function isAttached(host: HostCli): boolean {
+function isAttached(host: HostCli, commands?: OpencodeMcpCommands): boolean {
   try {
     if (host.provider === 'grok') return grokAttached(host)
+    if (host.provider === 'opencode') {
+      const state = opencodeState()
+      if (state !== 'unreadable') return state === 'attached'
+      if (!(commands ?? opencodeCommands(host)).add) return false
+    }
     // Status probe only: cap it at STATUS_TIMEOUT_MS so a slow host does not stall
     // hosts/setup for the full management timeout.
     const out = runHostCommand(host, host.list, STATUS_TIMEOUT_MS)
@@ -226,13 +385,24 @@ function findHost(key: string): HostCli {
 export function hostStatus(): HostStatus[] {
   return HOSTS.map(host => {
     const installed = isInstalled(hostBin(host))
+    // Only probe OpenCode's help when its config cannot answer (unreadable or
+    // JSONC comments). A readable config settles the status without starting the
+    // CLI, which matters because the Agent Control screen calls hostStatus while
+    // drawing.
+    const state = installed && host.provider === 'opencode' ? opencodeState() : undefined
+    const commands = installed && host.provider === 'opencode' && state === 'unreadable'
+      ? opencodeCommands(host)
+      : undefined
+    const manual = host.provider === 'opencode'
+      ? (installed ? state === 'unreadable' && !commands!.add : !opencodeCommands(host).add)
+      : host.add === undefined
     return {
       key: host.provider,
       bin: hostBin(host),
       label: hostLabel(host),
       installed,
-      attached: installed && isAttached(host),
-      manual: host.add === undefined,
+      attached: installed && isAttached(host, commands),
+      manual,
     }
   })
 }
@@ -240,12 +410,15 @@ export function hostStatus(): HostStatus[] {
 export function attach(key: string, force = false): AttachResult {
   const host = findHost(key)
   const label = hostLabel(host)
-  if (!host.add) {
+  const commands = host.provider === 'opencode' ? opencodeCommands(host) : undefined
+  if (hostIsManual(host, commands)) {
     return {
       key,
       label,
       ok: false,
-      message: `${label} must be added manually: in OpenCode, add a stdio MCP server named "${SERVER_NAME}" that runs reevesagents-win mcp`,
+      message: host.provider === 'opencode'
+        ? `${label} must be added manually: this OpenCode version has no non-interactive mcp add; add a stdio MCP server named "${SERVER_NAME}" that runs reevesagents-win mcp`
+        : `${label} must be added manually: in OpenCode, add a stdio MCP server named "${SERVER_NAME}" that runs reevesagents-win mcp`,
     }
   }
   if (!isInstalled(hostBin(host))) {
@@ -255,8 +428,21 @@ export function attach(key: string, force = false): AttachResult {
     if (host.provider === 'grok') {
       const attached = grokAttached(host)
       if (attached && !force) return { key, label, ok: true, message: 'already attached' }
+    } else if (!force && isAttached(host, commands)) {
+      return { key, label, ok: true, message: 'already attached' }
     }
-    runHostCommand(host, host.add(resolveLaunchCmd()))
+    // A switched-off OpenCode entry in a readable config: turn it back on in place
+    // instead of asking `mcp add`, which may refuse the existing name.
+    if (host.provider === 'opencode' && opencodeState() === 'disabled' && opencodeEnable()) {
+      return { key, label, ok: true, message: 'attached' }
+    }
+    const remove = hostRemoveArgs(host, commands)
+    if (force && remove && host.provider !== 'grok') {
+      try { runHostCommand(host, remove) } catch { /* nothing to remove; fine */ }
+    }
+    const add = hostAddArgs(host, resolveLaunchCmd(), commands)
+    if (!add) return { key, label, ok: false, message: `${label} must be added manually` }
+    runHostCommand(host, add)
     return { key, label, ok: true, message: 'attached' }
   } catch (err) {
     return { key, label, ok: false, message: host.provider === 'grok' ? grokError(err) : cliError(err) }
@@ -266,14 +452,22 @@ export function attach(key: string, force = false): AttachResult {
 export function detach(key: string): AttachResult {
   const host = findHost(key)
   const label = hostLabel(host)
-  if (!host.remove) {
-    return { key, label, ok: false, message: `${label} must be removed manually` }
+  const remove = hostRemoveArgs(host)
+  if (!remove) {
+    return {
+      key,
+      label,
+      ok: false,
+      message: host.provider === 'opencode'
+        ? `${label} must be removed manually: this OpenCode version has no mcp remove command`
+        : `${label} must be removed manually`,
+    }
   }
   if (!isInstalled(hostBin(host))) {
     return { key, label, ok: false, message: `${hostBin(host)} is not installed` }
   }
   try {
-    runHostCommand(host, host.remove)
+    runHostCommand(host, remove)
     return { key, label, ok: true, message: 'detached' }
   } catch (err) {
     return { key, label, ok: false, message: host.provider === 'grok' ? grokError(err) : cliError(err) }
@@ -284,9 +478,10 @@ export function detach(key: string): AttachResult {
 // are left alone and counted as success, so running twice is safe.
 export function attachAll(force = false): AttachResult[] {
   return HOSTS
-    .filter(host => host.add && isInstalled(hostBin(host)))
+    .filter(host => isInstalled(hostBin(host)) && hostIsDrivable(host))
     .map(host => {
-      if (host.provider !== 'grok' && isAttached(host)) {
+      const commands = host.provider === 'opencode' ? opencodeCommands(host) : undefined
+      if (host.provider !== 'grok' && isAttached(host, commands)) {
         return { key: host.provider, label: hostLabel(host), ok: true, message: 'already attached' }
       }
       return attach(host.provider, force)

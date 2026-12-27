@@ -1,5 +1,12 @@
 <p align="center"><a href="https://reevesagents.com/tr/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: yapay zekâ kodlama asistanlarını birlikte çalıştırın"></a></p>
 
+<h1 align="center">Bir yapay zekâdan diğerini çalıştıran #1 ücretsiz ve açık kaynak proje</h1>
+
+<p align="center">
+  Claude Code, Codex, Kimi, OpenCode, Hermes ve 22 kodlama agent'ı daha MCP ile birbirini çalıştırabilir.<br>
+  <b>İsterseniz hepsini CLI, TUI, Web UI veya MCP üzerinden yan yana çalıştırın.</b>
+</p>
+
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dt/reevesagents" alt="toplam npm indirmesi" /></a>
@@ -46,11 +53,12 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
   <img src="../assets/providers/colab.svg" width="40" height="40" alt="Google Colab" title="Google Colab">
+  <img src="../assets/providers/firebase.svg" width="40" height="40" alt="Firebase" title="Firebase">
   <img src="../assets/providers/hf.svg" width="40" height="40" alt="Hugging Face" title="Hugging Face">
   <img src="../assets/providers/ollama.svg" width="40" height="40" alt="Ollama" title="Ollama">
 </p>
@@ -61,7 +69,7 @@ ReevesAgents, AI kodlama CLI'leri için yerel bir çalışma alanıdır. Claude 
 Codex, OpenCode, Hermes, Oh My Hermes (`omh`), Kimi, DeepSeek, Qwen, Pi, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
 Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
 Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-Rovo Dev CLI ve diğer sağlayıcı CLI'lerini tmux içinde yan yana çalıştırır. Onu
+Rovo CLI ve diğer sağlayıcı CLI'lerini tmux içinde yan yana çalıştırır. Onu
 sıradan bir CLI/TUI/Web UI olarak kullanabilir ya da isteğe bağlı MCP'sini
 bağlayarak bir agent'ın geri kalanları başlatmasını, okumasını, yönlendirmesini
 ve durdurmasını sağlayabilirsiniz.
@@ -126,13 +134,13 @@ olarak tutulur ve başlattığı CLI'ler, zaten elle kullandığınız CLI'lerin
 
 ## Araçlar
 
-Kodlama CLI'lerinin yanında dört araç bulunur. Perplexity CLI web'de arama
+Kodlama CLI'lerinin yanında beş araç bulunur. Perplexity CLI web'de arama
 yapar, Google Colab CLI script'leri ve notebook'ları CPU, GPU ve TPU çalışma
-ortamlarında çalıştırır, Hugging Face CLI modelleri ve veri kümelerini indirir,
+ortamlarında çalıştırır, Firebase CLI web uygulamalarını yayına alır, Hugging Face CLI modelleri ve veri kümelerini indirir,
 yükler ve Hub üzerinde iş çalıştırır, Ollama ise yerel ya da bulut modellerini
 terminalden çalıştırır. Agent'lar bunları kendi kabuklarından çağırır.
 
-`reevesagents tools` bu dört aracın her biri için amacı, örnek bir komutu ve
+`reevesagents tools` bu beş aracın her biri için amacı, örnek bir komutu ve
 durumu listeler: kurulu mu, giriş yapılmış mı (Ollama için: erişilebilir mi). Script'ler için
 `--json` ekleyin. MCP'si bağlı bir agent aynı listeyi `list_tools` ile alır.
 
@@ -215,7 +223,7 @@ Argümansız çalıştırıldığında TUI açılır.
 | `doctor` | Node, tmux, durum dizini ve sağlayıcı CLI'lerini kontrol eder. |
 | `web` | Yalnızca loopback üzerinde dinleyen Web UI'yi başlatır. |
 | `providers` | Sağlayıcı id'lerini, takma adları, modelleri ve kullanılabilirliği listeler. |
-| `tools` | Perplexity, Google Colab, Hugging Face ve Ollama'yı amaçları, örnekleri, kurulum ve giriş durumlarıyla listeler. |
+| `tools` | Perplexity, Google Colab, Firebase, Hugging Face ve Ollama'yı amaçları, örnekleri, kurulum ve giriş durumlarıyla listeler. |
 | `approvals` | Bekleyen onay isteklerini listeler. |
 | `approve` / `deny` | Bir onay isteğini sonuçlandırır. |
 | `hosts` | ReevesAgents'ın hangi host CLI'lere bağlı olduğunu gösterir. |

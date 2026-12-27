@@ -4,10 +4,12 @@
 // the line a user reads rather than about a helper the footer happens to call.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { appendNotification, resetNotificationCache } from '../src/core/notifications.js'
+import {
+  NOTIFICATION_KINDS, NOTIFICATION_SEVERITIES, appendNotification, resetNotificationCache,
+} from '../src/core/notifications.js'
 
 // `notifications` never touches tmux; the stub keeps this file from reaching a real server through the shared CLI
 // bootstrap.
@@ -336,5 +338,15 @@ describe('notifications list --kind and --severity', () => {
       errSpy.mockRestore()
       exitSpy.mockRestore()
     }
+  })
+})
+
+describe('notification guide parity', () => {
+  it('documents every accepted filter value and the Web filters', () => {
+    const guide = readFileSync(join(process.cwd(), 'docs/GUIDE.md'), 'utf8')
+    const section = /### The notification journal([\s\S]*?)(?=\n### )/.exec(guide)?.[1] ?? ''
+    for (const kind of NOTIFICATION_KINDS) expect(section).toContain(`\`${kind}\``)
+    for (const severity of NOTIFICATION_SEVERITIES) expect(section).toContain(`\`${severity}\``)
+    expect(section).toContain('filter by run, kind and severity, show unread entries only')
   })
 })

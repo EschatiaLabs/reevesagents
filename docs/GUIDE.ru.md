@@ -9,10 +9,10 @@
 ## Что такое ReevesAgents
 
 - Бесплатное локальное рабочее пространство, где ваши AI-агенты для работы с
-  кодом (Claude Code, Codex, Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI,
+  кодом (Claude Code, Codex, Hermes, Oh My Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-  Rovo Dev CLI и другие) работают бок о бок на вашей машине.
+  Rovo CLI и другие) работают бок о бок на вашей машине.
 - Один агент может создавать других и управлять ими через MCP. Например, сессия
   Claude Code может вести агентов Codex и Claude Code по отдельным задачам.
 - Можно использовать ReevesAgents и как обычное рабочее пространство. Запустите
@@ -31,21 +31,25 @@
 - Node.js версии 22.12 или новее.
 - tmux версии 3.0 или новее (на нативном Windows не нужен; winmux поставляется с reevesagents).
 - Хотя бы один провайдерский CLI, установленный и с выполненным входом:
-  Claude Code, Codex, OpenCode, Hermes, Kimi, DeepSeek, Pi, Qwen, Aider,
+  Claude Code, Codex, OpenCode, Hermes, Oh My Hermes, Kimi, DeepSeek, Pi, Qwen, Aider,
   Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe,
   Grok Build, Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI,
-  GitHub Copilot CLI, Cursor CLI или Rovo Dev CLI.
+  GitHub Copilot CLI, Cursor CLI или Rovo CLI.
 
 ## Инструменты
 
-- Рядом с CLI для кода есть четыре инструмента: Perplexity CLI (поиск в вебе),
-  Google Colab CLI (среды CPU, GPU и TPU), Hugging Face CLI (модели и датасеты
+- Рядом с CLI для кода есть пять инструментов: Perplexity CLI (поиск в вебе),
+  Google Colab CLI (среды CPU, GPU и TPU), Firebase CLI (хостинг веб-приложений), Hugging Face CLI (модели и датасеты
   на Hub) и Ollama (локальные и облачные модели). Агенты запускают их из
   собственной оболочки.
 - `reevesagents tools` показывает, какие из них установлены и выполнен ли вход
   (для Ollama: отвечает ли сервер), с назначением и примером команды для
   каждого. Для скриптов добавьте `--json`.
 - Агент с подключённым MCP вызывает `list_tools` и получает тот же список.
+- Firebase настраивается один раз: `npm install -g firebase-tools`, затем
+  `firebase login`, затем `firebase init hosting` в папке проекта. После этого можно
+  попросить любого агента опубликовать приложение, и он даст ссылку на предпросмотр в
+  Firebase Hosting. Ссылка общедоступна и с командой из примера действует 7 дней.
 
 ## Установка и проверка
 

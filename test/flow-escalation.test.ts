@@ -203,6 +203,14 @@ describe('the decision', () => {
     expect(readFlow('run-1').close_reason).toBeNull()
   })
 
+  it.each(['approved', 'denied'] as const)('a stale ticket that is %s leaves the item in flight alone', decision => {
+    const approval = raiseEscalationApproval({ run_id: 'run-1', flow_id: 'flow-a', episode: 1, reason: 'rounds_exhausted', item_id: 'P1.1' })!
+    // The operator already resumed the flow by hand, and the item's round is running again.
+    saveFlow({ ...readFlow('run-1'), state: 'reviewing' })
+    resolveRunApproval(approval.id, decision)
+    expect(readPlan('run-1').items[0]!.status).toBe('in_work')
+  })
+
   it('does not carry a decision twice when two resolves race', () => {
     const approval = raiseEscalationApproval({ run_id: 'run-1', flow_id: 'flow-a', episode: 1, reason: 'rounds_exhausted', item_id: 'P1.1' })!
     // Both callers see the same approval; only the transition out of `pending` (decided inside the runs lock) applies.

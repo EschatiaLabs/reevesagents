@@ -334,12 +334,12 @@ describe('buildCommand: extended providers', () => {
   })
 
   describe('rovo', () => {
-    it('launch command starts with acli', () => {
-      expect(buildCommand({ provider: 'rovo', permissions: 'ask', model: '' })).toEqual(['acli', 'rovodev', 'run'])
+    it('launches the Rovo CLI, not acli rovodev', () => {
+      expect(buildCommand({ provider: 'rovo', permissions: 'ask', model: '' })).toEqual(['rovo', 'run'])
     })
 
     it('skip permissions uses --yolo', () => {
-      expect(buildCommand({ provider: 'rovo', permissions: 'skip', model: '' })).toEqual(['acli', 'rovodev', 'run', '--yolo'])
+      expect(buildCommand({ provider: 'rovo', permissions: 'skip', model: '' })).toEqual(['rovo', 'run', '--yolo'])
     })
 
     it('has no launch model flag, so the model knob adds nothing', () => {
@@ -372,6 +372,52 @@ describe('buildCommand: extended providers', () => {
       const cmd = buildCommand({ provider: 'agy', permissions: 'skip', model: 'x', effort: 'high' })
       expect(cmd).not.toContain('-p')
       expect(cmd).not.toContain('-i')
+    })
+  })
+
+  describe('amp', () => {
+    it('launches Amp interactively', () => {
+      expect(buildCommand({ provider: 'amp', permissions: 'ask', model: '' })).toEqual(['amp'])
+    })
+
+    it('forwards documented model ids via --model', () => {
+      expect(buildCommand({ provider: 'amp', permissions: 'ask', model: 'anthropic/claude-opus-5-5', effort: 'default' }))
+        .toEqual(['amp', '--model', 'anthropic/claude-opus-5-5'])
+    })
+
+    it('forwards documented effort via --effort only when a model is set', () => {
+      expect(buildCommand({ provider: 'amp', permissions: 'ask', model: '', effort: 'xhigh' })).toEqual(['amp'])
+      expect(buildCommand({ provider: 'amp', permissions: 'ask', model: 'anthropic/claude-opus-5-5', effort: 'xhigh' }))
+        .toEqual(['amp', '--model', 'anthropic/claude-opus-5-5', '--effort', 'xhigh'])
+      expect(buildCommand({ provider: 'amp', permissions: 'skip', model: '', effort: 'default' })).toEqual(['amp'])
+    })
+
+    it('adds no permission flag because Amp runs tools without approval prompts', () => {
+      expect(buildCommand({ provider: 'amp', permissions: 'skip', model: '', effort: 'default' }))
+        .toEqual(buildCommand({ provider: 'amp', permissions: 'ask', model: '', effort: 'default' }))
+    })
+  })
+
+  describe('auggie', () => {
+    it('launches Auggie interactively', () => {
+      expect(buildCommand({ provider: 'auggie', permissions: 'ask', model: '' })).toEqual(['auggie'])
+    })
+
+    it('forwards documented model ids via --model', () => {
+      expect(buildCommand({ provider: 'auggie', permissions: 'ask', model: 'sonnet4.6', effort: 'default' }))
+        .toEqual(['auggie', '--model', 'sonnet4.6'])
+    })
+
+    it('forwards effort via --thinking and passes max through', () => {
+      expect(buildCommand({ provider: 'auggie', permissions: 'ask', model: '', effort: 'high' })).toEqual(['auggie', '--thinking', 'high'])
+      expect(buildCommand({ provider: 'auggie', permissions: 'ask', model: '', effort: 'max' })).toEqual(['auggie', '--thinking', 'max'])
+      expect(buildCommand({ provider: 'auggie', permissions: 'skip', model: '', effort: 'default' })).toEqual(['auggie'])
+    })
+
+    it('leaves tool permissions to Auggie: ask and skip add no launch flag', () => {
+      expect(buildCommand({ provider: 'auggie', permissions: 'skip', model: '', effort: 'default' }))
+        .toEqual(buildCommand({ provider: 'auggie', permissions: 'ask', model: '', effort: 'default' }))
+      expect(buildCommand({ provider: 'auggie', permissions: 'skip', model: '', effort: 'default' })).not.toContain('--permission')
     })
   })
 })

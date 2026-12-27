@@ -1,5 +1,12 @@
 <p align="center"><a href="https://reevesagents.com/ru/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: запускайте AI-ассистентов для программирования вместе"></a></p>
 
+<h1 align="center">#1 бесплатный проект с открытым кодом для запуска ИИ из другого ИИ</h1>
+
+<p align="center">
+  Claude Code, Codex, Kimi, OpenCode, Hermes и ещё 22 агента для программирования могут запускать друг друга по MCP.<br>
+  <b>Или запускайте их параллельно через CLI, TUI, Web UI или MCP.</b>
+</p>
+
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dt/reevesagents" alt="всего скачиваний в npm" /></a>
@@ -46,11 +53,12 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
   <img src="../assets/providers/colab.svg" width="40" height="40" alt="Google Colab" title="Google Colab">
+  <img src="../assets/providers/firebase.svg" width="40" height="40" alt="Firebase" title="Firebase">
   <img src="../assets/providers/hf.svg" width="40" height="40" alt="Hugging Face" title="Hugging Face">
   <img src="../assets/providers/ollama.svg" width="40" height="40" alt="Ollama" title="Ollama">
 </p>
@@ -61,7 +69,7 @@ ReevesAgents: локальное рабочее пространство для 
 запускает Claude Code, Codex, OpenCode, Hermes, Oh My Hermes (`omh`), Kimi, DeepSeek, Qwen, Pi, Aider,
 Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe,
 Grok Build, Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI,
-GitHub Copilot CLI, Cursor CLI, Rovo Dev CLI и CLI других провайдеров бок о бок
+GitHub Copilot CLI, Cursor CLI, Rovo CLI и CLI других провайдеров бок о бок
 в tmux. Им можно пользоваться как обычным CLI, TUI или Web UI, а можно
 подключить опциональный MCP, и тогда один агент сможет запускать остальных,
 читать их вывод, направлять их и останавливать.
@@ -127,13 +135,14 @@ JSON в `~/.reeves`, а запускает он те же CLI, которыми 
 
 ## Инструменты
 
-Рядом с CLI для кода работают четыре инструмента. Perplexity CLI ищет в вебе,
+Рядом с CLI для кода работают пять инструментов. Perplexity CLI ищет в вебе,
 Google Colab CLI выполняет скрипты и ноутбуки в средах CPU, GPU и TPU,
+Firebase CLI публикует веб-приложения,
 Hugging Face CLI скачивает и загружает модели и датасеты и запускает задания на
 Hub, а Ollama запускает локальные и облачные модели из терминала. Агенты
 вызывают их из собственной оболочки.
 
-`reevesagents tools` перечисляет эти четыре инструмента с назначением, примером
+`reevesagents tools` перечисляет эти пять инструментов с назначением, примером
 команды и состоянием: установлен ли инструмент и выполнен ли вход (для Ollama:
 отвечает ли сервер). Для скриптов добавьте `--json`. Агент с подключённым MCP
 получает тот же список через `list_tools`.
@@ -218,7 +227,7 @@ TUI и Web UI управляют одними и теми же локальны�
 | `doctor` | Проверить Node, tmux, состояние и CLI провайдеров. |
 | `web` | Запустить Web UI, доступный только через loopback. |
 | `providers` | Показать id провайдеров, алиасы, модели и доступность. |
-| `tools` | Показать Perplexity, Google Colab, Hugging Face и Ollama с назначением, примером и состоянием установки и входа. |
+| `tools` | Показать Perplexity, Google Colab, Firebase, Hugging Face и Ollama с назначением, примером и состоянием установки и входа. |
 | `approvals` | Показать ожидающие запросы на подтверждение. |
 | `approve` / `deny` | Одобрить или отклонить один запрос. |
 | `hosts` | Показать, к каким хост-CLI подключён ReevesAgents. |

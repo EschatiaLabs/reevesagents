@@ -268,6 +268,41 @@ describe('handleAgentMcpTool extra surfaces', () => {
       expect(pending.map(item => item.id)).toContain(stillPending.id)
       expect(pending.map(item => item.id)).not.toContain(toResolve.id)
     })
+
+    it('list_approvals filters by risk, alone and together with run_id and status', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      for (const run of ['risk-run-a', 'risk-run-b']) {
+        writeRun(makeRun(run))
+        writeAgent(makeAgent(`${run}-agent`, run))
+      }
+      const request = async (run: string, risk: string): Promise<string> => payload(await call('request_approval', {
+        agent_id: `${run}-agent`,
+        action: `${risk} action`,
+        summary: `${risk} risk`,
+        risk,
+      })).id
+      const list = async (args: Record<string, unknown>): Promise<string[]> => {
+        const listed = await call('list_approvals', args)
+        expect(listed.isError).toBeUndefined()
+        return (payload(listed) as Array<{ id: string }>).map(item => item.id).sort()
+      }
+
+      const low = await request('risk-run-a', 'low')
+      const medium = await request('risk-run-a', 'medium')
+      const high = await request('risk-run-a', 'high')
+      const highResolved = await request('risk-run-a', 'high')
+      const highOther = await request('risk-run-b', 'high')
+      await call('resolve_approval', { approval_id: highResolved, decision: 'approved' })
+
+      expect(await list({ risk: 'high' })).toEqual([high, highResolved, highOther].sort())
+      expect(await list({ run_id: 'risk-run-a', risk: 'high' })).toEqual([high, highResolved].sort())
+      expect(await list({ run_id: 'risk-run-a', status: 'pending', risk: 'high' })).toEqual([high])
+      expect(await list({ run_id: 'risk-run-a' })).toEqual([low, medium, high, highResolved].sort())
+
+      const unknown = await call('list_approvals', { risk: 'critical' })
+      expect(unknown.isError).toBe(true)
+      expect(unknown.content[0]!.text).toContain('low, medium, high')
+    })
   })
 })
 

@@ -82,6 +82,12 @@ describe('a systemd timestamp is parsed, not coerced', () => {
     expect(parseSystemdTimestamp('Tue 2026-11-03 13:16:47 +0200')).toBe(Date.UTC(2026, 10, 3, 11, 16, 47))
   })
 
+  it('reads the zones that print as a bare offset, such as +03 in Istanbul', () => {
+    expect(parseSystemdTimestamp('Fri 2026-12-25 10:20:00 +03')).toBe(Date.UTC(2026, 11, 25, 7, 20))
+    expect(parseSystemdTimestamp('Fri 2026-12-25 10:20:00 -03')).toBe(Date.UTC(2026, 11, 25, 13, 20))
+    expect(parseSystemdTimestamp('Fri 2026-12-25 10:20:00 +0545')).toBe(Date.UTC(2026, 11, 25, 4, 35))
+  })
+
   it('answers null for anything it cannot read, never NaN', () => {
     for (const raw of ['', '   ', 'n/a', 'tomorrow', 'Tue', '2026-11-03']) {
       expect(parseSystemdTimestamp(raw)).toBeNull()
@@ -106,6 +112,11 @@ describe('a monotonic elapse is a duration, not a date', () => {
     expect(parseSystemdTimespan('45s')).toBe(45)
     expect(parseSystemdTimespan('1h 30min')).toBe(5_400)
     expect(parseSystemdTimespan('1month 2days 3h 4min 5s')).toBe(2_813_645)
+  })
+
+  it('parses the span of a host that has been up for more than a year', () => {
+    // As printed by `systemd-analyze timespan 40000000s`.
+    expect(parseSystemdTimespan('1y 3month 6d 9h 36min 40s')).toBe(40_000_000)
   })
 
   it('answers null for an empty or nonsense span', () => {

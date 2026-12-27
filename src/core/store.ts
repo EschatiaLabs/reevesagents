@@ -4,7 +4,7 @@
 // Invariant: all reads return defaults on any parse error.
 
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, unlinkSync, renameSync, existsSync, chmodSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { join, dirname, resolve } from 'node:path'
 import type { AgentRecord, Preset, PresetSlot } from './types.js'
 import { listAgents, nowIso, readRun, stateRoot } from './runs.js'
 import { isProvider, normalizeAuthMode, normalizeEffort } from './providers.js'
@@ -70,42 +70,87 @@ function normalizePreset(raw: unknown): Preset | null {
   }
 }
 
-export function listPresets(): Preset[] {
+interface PresetEntry {
+  file: string
+  filePath: string
+  preset: Preset
+}
+
+function isEnoent(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'code' in err && (err as { code?: unknown }).code === 'ENOENT'
+}
+
+function readPresetEntries(opts: { ignoreReadErrors?: boolean } = {}): PresetEntry[] {
   const dir = presetsDir()
   if (!existsSync(dir)) return []
+  let files: string[]
   try {
-    return readdirSync(dir)
-      .filter(f => f.endsWith('.json'))
-      .map(f => {
-        try { return normalizePreset(JSON.parse(readFileSync(join(dir, f), 'utf-8'))) }
-        catch { return null }
-      })
-      .filter((t): t is Preset => t !== null)
-      .sort((a, b) => {
-        const left = a.name.toLowerCase()
-        const right = b.name.toLowerCase()
-        if (left !== right) return left < right ? -1 : 1
-        return a.name < b.name ? -1 : a.name > b.name ? 1 : 0
-      })
-  } catch {
-    return []
+    files = readdirSync(dir)
+  } catch (err) {
+    if (opts.ignoreReadErrors || isEnoent(err)) return []
+    throw err
   }
+  const entries: PresetEntry[] = []
+  for (const file of files.filter(f => f.endsWith('.json')).sort()) {
+    const filePath = join(dir, file)
+    let raw: string
+    try {
+      raw = readFileSync(filePath, 'utf-8')
+    } catch (err) {
+      if (opts.ignoreReadErrors || isEnoent(err)) continue
+      throw err
+    }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw)
+    } catch (err) {
+      if (err instanceof SyntaxError) continue
+      throw err
+    }
+    const preset = normalizePreset(parsed)
+    if (preset) entries.push({ file, filePath, preset })
+  }
+  return entries
+}
+
+function resolvePresetEntry(name: string): PresetEntry | null {
+  const matches = readPresetEntries().filter(entry => entry.preset.name === name)
+  if (matches.length === 0) return null
+  if (matches.length > 1) {
+    throw new Error(`ambiguous preset name "${name}": matched ${matches.map(m => m.file).join(', ')}`)
+  }
+  return matches[0]!
+}
+
+export function listPresets(): Preset[] {
+  return readPresetEntries({ ignoreReadErrors: true })
+    .map(entry => entry.preset)
+    .sort((a, b) => {
+      const left = a.name.toLowerCase()
+      const right = b.name.toLowerCase()
+      if (left !== right) return left < right ? -1 : 1
+      return a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+    })
 }
 
 export function loadPreset(name: string): Preset | null {
-  try {
-    return normalizePreset(JSON.parse(readFileSync(join(presetsDir(), `${name}.json`), 'utf-8')))
-  } catch {
-    return null
-  }
+  return resolvePresetEntry(name)?.preset ?? null
 }
 
 export function savePreset(tree: Preset): void {
-  atomicWrite(join(presetsDir(), `${tree.name}.json`), tree)
+  const existing = resolvePresetEntry(tree.name)
+  atomicWrite(existing?.filePath ?? join(presetsDir(), `${tree.name}.json`), tree)
 }
 
 export function deletePreset(name: string): void {
-  try { unlinkSync(join(presetsDir(), `${name}.json`)) } catch { /* already gone */ }
+  const entry = resolvePresetEntry(name)
+  if (!entry) return
+  try {
+    unlinkSync(entry.filePath)
+  } catch (err) {
+    if (isEnoent(err)) return
+    throw err
+  }
 }
 
 // Filesystem-safe preset name: presets are stored as <name>.json under the presets
@@ -114,9 +159,21 @@ function sanitizePresetName(raw: string): string {
   return raw.trim().replace(/[^a-zA-Z0-9_-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 64)
 }
 
-function agentToSlot(agent: AgentRecord): PresetSlot {
+function slotWorkingDir(agentWorkingDir: string, runWorkingDir: string): string {
+  const agentDir = agentWorkingDir.trim()
+  if (!agentDir) return ''
+  const runDir = runWorkingDir.trim()
+  if (runDir && (agentDir === runDir || resolve(agentDir) === resolve(runDir))) {
+    return ''
+  }
+  return agentDir
+}
+
+function agentToSlot(agent: AgentRecord, runWorkingDir: string): PresetSlot {
   // Every launch field except extra_args carries over verbatim. Records written
-  // before auth_mode/effort were stored read as 'default'.
+  // before auth_mode/effort were stored read as 'default'. A working_dir that
+  // matches the source run is stored empty so starting the preset with a new
+  // base directory applies to inherited slots while preserving explicit overrides.
   return {
     nickname_template: agent.nickname,
     provider: agent.provider,
@@ -124,7 +181,7 @@ function agentToSlot(agent: AgentRecord): PresetSlot {
     auth_mode: normalizeAuthMode(agent.auth_mode),
     effort: normalizeEffort(agent.effort),
     initial_prompt: agent.task,
-    working_dir: agent.working_dir,
+    working_dir: slotWorkingDir(agent.working_dir, runWorkingDir),
     permissions: agent.permissions,
     rc_enabled: agent.rc_enabled,
   }
@@ -148,8 +205,8 @@ export function savePresetFromRun(runId: string, name: string, description = '')
   const tree: Preset = {
     name: presetName,
     description,
-    root: agentToSlot(root),
-    workers: workers.map(agentToSlot),
+    root: agentToSlot(root, run.working_dir),
+    workers: workers.map(worker => agentToSlot(worker, run.working_dir)),
     created_at: existing?.created_at ?? now,
     updated_at: now,
   }

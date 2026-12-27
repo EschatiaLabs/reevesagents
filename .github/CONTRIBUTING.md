@@ -75,6 +75,8 @@ Keep generated build output, private notes, local screenshots, and debugging art
 
 ## Pace and safety
 
+- **No paid bounties.** Eschatia Labs is a non-profit. We don't offer paid bounties or paid work for contributions, and requests for payment are closed automatically.
+
 **Pace**
 
 - We publish a release every two weeks. Small fixes can ship in between.
@@ -87,4 +89,4 @@ Keep generated build output, private notes, local screenshots, and debugging art
 - Do not post download links, shortened links, or commands that fetch and run code. They are removed automatically and the account gets blocked.
 - Changes to CI workflows, release or publish scripts, install hooks, or dependencies need an OK from a maintainer in an issue before the pull request.
 - No binaries, archives, or minified or obfuscated code in pull requests.
-- Report security problems privately through **Report a vulnerability** on the Security tab, never in a public issue. See [SECURITY.md](../SECURITY.md).
+- Report security problems privately through **Report a vulnerability** on the Security tab, never in a public issue. See [SECURITY.md](SECURITY.md).

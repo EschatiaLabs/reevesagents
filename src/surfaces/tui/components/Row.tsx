@@ -25,6 +25,8 @@ interface Props {
   badges?: Badge[]
   hint?: string
   trailing?: string
+  /** Skip phrase translation for user text or an already localized value. */
+  verbatim?: 'hint' | 'trailing'
   alwaysShowTrailing?: boolean
   primaryWidth?: number
   disabled?: boolean
@@ -45,6 +47,7 @@ export function Row({
   badges,
   hint,
   trailing,
+  verbatim,
   alwaysShowTrailing,
   primaryWidth,
   disabled,
@@ -79,8 +82,8 @@ export function Row({
   const buttonBorderColor = selected ? colors.accent.primary : colors.text.faint
   const buttonBg = selected && !disabled ? colors.surface.selected : undefined
   const displayPrimary = translatePhrase(language, primary)
-  const displayHint = hint ? translatePhrase(language, hint) : hint
-  const displayTrailing = trailing ? translatePhrase(language, trailing) : trailing
+  const displayHint = hint && verbatim !== 'hint' ? translatePhrase(language, hint) : hint
+  const displayTrailing = trailing && verbatim !== 'trailing' ? translatePhrase(language, trailing) : trailing
   const buttonPrimaryWidth = buttonLike
     ? Math.max(primaryWidth ?? 0, displayWidth(displayPrimary), 12)
     : primaryWidth

@@ -85,7 +85,7 @@ export function platformSupportCheck(
   return {
     name: 'platform',
     status: 'warn',
-    detail: `${platform} is untested; supported targets are macOS, Linux, and WSL`,
+    detail: `${platform} is untested; supported targets are macOS, Linux, WSL, and native Windows (via winmux)`,
   }
 }
 

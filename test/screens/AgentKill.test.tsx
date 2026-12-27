@@ -136,16 +136,15 @@ describe('AgentKill screen', () => {
     unmount()
   })
 
-  it('stopping the last live agent moves the run to history', async () => {
-    const resetStack = vi.fn()
-    vi.mocked(runsState.listAgents).mockReturnValue([mockWorkerAgent])
+  function renderKill(liveAgents: AgentRecord[]) {
+    vi.mocked(runsState.listAgents).mockReturnValue(liveAgents)
     const router: RouterContextValue = {
       screen: 'AgentKill',
       push: vi.fn(),
       pop: vi.fn(),
       forward: vi.fn(),
       replace: vi.fn(),
-      resetStack,
+      resetStack: vi.fn(),
       selectedRunId: 'run-1',
       setSelectedRunId: vi.fn(),
       selectedAgentId: 'agent-2',
@@ -157,14 +156,18 @@ describe('AgentKill screen', () => {
       canBack: true,
       canForward: false,
     }
-
-    const { stdin, lastFrame, unmount } = render(
+    const view = render(
       <RouterContext.Provider value={router}>
         <ToastProvider>
           <AgentKill />
         </ToastProvider>
       </RouterContext.Provider>,
     )
+    return { router, ...view }
+  }
+
+  it('stopping the last live agent moves the run to history and clears the selection', async () => {
+    const { router, stdin, lastFrame, unmount } = renderKill([mockWorkerAgent])
 
     expect(lastFrame() ?? '').toContain('ends the run')
     stdin.write('\u001B[C')
@@ -173,7 +176,24 @@ describe('AgentKill screen', () => {
     await waitForInput()
 
     expect(runtime.killAgent).toHaveBeenCalledWith('agent-2')
-    expect(resetStack).toHaveBeenCalledWith('RunHistory')
+    expect(router.resetStack).toHaveBeenCalledWith('RunHistory')
+    expect(router.setSelectedRunId).toHaveBeenCalledWith(null)
+    expect(router.setSelectedAgentId).toHaveBeenCalledWith(null)
+    unmount()
+  })
+
+  it('stopping one agent keeps the run selected while others are live', async () => {
+    const { router, stdin, unmount } = renderKill([mockRootAgent, mockWorkerAgent])
+
+    stdin.write('\u001B[C')
+    await waitForInput()
+    stdin.write('\r')
+    await waitForInput()
+
+    expect(runtime.killAgent).toHaveBeenCalledWith('agent-2')
+    expect(router.pop).toHaveBeenCalled()
+    expect(router.resetStack).not.toHaveBeenCalled()
+    expect(router.setSelectedRunId).not.toHaveBeenCalled()
     unmount()
   })
 })

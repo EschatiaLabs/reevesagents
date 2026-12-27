@@ -9,10 +9,10 @@ e de cada opção, está tudo no [guia online](https://reevesagents.com/pt/docs/
 ## O que é o ReevesAgents
 
 - Um espaço de trabalho livre e local onde os seus agentes de código de IA
-  (Claude Code, Codex, Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush,
+  (Claude Code, Codex, Hermes, Oh My Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush,
   Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-  Rovo Dev CLI e outros) trabalham lado a lado na sua máquina.
+  Rovo CLI e outros) trabalham lado a lado na sua máquina.
 - Um agente pode criar e conduzir os outros através do MCP. Por exemplo, uma
   sessão de Claude Code pode pôr agentes Codex e Claude Code a trabalhar em
   tarefas separadas.
@@ -32,21 +32,27 @@ e de cada opção, está tudo no [guia online](https://reevesagents.com/pt/docs/
 - Node.js 22.12 ou mais recente.
 - tmux 3.0 ou mais recente (não é necessário no Windows nativo; o winmux vem com o reevesagents).
 - Pelo menos uma CLI de fornecedor instalada e com sessão iniciada: Claude Code,
-  Codex, OpenCode, Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI,
+  Codex, OpenCode, Hermes, Oh My Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI,
   Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build,
   Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI,
-  Cursor CLI ou Rovo Dev CLI.
+  Cursor CLI ou Rovo CLI.
 
 ## Ferramentas
 
-- Quatro ferramentas acompanham as CLIs de programação: Perplexity CLI (pesquisa
-  na web), Google Colab CLI (ambientes de execução com CPU, GPU e TPU), Hugging Face CLI
+- Cinco ferramentas acompanham as CLIs de programação: Perplexity CLI (pesquisa
+  na web), Google Colab CLI (ambientes de execução com CPU, GPU e TPU), Firebase CLI
+  (alojamento de aplicações web), Hugging Face CLI
   (modelos e conjuntos de dados no Hub) e Ollama (modelos locais e na nuvem). Os
   agentes executam-nas a partir da sua própria shell.
 - `reevesagents tools` mostra quais estão instaladas e se tem a sessão iniciada
   (no Ollama: se o servidor responde), com a finalidade e um comando de exemplo
   de cada uma. Acrescente `--json` para scripts.
 - Um agente com o MCP associado chama `list_tools` para obter a mesma lista.
+- Configure o Firebase uma única vez: `npm install -g firebase-tools`, depois
+  `firebase login` e, por fim, `firebase init hosting` na pasta do projeto. A partir daí
+  pode pedir a qualquer agente que publique a aplicação, e ele dá-lhe uma ligação de
+  pré-visualização do Firebase Hosting. A ligação é pública e expira ao fim de 7 dias com
+  o comando de exemplo.
 
 ## Instalar e verificar
 

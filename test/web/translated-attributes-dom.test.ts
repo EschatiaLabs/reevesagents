@@ -53,6 +53,8 @@ it('updates accessible names, the connection title and the preset hint on langua
       '.plan-filters': 'Planfilter',
       '#plan-list': 'Aufgaben',
       '#logs-filter-run': 'Nach Lauf filtern',
+      '#logs-filter-kind': 'Nach Art filtern',
+      '#logs-filter-severity': 'Nach Schweregrad filtern',
       '#logs-list': 'Benachrichtigungen',
       '#config-list': 'Globale Einstellungen',
       '#presets-list': 'Gespeicherte Vorlagen',
@@ -62,12 +64,18 @@ it('updates accessible names, the connection title and the preset hint on langua
     }
     expect(document.querySelector('#conn')?.getAttribute('title')).toBe('Live-Aktualisierungen')
     expect(document.querySelector('#preset-name-input')?.getAttribute('placeholder')).toBe('Name der Vorlage')
+    expect(document.querySelector('#preset-description-input')?.getAttribute('aria-label')).toBe('Vorlagenbeschreibung')
+    expect(document.querySelector('#preset-description-input')?.getAttribute('placeholder')).toBe('Beschreibung (optional)')
 
     picker.value = 'tr'
     picker.dispatchEvent(new window.Event('change'))
     await vi.waitFor(() => expect(document.documentElement.lang).toBe('tr'))
     expect(document.querySelector('#logs-panel .logs-filter span')?.textContent).toBe('Run filtresi')
     expect(document.querySelector('#logs-filter-run')?.getAttribute('aria-label')).toBe('Run filtresi')
+    expect(document.querySelector('#logs-panel .logs-kind span')?.textContent).toBe('Tür')
+    expect(document.querySelector('#logs-filter-kind option')?.textContent).toBe('Tüm türler')
+    expect(document.querySelector('#logs-panel .logs-severity span')?.textContent).toBe('Önem derecesi')
+    expect(document.querySelector('#logs-filter-severity option')?.textContent).toBe('Tüm önem dereceleri')
 
     picker.value = 'en'
     picker.dispatchEvent(new window.Event('change'))
@@ -75,6 +83,8 @@ it('updates accessible names, the connection title and the preset hint on langua
     expect(document.querySelector('#logs-filter-run')?.getAttribute('aria-label')).toBe('filter by run')
     expect(document.querySelector('#conn')?.getAttribute('title')).toBe('live update stream')
     expect(document.querySelector('#preset-name-input')?.getAttribute('placeholder')).toBe('preset name')
+    expect(document.querySelector('#preset-description-input')?.getAttribute('aria-label')).toBe('preset description')
+    expect(document.querySelector('#preset-description-input')?.getAttribute('placeholder')).toBe('description (optional)')
   } finally {
     window.close()
   }

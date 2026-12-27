@@ -5,6 +5,7 @@ import { delimiter, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { startWebServer, type WebServerHandle } from '../../src/surfaces/webui/server.js'
 import { PROVIDERS } from '../../src/core/providers.js'
+import { NOTIFICATION_KINDS, NOTIFICATION_SEVERITIES, appendNotification } from '../../src/core/notifications.js'
 
 let tmpDir: string
 let handles: WebServerHandle[]
@@ -225,6 +226,36 @@ describe('query parsing on the read-only GET routes', () => {
     const res = await raw(handle.port, { path: '/api/notifications?before=0' })
     expect(res.status).toBe(400)
     expect(JSON.parse(res.body)).toEqual({ error: 'before must be a positive integer' })
+  })
+
+  it('filters notifications by kind and severity, together with run, unread and before', async () => {
+    const handle = await start()
+    appendNotification({ kind: 'agent.failed', title: 'one', run_id: 'run-a' })
+    appendNotification({ kind: 'agent.finished', title: 'two', run_id: 'run-a' })
+    appendNotification({ kind: 'agent.failed', title: 'three', run_id: 'run-a', severity: 'warn' })
+    appendNotification({ kind: 'agent.failed', title: 'four', run_id: 'run-b' })
+    appendNotification({ kind: 'agent.failed', title: 'five', run_id: 'run-a' })
+    const titles = async (query: string) => {
+      const res = await raw(handle.port, { path: `/api/notifications?${query}` })
+      expect(res.status, query).toBe(200)
+      return JSON.parse(res.body).events.map((event: { title: string }) => event.title)
+    }
+    expect(await titles('kind=agent.failed')).toEqual(['five', 'four', 'three', 'one'])
+    expect(await titles('severity=error')).toEqual(['five', 'four', 'one'])
+    expect(await titles('kind=agent.failed&severity=warn')).toEqual(['three'])
+    expect(await titles('run=run-a&kind=agent.failed&severity=error&unread=1')).toEqual(['five', 'one'])
+    expect(await titles('run=run-a&kind=agent.failed&severity=error&unread=1&before=5')).toEqual(['one'])
+  })
+
+  it('answers 400 with the accepted values for an unknown kind or severity', async () => {
+    const handle = await start()
+    for (const [name, accepted] of [['kind', NOTIFICATION_KINDS], ['severity', NOTIFICATION_SEVERITIES]] as const) {
+      for (const value of ['nope', '']) {
+        const res = await raw(handle.port, { path: `/api/notifications?${name}=${value}` })
+        expect(res.status, `${name}=${value}`).toBe(400)
+        expect(JSON.parse(res.body)).toEqual({ error: `unknown ${name} "${value}"; expected one of: ${accepted.join(', ')}` })
+      }
+    }
   })
 
   it('serves a well-formed query the same way as before', async () => {

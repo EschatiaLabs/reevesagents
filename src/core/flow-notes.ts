@@ -153,10 +153,11 @@ export function sanitizeNotesText(text: string): string {
 // The findings of a round, one per line, already sanitised. This is what the fix prompt receives and
 // what `flow notes` prints — never the whole file, because the file can carry headings and a verdict
 // line that belong to the round, not to the dev's instructions.
+// An indented finding counts in `countFindings`, so it has to be extracted here as well.
 export function findingsText(text: string): string {
   return sanitizeNotesText(text)
     .split('\n')
-    .map(line => line.trimEnd())
+    .map(line => line.trim())
     .filter(line => FINDING_PATTERN.test(line))
     .join('\n')
 }

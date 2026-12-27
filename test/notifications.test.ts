@@ -128,6 +128,12 @@ describe('the schema', () => {
     expect(fileUrl.detail).toContain('file.ts')
   })
 
+  it('drops the tilde with the rest of a home-relative path', () => {
+    const { event } = appendNotification(valid({ title: 'wrote ~/work/app/notes.md', detail: '(~/work/app/a.ts), log:~/logs/today/b.log' }))
+    expect(event.title).toBe('wrote notes.md')
+    expect(event.detail).toBe('(a.ts), log:b.log')
+  })
+
   it('shortens a path whose directory has a space', () => {
     // `My Project` is an ordinary checkout name here: a component class without a space stops the match at `My`
     // and leaves the rest of the tree in the event.

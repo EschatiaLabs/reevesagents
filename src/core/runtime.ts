@@ -195,7 +195,9 @@ function startupPaneState(output: string, previousOutput: string, gate: StartupG
     const prompt = prompts[index]!
     return { prompt: { index, key: prompt.key, autoWhen: prompt.autoWhen }, ready: false }
   }
-  const ready = gate.readyPattern ? gate.readyPattern.test(text) : paneLooksReady(output, previousOutput)
+  const ready = gate.inputMatches?.(stripAnsi(output), '')
+    ?? gate.readyPattern?.test(text)
+    ?? paneLooksReady(output, previousOutput)
   return { prompt: undefined, ready }
 }
 
@@ -344,10 +346,23 @@ function sendDelayedStartupInput(
     return
   }
 
+  const gate = PROVIDER_REGISTRY[config.provider].startup
+  // Read the live input without scrollback both before and after a verified paste.
+  const capture = gate?.inputMatches
+    ? ['capture-pane', '-p', '-t', agent.tmux_pane_id]
+    : ['capture-pane', '-p', '-e', '-S', '-80', '-t', agent.tmux_pane_id]
+
   function sendStartupTask(): void {
     pasteTextToPane(driver, agent.tmux_pane_id, task)
     lastPasteAtByPane.set(agent.tmux_pane_id, Date.now())
     waitAfterPaste(driver)
+    if (gate?.inputMatches) {
+      if (!paneInSession(driver, agent.tmux_session, agent.tmux_pane_id)) return
+      if (!gate.inputMatches(stripAnsi(driver.tmux(capture)), flattenPrompt(task))) {
+        logDiagnostic('startup-paste-unconfirmed', { agent_id: agent.id, provider: agent.provider })
+        return
+      }
+    }
     driver.tmux(['send-keys', '-t', agent.tmux_pane_id, 'Enter'])
     const current = readAgent(agent.run_id, agent.id)
     if (!current.ended_at && current.task_status === 'queued') {
@@ -355,7 +370,6 @@ function sendDelayedStartupInput(
     }
   }
 
-  const gate = PROVIDER_REGISTRY[config.provider].startup
   // Gated startup state. Keys are counted per prompt index; the dialog must be seen on consecutive polls.
   const keyAttempts = new Map<number, { count: number, lastKeyAtMs: number }>()
   let consecutivePromptPolls = 0
@@ -365,8 +379,8 @@ function sendDelayedStartupInput(
   // Gated providers never send the task while a dialog is visible. A dialog is answered only when it has
   // been stable for STARTUP_PROMPT_STABLE_POLLS polls, the run auto-accepts, and fewer than
   // STARTUP_KEY_MAX_ATTEMPTS keys went out (retried every STARTUP_KEY_RETRY_MS). With no dialog visible,
-  // the task goes out on the footer, or STARTUP_READY_TIMEOUT_MS after the dialog was last seen.
-  // Returns true when the startup is finished (sent).
+  // the timeout fallback applies only to providers without a required input match.
+  // Returns true when startup polling is finished.
   function advanceGatedStartup(gate: StartupGate, recent: string, previousRecent: string, waitedMs: number): boolean {
     const state = startupPaneState(recent, previousRecent, gate)
     if (state.prompt) {
@@ -389,7 +403,11 @@ function sendDelayedStartupInput(
     }
     consecutivePromptPolls = 0
     if (state.ready || waitedMs - (promptSeenAtMs ?? 0) >= STARTUP_READY_TIMEOUT_MS) {
-      sendStartupTask()
+      if (!state.ready && gate.inputMatches) {
+        logDiagnostic('startup-gate-gave-up', { agent_id: agent.id, provider: agent.provider })
+      } else {
+        sendStartupTask()
+      }
       return true
     }
     return false
@@ -398,7 +416,7 @@ function sendDelayedStartupInput(
   function waitForReadyThenSend(previousOutput = '', waitedMs = 0): void {
     try {
       if (!paneInSession(driver, agent.tmux_session, agent.tmux_pane_id)) return
-      const output = driver.tmux(['capture-pane', '-p', '-e', '-S', '-80', '-t', agent.tmux_pane_id])
+      const output = driver.tmux(capture)
       if (gate) {
         const recent = recentPaneOutput(output)
         if (advanceGatedStartup(gate, recent, previousOutput, waitedMs)) return
@@ -620,7 +638,7 @@ function slotToLaunchConfig(slot: PresetSlot): AgentLaunchConfig {
     auth_mode: slot.auth_mode,
     effort: slot.effort,
     task: slot.initial_prompt,
-    working_dir: slot.working_dir,
+    working_dir: slot.working_dir.trim() || undefined,
     permissions: slot.permissions,
     rc_enabled: slot.rc_enabled,
   }
@@ -1029,6 +1047,103 @@ export function waitForAgentIdle(
     if (driver === realDriver) sleepSync(pause)
     else driver.delay(() => {}, pause)
   }
+}
+
+export interface RunWaitEntry {
+  agent_id: string
+  state: WaitState
+  reason?: string
+  // The last n lines, read once when the agent resolved: on idle the tail the caller waited for,
+  // on timeout the tail it saw at the deadline.
+  output: string
+}
+
+export interface RunWaitResult {
+  entries: RunWaitEntry[]
+  // The worst state across agents, in exit-code order: gone beats no_detector, which beats
+  // timeout, which beats idle. A script that reads the exit code gets the most serious reason.
+  state: WaitState
+}
+
+const WAIT_STATE_ORDER: Record<WaitState, number> = { idle: 0, timeout: 1, no_detector: 2, gone: 3 }
+
+// Block until every live agent in a run is idle, under one shared deadline, then read each tail
+// once. A script that starts a team with `spawn` calls this once instead of `wait` per agent and
+// gets a single answer for the whole run; each agent still resolves the moment it goes idle.
+export function waitForRunIdle(
+  runId: string,
+  options: { timeoutSeconds?: number, lines?: number, intervalMs?: number, driver?: RuntimeDriver } = {},
+): RunWaitResult {
+  const driver = options.driver ?? realDriver
+  const timeoutSeconds = Number.isFinite(options.timeoutSeconds) && (options.timeoutSeconds as number) >= 0
+    ? Math.floor(options.timeoutSeconds as number)
+    : WAIT_DEFAULT_TIMEOUT_SECONDS
+  const lines = Number.isFinite(options.lines) && (options.lines as number) > 0
+    ? Math.floor(options.lines as number)
+    : loadConfig().global.peek_lines
+  const intervalMs = Number.isFinite(options.intervalMs) && (options.intervalMs as number) > 0
+    ? Math.floor(options.intervalMs as number)
+    : WAIT_POLL_MS
+
+  const entries: RunWaitEntry[] = []
+  const pending: AgentRecord[] = []
+  for (const agent of listAgents(runId)) {
+    if (agent.ended_at) {
+      // A finished agent's pane is gone by design, not a failure: waiting
+      // only covers agents that are still alive.
+      continue
+    }
+    if (agent.headless || !agent.tmux_pane_id) {
+      entries.push({ agent_id: agent.id, state: 'no_detector', reason: 'agent is headless - it has no pane to watch', output: '' })
+      continue
+    }
+    if (!providerHasBusyDetector(agent.provider)) {
+      entries.push({
+        agent_id: agent.id,
+        state: 'no_detector',
+        reason: `${providerDisplayName(agent.provider)} has no verified busy signal, so idle cannot be observed`,
+        output: '',
+      })
+      continue
+    }
+    pending.push(agent)
+  }
+
+  const deadline = Date.now() + timeoutSeconds * 1000
+  while (pending.length > 0) {
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const agent = pending[i]!
+      const state = paneBusy(agent.id, { driver })
+      if (state === 'idle') {
+        entries.push({ agent_id: agent.id, state: 'idle', output: peekAgent(agent.id, lines, { driver }) })
+        pending.splice(i, 1)
+        continue
+      }
+      if (paneDiagnosis(agent.id) === 'stale_pane') {
+        entries.push({ agent_id: agent.id, state: 'gone', reason: 'agent pane no longer exists (the run may have been stopped)', output: '' })
+        pending.splice(i, 1)
+        continue
+      }
+    }
+    if (pending.length === 0) break
+    const now = Date.now()
+    if (now >= deadline) {
+      for (const agent of pending) {
+        entries.push({ agent_id: agent.id, state: 'timeout', output: peekAgent(agent.id, lines, { driver }) })
+      }
+      pending.length = 0
+      break
+    }
+    const pause = Math.min(intervalMs, deadline - now)
+    if (driver === realDriver) sleepSync(pause)
+    else driver.delay(() => {}, pause)
+  }
+
+  const state = entries.reduce<WaitState>(
+    (worst, entry) => (WAIT_STATE_ORDER[entry.state] > WAIT_STATE_ORDER[worst] ? entry.state : worst),
+    'idle',
+  )
+  return { entries, state }
 }
 
 // A stall retry needs stronger evidence than a normal dispatch: inspecting must not cancel copy mode,

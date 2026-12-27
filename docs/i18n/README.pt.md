@@ -1,5 +1,12 @@
 <p align="center"><a href="https://reevesagents.com/pt/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: execute assistentes de programação com IA em conjunto"></a></p>
 
+<h1 align="center">O projeto #1 gratuito e de código aberto para executar uma IA através de outra</h1>
+
+<p align="center">
+  O Claude Code, o Codex, o Kimi, o OpenCode, o Hermes e mais 22 agentes de programação podem iniciar-se uns aos outros via MCP.<br>
+  <b>Ou execute-os lado a lado a partir da CLI, da TUI, da Web UI ou do MCP.</b>
+</p>
+
 <p align="center">
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/v/reevesagents.svg" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/reevesagents"><img src="https://img.shields.io/npm/dt/reevesagents" alt="total de downloads no npm" /></a>
@@ -46,11 +53,12 @@
   <img src="../assets/providers/junie.svg" width="40" height="40" alt="Junie CLI" title="Junie CLI">
   <img src="../assets/providers/copilot.svg" width="40" height="40" alt="GitHub Copilot CLI" title="GitHub Copilot CLI">
   <img src="../assets/providers/cursor.svg" width="40" height="40" alt="Cursor CLI" title="Cursor CLI">
-  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo Dev CLI" title="Rovo Dev CLI">
+  <img src="../assets/providers/rovo.svg" width="40" height="40" alt="Rovo CLI" title="Rovo CLI">
 </p>
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
   <img src="../assets/providers/colab.svg" width="40" height="40" alt="Google Colab" title="Google Colab">
+  <img src="../assets/providers/firebase.svg" width="40" height="40" alt="Firebase" title="Firebase">
   <img src="../assets/providers/hf.svg" width="40" height="40" alt="Hugging Face" title="Hugging Face">
   <img src="../assets/providers/ollama.svg" width="40" height="40" alt="Ollama" title="Ollama">
 </p>
@@ -62,7 +70,7 @@ Põe o Claude Code, o Codex, o OpenCode, o Hermes, o Oh My Hermes (`omh`), o Kim
 Pi, o Aider, o Gemini CLI, o Antigravity CLI, o Cline CLI, o Crush, o Goose, o Kilo Code, o
 Letta Code, o Mistral Vibe, o Grok Build, o Kiro CLI, o Factory Droid, o
 Qoder CLI, o Warp, o Junie CLI, o GitHub Copilot CLI, o Cursor CLI, o
-Rovo Dev CLI e outras CLIs de fornecedor a correr lado a lado no tmux. Pode
+Rovo CLI e outras CLIs de fornecedor a correr lado a lado no tmux. Pode
 usá-lo como uma CLI/TUI/Web UI normal, ou associar o seu MCP opcional para que
 um agente possa criar, ler, orientar e parar os restantes.
 
@@ -126,13 +134,13 @@ as CLIs que arranca são as mesmas que já usa à mão.
 
 ## Ferramentas
 
-Quatro ferramentas acompanham as CLIs de programação. O Perplexity CLI pesquisa
+Cinco ferramentas acompanham as CLIs de programação. O Perplexity CLI pesquisa
 na web, o Google Colab CLI executa scripts e notebooks em ambientes de execução
-com CPU, GPU e TPU, o Hugging Face CLI descarrega e envia modelos e conjuntos de dados e lança
+com CPU, GPU e TPU, o Firebase CLI publica aplicações web, o Hugging Face CLI descarrega e envia modelos e conjuntos de dados e lança
 jobs no Hub, e o Ollama executa modelos locais ou na nuvem a partir do terminal.
 Os agentes chamam-nas a partir da sua própria shell.
 
-`reevesagents tools` lista as quatro com a finalidade, um comando de exemplo e o
+`reevesagents tools` lista as cinco com a finalidade, um comando de exemplo e o
 estado: instalada e com sessão iniciada (no Ollama: acessível). Acrescente `--json`
 para scripts. Um agente com o MCP associado obtém a mesma lista com
 `list_tools`.
@@ -217,7 +225,7 @@ Sem argumentos, abre a TUI.
 | `doctor` | Verifica o Node, o tmux, o estado e as CLIs de fornecedor. |
 | `web` | Inicia a Web UI, acessível apenas por loopback. |
 | `providers` | Lista ids de fornecedores, aliases, modelos e disponibilidade. |
-| `tools` | Lista Perplexity, Google Colab, Hugging Face e Ollama com finalidade, exemplo e estado de instalação e de sessão. |
+| `tools` | Lista Perplexity, Google Colab, Firebase, Hugging Face e Ollama com finalidade, exemplo e estado de instalação e de sessão. |
 | `approvals` | Lista os pedidos de aprovação pendentes. |
 | `approve` / `deny` | Resolve um pedido de aprovação. |
 | `hosts` | Mostra que CLIs anfitriãs têm o ReevesAgents associado. |
