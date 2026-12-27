@@ -324,8 +324,8 @@ describe('cli parity', () => {
       const launches = execFileSync.mock.calls
         .filter(call => tmuxCmdName(call) === 'new-window')
         .map(call => tmuxCallArgs(call).flatMap(arg => Array.isArray(arg) ? arg : [String(arg)]).join(' '))
-      expect(launches.some(line => line.includes('amp') && line.includes('--effort high') && line.includes('--model anthropic/claude-opus-5-5'))).toBe(true)
-      expect(launches.some(line => line.includes('auggie') && line.includes('--thinking high') && line.includes('--model sonnet4.6'))).toBe(true)
+      expect(launches.some(line => line.includes('amp') && /'?--model'?\s+'?anthropic\/claude-opus-5-5'?/.test(line) && /'?--effort'?\s+'?high'?/.test(line))).toBe(true)
+      expect(launches.some(line => line.includes('auggie') && /'?--thinking'?\s+'?high'?/.test(line) && /'?--model'?\s+'?sonnet4\.6'?/.test(line))).toBe(true)
     })
   })
 
@@ -980,7 +980,7 @@ describe('cli parity', () => {
       expect(amp.models.length).toBeGreaterThan(0)
       expect(auggie).toMatchObject({ available: true, supports_effort: true })
       expect(auggie.aliases).toEqual(expect.arrayContaining(['auggie', 'augment', 'augment code']))
-      expect(auggie.models.length).toBeGreaterThan(0)
+      expect(auggie.models).toEqual([])
 
       const { out: text } = await runCli(['providers'])
       const ampLine = text.match(/^ok\s+amp\s.*$/m)![0]

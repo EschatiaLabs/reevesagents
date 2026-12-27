@@ -176,12 +176,6 @@ export const AMP_MODELS = [
   'google/gemini-4-neon',
 ] as const
 
-// Auggie lists models with `auggie model list`; these are public short names.
-export const AUGGIE_MODEL_SOURCE = 'curated Auggie model short names (see `auggie model list`)'
-export const AUGGIE_MODELS = [
-  'sonnet4.6',
-  'opus4.7',
-  'sonnet5-high',
-  'fable-5',
-  'haiku4.5',
-] as const
+// Auggie lists models with `auggie model list`; leave the catalog empty so users pass exact ids.
+export const AUGGIE_MODEL_SOURCE = 'pick any model id printed by `auggie model list`'
+export const AUGGIE_MODELS = [] as const

@@ -165,3 +165,17 @@ export const CURSOR_MODELS = [
 
 export const ROVO_MODEL_SOURCE = 'set in Rovo itself (/models or agent.modelId in config); the launch passes no model flag'
 export const ROVO_MODELS = [] as const
+
+// Amp accepts model ids written `provider/name` (ampcode.com/models).
+export const AMP_MODEL_SOURCE = 'curated Amp model ids (provider/name)'
+export const AMP_MODELS = [
+  'anthropic/claude-opus-5-5',
+  'anthropic/claude-opus-5-6',
+  'openai/gpt-6.3-astra',
+  'openai/gpt-6-astra',
+  'google/gemini-4-neon',
+] as const
+
+// Auggie lists models with `auggie model list`; leave the catalog empty so users pass exact ids.
+export const AUGGIE_MODEL_SOURCE = 'pick any model id printed by `auggie model list`'
+export const AUGGIE_MODELS = [] as const

@@ -118,6 +118,8 @@ run без id run'а (передайте `--run <run-id>`, чтобы указа
 | `copilot`  | GitHub Copilot CLI | `copilot cli`, `copilot-cli`, `github copilot` |
 | `cursor`   | Cursor CLI         | `cursor cli`, `cursor-cli`, `cursor-agent`     |
 | `rovo`     | Rovo CLI           | `rovo-cli`, `rovo dev`, `rovo-dev`, `rovodev`  |
+| `amp`      | Amp                | `amp cli`, `amp-cli`, `ampcode`, `sourcegraph amp` |
+| `auggie`   | Auggie CLI         | `auggie cli`, `auggie-cli`, `augment`, `augment code`, `augmentcode` |
 
 ## Наблюдение за запущенными агентами и управление ими
 

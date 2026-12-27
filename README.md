@@ -87,7 +87,7 @@ You already use these CLIs, and you are already signed in to them. ReevesAgents 
         <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/new-run-light.webp" alt="The New run dialog with a run name field and a grid of coding CLIs with their install state">
       </picture>
       <h3>Start a run from the browser</h3>
-      Choose one of the 27 CLIs, a model and a permission mode. CLIs that are not installed are marked.
+      Choose one of the 29 CLIs, a model and a permission mode. CLIs that are not installed are marked.
     </td>
   </tr>
   <tr>
@@ -110,7 +110,7 @@ You already use these CLIs, and you are already signed in to them. ReevesAgents 
   </tr>
 </table>
 
-<p align="center"><sub>The Web UI screenshots show a demo run of four Kilo Code agents on a sample repository. Any of the 27 CLIs works the same way.</sub></p>
+<p align="center"><sub>The Web UI screenshots show a demo run of four Kilo Code agents on a sample repository. Any of the 29 CLIs works the same way.</sub></p>
 
 ## Features
 

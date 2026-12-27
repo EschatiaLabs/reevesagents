@@ -502,20 +502,21 @@ describe('providers', () => {
   })
 
   describe('amp and auggie', () => {
-    it('Amp forwards model and effort and adds no permission flag', () => {
+    it('Amp forwards model and effort (only when a model is set) and adds no permission flag', () => {
       expect(buildCommand({ provider: 'amp', permissions: 'skip', model: '', effort: 'default' })).toEqual(['amp'])
+      expect(buildCommand({ provider: 'amp', permissions: 'skip', model: '', effort: 'high' })).toEqual(['amp'])
       expect(buildCommand({ provider: 'amp', permissions: 'skip', model: 'anthropic/claude-opus-5-5', effort: 'high' }))
-        .toEqual(['amp', '--effort', 'high', '--model', 'anthropic/claude-opus-5-5'])
+        .toEqual(['amp', '--model', 'anthropic/claude-opus-5-5', '--effort', 'high'])
       expect(buildCommand({ provider: 'amp', permissions: 'ask', model: 'openai/gpt-6.3-astra', effort: 'xhigh' }))
-        .toEqual(['amp', '--effort', 'xhigh', '--model', 'openai/gpt-6.3-astra'])
+        .toEqual(['amp', '--model', 'openai/gpt-6.3-astra', '--effort', 'xhigh'])
     })
 
-    it('Auggie forwards model and thinking effort, maps max to xhigh, and adds no permission flag', () => {
+    it('Auggie forwards model and thinking effort (passing max through) and adds no permission flag', () => {
       expect(buildCommand({ provider: 'auggie', permissions: 'skip', model: '', effort: 'default' })).toEqual(['auggie'])
       expect(buildCommand({ provider: 'auggie', permissions: 'skip', model: 'sonnet4.6', effort: 'high' }))
         .toEqual(['auggie', '--thinking', 'high', '--model', 'sonnet4.6'])
       expect(buildCommand({ provider: 'auggie', permissions: 'ask', model: 'opus4.7', effort: 'max' }))
-        .toEqual(['auggie', '--thinking', 'xhigh', '--model', 'opus4.7'])
+        .toEqual(['auggie', '--thinking', 'max', '--model', 'opus4.7'])
       expect(buildCommand({ provider: 'auggie', permissions: 'skip', model: '', effort: 'default' }))
         .toEqual(buildCommand({ provider: 'auggie', permissions: 'ask', model: '', effort: 'default' }))
     })

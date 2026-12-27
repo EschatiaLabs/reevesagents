@@ -33,6 +33,8 @@ import {
   COPILOT_MODELS, COPILOT_MODEL_SOURCE,
   CURSOR_MODELS, CURSOR_MODEL_SOURCE,
   ROVO_MODELS, ROVO_MODEL_SOURCE,
+  AMP_MODELS, AMP_MODEL_SOURCE,
+  AUGGIE_MODELS, AUGGIE_MODEL_SOURCE,
 } from './model-data.js'
 
 // The user-chosen knobs that shape a launch. The provider is implicit: each entry
@@ -658,6 +660,55 @@ export const PROVIDER_REGISTRY: Record<Provider, ProviderDef> = {
       // is passed (/models in the TUI or agent.modelId in config).
       const args: string[] = ['run']
       if (permissions === 'skip') args.push('--yolo')
+      return args
+    },
+  },
+  amp: {
+    id: 'amp',
+    bin: 'amp',
+    displayName: 'Amp',
+    color: '#f28b5c', // muted Amp orange
+    aliases: ['amp', 'amp cli', 'amp-cli', 'ampcode', 'sourcegraph amp'],
+    models: AMP_MODELS,
+    modelSource: AMP_MODEL_SOURCE,
+    helpRequirements: [
+      { feature: 'model selection', tokens: ['--model'] },
+      { feature: 'reasoning effort', tokens: ['--effort'] },
+    ],
+    supportsEffort: true,
+    buildArgs: ({ model, effort }) => {
+      // Interactive launch. Amp's current default runs tools without approval
+      // prompts, so there is no permission flag to pass for ask or skip.
+      // Amp rejects --effort without --model.
+      const args: string[] = []
+      if (model) {
+        args.push('--model', model)
+        if (effort !== 'default') args.push('--effort', effort)
+      }
+      return args
+    },
+  },
+  auggie: {
+    id: 'auggie',
+    bin: 'auggie',
+    displayName: 'Auggie CLI',
+    color: '#5ec8b8', // muted Augment teal
+    aliases: ['auggie', 'auggie cli', 'auggie-cli', 'augment', 'augment code', 'augmentcode'],
+    models: AUGGIE_MODELS,
+    modelSource: AUGGIE_MODEL_SOURCE,
+    helpRequirements: [
+      { feature: 'model selection', tokens: ['--model'] },
+      { feature: 'reasoning effort', tokens: ['--thinking'] },
+    ],
+    supportsEffort: true,
+    buildArgs: ({ permissions, model, effort }) => {
+      // Auggie has no single allow-everything flag: its tool permissions come
+      // from its own settings or per-tool --permission rules, so ask and skip
+      // add no launch flag. Model and effort are documented launch flags.
+      void permissions
+      const args: string[] = []
+      if (effort !== 'default') args.push('--thinking', effort)
+      if (model) args.push('--model', model)
       return args
     },
   },

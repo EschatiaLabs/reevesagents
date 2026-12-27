@@ -21,6 +21,10 @@ describe('model catalog', () => {
         // Discoverable providers fall back to their own default, never a fixed list.
         expect(values).toEqual([''])
         expect(modelSourceForProvider(provider)).toMatch(/discovered with/)
+      } else if (provider === 'auggie') {
+        // Auggie accepts any model id printed by `auggie model list` with no fixed catalog.
+        expect(values).toEqual([''])
+        expect(modelSourceForProvider(provider)).toMatch(/auggie model list/)
       } else if ((NO_LAUNCH_MODEL_FLAG as readonly string[]).includes(provider)) {
         expect(values).toEqual([''])
         expect(modelSourceForProvider(provider)).toMatch(/no model flag$/)
@@ -59,7 +63,7 @@ describe('model catalog', () => {
     expect(MODEL_CATALOG.rovo.models).toEqual([])
     expect(MODEL_CATALOG.agy.models).toEqual([])
     expect(MODEL_CATALOG.amp.models).toEqual(['anthropic/claude-opus-5-5', 'anthropic/claude-opus-5-6', 'openai/gpt-6.3-astra', 'openai/gpt-6-astra', 'google/gemini-4-neon'])
-    expect(MODEL_CATALOG.auggie.models).toEqual(['sonnet4.6', 'opus4.7', 'sonnet5-high', 'fable-5', 'haiku4.5'])
+    expect(MODEL_CATALOG.auggie.models).toEqual([])
   })
 
   it('renders an empty model as the provider default label', () => {

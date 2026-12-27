@@ -679,9 +679,12 @@ export const PROVIDER_REGISTRY: Record<Provider, ProviderDef> = {
     buildArgs: ({ model, effort }) => {
       // Interactive launch. Amp's current default runs tools without approval
       // prompts, so there is no permission flag to pass for ask or skip.
+      // Amp rejects --effort without --model.
       const args: string[] = []
-      if (effort !== 'default') args.push('--effort', effort)
-      if (model) args.push('--model', model)
+      if (model) {
+        args.push('--model', model)
+        if (effort !== 'default') args.push('--effort', effort)
+      }
       return args
     },
   },
@@ -704,12 +707,7 @@ export const PROVIDER_REGISTRY: Record<Provider, ProviderDef> = {
       // add no launch flag. Model and effort are documented launch flags.
       void permissions
       const args: string[] = []
-      if (effort !== 'default') {
-        // Auggie's --thinking levels are off|minimal|low|medium|high|xhigh;
-        // reeves 'max' has no auggie level, so use the highest one (xhigh).
-        const auggieEffort = effort === 'max' ? 'xhigh' : effort
-        args.push('--thinking', auggieEffort)
-      }
+      if (effort !== 'default') args.push('--thinking', effort)
       if (model) args.push('--model', model)
       return args
     },
