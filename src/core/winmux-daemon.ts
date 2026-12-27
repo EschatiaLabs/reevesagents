@@ -26,6 +26,7 @@ import {
   nextWindowIndex,
   paneCommandName,
   parseArgs,
+  pasteBufferData,
   resolveHome,
   resolveTarget,
   translateKeys,
@@ -513,8 +514,8 @@ async function handle(argv: string[], req: Request): Promise<Reply | { streamSes
       if (r.error || !r.paneId) return { code: 1, stdout: '', stderr: r.error ?? `can't find pane: ${strs.t ?? ''}` }
       const pane = panes.get(r.paneId)
       if (!pane) return { code: 1, stdout: '', stderr: `can't find pane: ${strs.t ?? ''}` }
-      const content = (buffers.get(strs.b) ?? '').replace(/\r?\n/g, '\r')
-      pane.pty.write(content)
+      const bracketed = bools.has('p') && pane.term.modes.bracketedPasteMode
+      pane.pty.write(pasteBufferData(buffers.get(strs.b) ?? '', bracketed))
       return { code: 0, stdout: '', stderr: '' }
     }
 

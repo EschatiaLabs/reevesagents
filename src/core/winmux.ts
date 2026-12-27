@@ -60,7 +60,7 @@ const COMMAND_FLAGS: Record<string, CommandFlags> = {
   'switch-client': { bool: [], value: ['t'] },
   'send-keys': { bool: ['l'], value: ['t'] },
   'load-buffer': { bool: [], value: ['b'] },
-  'paste-buffer': { bool: [], value: ['b', 't'] },
+  'paste-buffer': { bool: ['p'], value: ['b', 't'] },
   'delete-buffer': { bool: [], value: ['b'] },
   'capture-pane': { bool: ['p', 'e', 'a', 'J'], value: ['S', 'N', 't'] },
   'attach-session': { bool: [], value: ['t'] },
@@ -141,6 +141,13 @@ export function translateKeys(tokens: string[], literal: boolean): string {
     out += token
   }
   return out
+}
+
+/** `paste-buffer` bytes: newlines become CR, and `-p` brackets them when the pane's program enabled mode 2004. */
+export function pasteBufferData(content: string, bracketed: boolean): string {
+  if (!content) return ''
+  const data = content.replace(/\r?\n/g, '\r')
+  return bracketed ? `\x1b[200~${data}\x1b[201~` : data
 }
 
 // ---------------------------------------------------------------- targets

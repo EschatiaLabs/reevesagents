@@ -12,6 +12,7 @@ import {
   nextWindowIndex,
   parseArgs,
   paneCommandName,
+  pasteBufferData,
   resolveHome,
   resolveTarget,
   translateKeys,
@@ -62,9 +63,31 @@ describe('parseArgs', () => {
     expect(p.bools.has('p')).toBe(true)
   })
 
+  it('accepts paste-buffer -p as used by pasteTextToPane', () => {
+    const p = parseArgs(['paste-buffer', '-p', '-b', 'b1', '-t', '%1'])
+    expect(p.error).toBeUndefined()
+    expect(p.bools.has('p')).toBe(true)
+    expect(p.strs).toEqual({ b: 'b1', t: '%1' })
+  })
+
   it('rejects unknown flags', () => {
     const p = parseArgs(['new-session', '-z'])
     expect(p.error).toBe('unknown flag -z for new-session')
+  })
+})
+
+describe('pasteBufferData', () => {
+  it('normalizes newlines and sends plain text without bracketed paste', () => {
+    expect(pasteBufferData('one\ntwo\r\nthree', false)).toBe('one\rtwo\rthree')
+  })
+
+  it('wraps the text when -p and the pane enabled bracketed paste', () => {
+    expect(pasteBufferData('one\ntwo', true)).toBe('\x1b[200~one\rtwo\x1b[201~')
+  })
+
+  it('sends nothing for an empty buffer', () => {
+    expect(pasteBufferData('', false)).toBe('')
+    expect(pasteBufferData('', true)).toBe('')
   })
 })
 
