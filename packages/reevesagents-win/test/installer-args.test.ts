@@ -8,8 +8,10 @@ import { join } from 'node:path'
 // the non-Windows branch (execFileSync direct), so it runs on Linux CI; the cmd.exe
 // wrapping is Windows-only and validated on a real Windows runner.
 const execFileSync = vi.hoisted(() => vi.fn())
+// OpenCode prints its `--help` output on stderr, so capability probes use spawnSync.
+const spawnSync = vi.hoisted(() => vi.fn())
 
-vi.mock('node:child_process', () => ({ execFileSync }))
+vi.mock('node:child_process', () => ({ execFileSync, spawnSync }))
 
 async function loadInstaller() {
   return import('../src/mcp/installer.js')
@@ -29,15 +31,22 @@ function wireEnv(env: FakeEnv): void {
       if (env.installed.has(bin)) return `/usr/bin/${bin}\n`
       throw new Error(`which: ${bin} not found`)
     }
-    if (args.includes('--help')) return env.helpOutput?.[`${file} ${args.join(' ')}`] ?? ''
     const sub = args[1]
     if (sub === 'list') return env.listOutput[file] ?? ''
     return ''
   })
+  // Capability probes ask a host's help; OpenCode writes it to stderr with an
+  // empty stdout, so the fake answers on stderr the same way.
+  spawnSync.mockImplementation((file: string, args: string[]) => ({
+    stdout: '',
+    stderr: env.helpOutput?.[`${file} ${args.join(' ')}`] ?? '',
+    status: 0,
+  }))
 }
 
 beforeEach(() => {
   execFileSync.mockReset()
+  spawnSync.mockReset()
 })
 
 describe.skipIf(process.platform === 'win32')('win installer', () => {
@@ -142,37 +151,52 @@ describe.skipIf(process.platform === 'win32')('win installer', () => {
   })
 
   describe('opencode MCP commands', () => {
-    const CURRENT_HELP = {
-      'opencode mcp --help': 'Manage MCP servers\nCommands:\n  list    List configured MCP servers\n  add     Add an MCP server\n  remove  Remove an MCP server\n',
-      'opencode mcp add --help': 'Add an MCP server\nUsage: opencode mcp add <name> [command...] [options]\nOptions:\n  --url <url>\n  --env <k=v>\n  --global  Write to global config\n  -- <command...>  Command and arguments for a local server\n',
+    // Real OpenCode 1.19.2 help, printed on stderr with an empty stdout. It has
+    // non-interactive `mcp add` (with `--` for local commands) and `mcp list`, but
+    // no `--global` flag on `mcp add` and no `mcp remove` command.
+    const OPENCODE_119_HELP = {
+      'opencode mcp --help': 'opencode mcp\n\nManage MCP servers\n\nCommands:\n  opencode mcp list     list configured MCP servers\n  opencode mcp add      add an MCP server\n  opencode mcp auth     authenticate with an OAuth-enabled MCP server\n  opencode mcp logout   remove OAuth credentials for an MCP server\n  opencode mcp debug    debug OAuth connections\n\nFlags:\n  --help, -h  show help information\n',
+      'opencode mcp add --help': 'opencode mcp add\n\nAdd an MCP server\n\nUsage: opencode mcp add [name] [options]\n\nPositionals:\n  name  name of the MCP server\n\nFlags:\n  --url string         URL for a remote MCP server\n  --header key=value   HTTP header for a remote server, as name=value\n  --env key=value      environment variable for a local server, as name=value\n  --                   arguments for the local command\n  --help, -h           show help information\n',
     }
-    const CURRENT_NO_REMOVE_HELP = {
-      'opencode mcp --help': 'Manage MCP servers\nCommands:\n  list    List configured MCP servers\n  add     Add an MCP server\n',
-      'opencode mcp add --help': CURRENT_HELP['opencode mcp add --help'],
+    // A build that also lists `--global` on `mcp add` and exposes `mcp remove`.
+    const GLOBAL_REMOVE_HELP = {
+      'opencode mcp --help': `${OPENCODE_119_HELP['opencode mcp --help']}  opencode mcp remove   remove an MCP server\n`,
+      'opencode mcp add --help': `${OPENCODE_119_HELP['opencode mcp add --help']}  --global             write to the global config instead of the project config\n`,
     }
     const OLD_HELP = {
-      'opencode mcp --help': 'Manage MCP servers\nCommands:\n  list    List configured MCP servers\n  add     Add an MCP server\n',
-      'opencode mcp add --help': '',
+      'opencode mcp --help': OPENCODE_119_HELP['opencode mcp --help'],
+      'opencode mcp add --help': 'opencode mcp add\n\nAdd an MCP server interactively\n\nFlags:\n  --help, -h  show help information\n',
     }
-    const addMutations = () => execFileSync.mock.calls.filter(c => c[0] === 'opencode' && c[1]?.[1] === 'add' && !c[1].includes('--help'))
+    const addMutations = () => execFileSync.mock.calls.filter(c => c[0] === 'opencode' && c[1]?.[1] === 'add')
     const removeMutations = () => execFileSync.mock.calls.filter(c => c[0] === 'opencode' && c[1]?.[1] === 'remove')
 
-    it('attaches a current OpenCode with a user-wide registration and absolute launcher', async () => {
-      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: CURRENT_HELP })
+    it('attaches OpenCode 1.19.2 with the absolute launcher and no --global flag', async () => {
+      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: OPENCODE_119_HELP })
       const { attach } = await loadInstaller()
 
       expect(attach('opencode')).toEqual({ key: 'opencode', label: 'OpenCode CLI', ok: true, message: 'attached' })
       const argv = addMutations()[0]![1]
+      expect(argv.slice(0, 4)).toEqual(['mcp', 'add', 'reevesagents-win', '--'])
+      expect(argv).not.toContain('--global')
+      expect(argv[4]).toBe(process.execPath)
+      expect(argv.at(-1)).toBe('mcp')
+    })
+
+    it('passes --global only when the help lists it', async () => {
+      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: GLOBAL_REMOVE_HELP })
+      const { attach } = await loadInstaller()
+
+      expect(attach('opencode').ok).toBe(true)
+      const argv = addMutations()[0]![1]
       expect(argv.slice(0, 5)).toEqual(['mcp', 'add', 'reevesagents-win', '--global', '--'])
       expect(argv[5]).toBe(process.execPath)
-      expect(argv.at(-1)).toBe('mcp')
     })
 
     it('lists attached state and removes a current OpenCode through its mcp commands', async () => {
       wireEnv({
         installed: new Set(['opencode']),
         listOutput: { opencode: 'reevesagents-win  connected' },
-        helpOutput: CURRENT_HELP,
+        helpOutput: GLOBAL_REMOVE_HELP,
       })
       const { hostStatus, detach } = await loadInstaller()
 
@@ -195,10 +219,11 @@ describe.skipIf(process.platform === 'win32')('win installer', () => {
       expect(removeMutations()).toEqual([])
     })
 
-    it('reports a current OpenCode without mcp remove as manually removable', async () => {
-      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: CURRENT_NO_REMOVE_HELP })
-      const { detach } = await loadInstaller()
+    it('reports OpenCode 1.19.2 (no mcp remove) as manually removable', async () => {
+      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: OPENCODE_119_HELP })
+      const { attach, detach } = await loadInstaller()
 
+      expect(attach('opencode').ok).toBe(true)
       const result = detach('opencode')
       expect(result.ok).toBe(false)
       expect(result.message).toMatch(/manually/i)

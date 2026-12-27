@@ -11,7 +11,7 @@
 // On non-Windows the same code runs the host bin directly, which keeps the installer
 // testable off Windows.
 
-import { execFileSync, type SpawnSyncOptionsWithStringEncoding } from 'node:child_process'
+import { execFileSync, spawnSync, type SpawnSyncOptionsWithStringEncoding } from 'node:child_process'
 import { realpathSync } from 'node:fs'
 import { PROVIDER_REGISTRY } from '../shared/provider-registry.js'
 import type { Provider } from '../shared/types.js'
@@ -125,8 +125,8 @@ const HOSTS: HostCli[] = [
     // builds `mcp remove`); older versions only have an interactive `mcp add`.
     // opencodeCommands() probes the installed binary and falls back to manual.
     provider: 'opencode',
-    add: cmd => ['mcp', 'add', SERVER_NAME, '--global', '--', cmd.command, ...cmd.args],
-    remove: ['mcp', 'remove', SERVER_NAME, '--global'],
+    add: cmd => ['mcp', 'add', SERVER_NAME, '--', cmd.command, ...cmd.args],
+    remove: ['mcp', 'remove', SERVER_NAME],
     list: ['mcp', 'list'],
   },
 ]
@@ -163,29 +163,56 @@ interface OpencodeMcpCommands {
   add: boolean
   list: boolean
   remove: boolean
+  global: boolean
 }
 
+// OpenCode prints its help on stderr (with an empty stdout), both on success and
+// on error, so capture both streams. Mirrors runHostCommand's Windows shim path.
 function opencodeHelp(host: HostCli, args: string[]): string {
+  const options: SpawnSyncOptionsWithStringEncoding = { encoding: 'utf8', timeout: STATUS_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'pipe'] }
   try {
-    return runHostCommand(host, args, STATUS_TIMEOUT_MS)
-  } catch (err) {
-    const stdout = err && typeof err === 'object' ? (err as { stdout?: unknown }).stdout : undefined
-    return typeof stdout === 'string' ? stdout : Buffer.isBuffer(stdout) ? stdout.toString('utf8') : ''
+    const bin = hostBin(host)
+    if (IS_WINDOWS) {
+      const resolved = resolvePath(bin)
+      if (!resolved) return ''
+      if (!/\.(cmd|bat)$/i.test(resolved)) {
+        const result = spawnSync(resolved, args, options)
+        return `${result.stdout ?? ''}\n${result.stderr ?? ''}`
+      }
+      const tokens = [resolved, ...args]
+      if (tokens.some(token => /[%!"\r\n]/.test(token))) return ''
+      const command = '"' + tokens.map(token => `"${token}"`).join(' ') + '"'
+      const shimOptions: SpawnSyncOptionsWithStringEncoding = { ...options, windowsVerbatimArguments: true }
+      const result = spawnSync(process.env.ComSpec ?? 'cmd.exe', ['/d', '/v:off', '/s', '/c', command], shimOptions)
+      return `${result.stdout ?? ''}\n${result.stderr ?? ''}`
+    }
+    const result = spawnSync(bin, args, options)
+    return `${result.stdout ?? ''}\n${result.stderr ?? ''}`
+  } catch {
+    return ''
   }
 }
 
 // Probe the installed OpenCode binary for its non-interactive MCP commands.
 // Older versions only have an interactive `mcp add`, whose help lacks the
 // `--global` / `--` command-separator flags and `mcp remove`.
+// Match a subcommand only where help lists it as a command line, so prose such as
+// "remove OAuth credentials" in another command's description does not count.
+function hasMcpCommand(help: string, name: string): boolean {
+  return new RegExp(`^\\s*(?:opencode\\s+mcp\\s+)?${name}\\b`, 'm').test(help)
+}
+
 function opencodeCommands(host: HostCli): OpencodeMcpCommands {
   const mcpHelp = opencodeHelp(host, ['mcp', '--help'])
-  if (!/\badd\b/.test(mcpHelp)) return { add: false, list: false, remove: false }
+  if (!hasMcpCommand(mcpHelp, 'add')) return { add: false, list: false, remove: false, global: false }
   const addHelp = opencodeHelp(host, ['mcp', 'add', '--help'])
-  const add = /--global\b/.test(addHelp) || /--url\b/.test(addHelp) || /--\s/.test(addHelp)
+  const add = /--global\b/.test(addHelp) || /--url\b/.test(addHelp) || /--(?=\s|$)/.test(addHelp)
   return {
     add,
-    list: add && /\blist\b/.test(mcpHelp),
-    remove: add && /\bremove\b/.test(mcpHelp),
+    list: add && hasMcpCommand(mcpHelp, 'list'),
+    remove: add && hasMcpCommand(mcpHelp, 'remove'),
+    // `--global` only exists in some builds; pass it only when help lists it.
+    global: add && /--global\b/.test(addHelp),
   }
 }
 
@@ -200,12 +227,25 @@ function hostIsDrivable(host: HostCli): boolean {
 }
 
 function hostAddArgs(host: HostCli, cmd: LaunchCmd): string[] | undefined {
-  if (host.provider === 'opencode') return opencodeCommands(host).add ? host.add?.(cmd) : undefined
+  if (host.provider === 'opencode') {
+    const commands = opencodeCommands(host)
+    if (!commands.add) return undefined
+    const args = ['mcp', 'add', SERVER_NAME]
+    if (commands.global) args.push('--global')
+    args.push('--', cmd.command, ...cmd.args)
+    return args
+  }
   return host.add?.(cmd)
 }
 
 function hostRemoveArgs(host: HostCli): string[] | undefined {
-  if (host.provider === 'opencode') return opencodeCommands(host).remove ? host.remove : undefined
+  if (host.provider === 'opencode') {
+    const commands = opencodeCommands(host)
+    if (!commands.remove) return undefined
+    const args = ['mcp', 'remove', SERVER_NAME]
+    if (commands.global) args.push('--global')
+    return args
+  }
   return host.remove
 }
 

@@ -5,7 +5,7 @@
 // absolute node + entry path, so a host CLI can start the server even when its
 // own launch environment does not carry the user's interactive PATH.
 
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { realpathSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { stripVTControlCharacters } from 'node:util'
@@ -132,27 +132,41 @@ interface OpencodeMcpCommands {
   add: boolean
   list: boolean
   remove: boolean
+  global: boolean
 }
 
+// OpenCode prints its help on stderr (with an empty stdout), both on success and
+// on error, so read both streams.
 function helpText(bin: string, args: string[]): string {
   try {
-    return execFileSync(bin, args, { encoding: 'utf8', timeout: STATUS_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'pipe'] })
-  } catch (err) {
-    // Some CLIs print help on stdout and exit non-zero.
-    const stdout = err && typeof err === 'object' ? (err as { stdout?: unknown }).stdout : undefined
-    return typeof stdout === 'string' ? stdout : Buffer.isBuffer(stdout) ? stdout.toString('utf8') : ''
+    const result = spawnSync(bin, args, {
+      encoding: 'utf8',
+      timeout: STATUS_TIMEOUT_MS,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    return `${result.stdout ?? ''}\n${result.stderr ?? ''}`
+  } catch {
+    return ''
   }
+}
+
+// Match a subcommand only where help lists it as a command line, so prose such as
+// "remove OAuth credentials" in another command's description does not count.
+function hasMcpCommand(help: string, name: string): boolean {
+  return new RegExp(`^\\s*(?:opencode\\s+mcp\\s+)?${name}\\b`, 'm').test(help)
 }
 
 function opencodeCommands(bin: string): OpencodeMcpCommands {
   const mcpHelp = helpText(bin, ['mcp', '--help'])
-  if (!/\badd\b/.test(mcpHelp)) return { add: false, list: false, remove: false }
+  if (!hasMcpCommand(mcpHelp, 'add')) return { add: false, list: false, remove: false, global: false }
   const addHelp = helpText(bin, ['mcp', 'add', '--help'])
-  const add = /--global\b/.test(addHelp) || /--url\b/.test(addHelp) || /--\s/.test(addHelp)
+  const add = /--global\b/.test(addHelp) || /--url\b/.test(addHelp) || /--(?=\s|$)/.test(addHelp)
   return {
     add,
-    list: add && /\blist\b/.test(mcpHelp),
-    remove: add && /\bremove\b/.test(mcpHelp),
+    list: add && hasMcpCommand(mcpHelp, 'list'),
+    remove: add && hasMcpCommand(mcpHelp, 'remove'),
+    // `--global` only exists in some builds; pass it only when help lists it.
+    global: add && /--global\b/.test(addHelp),
   }
 }
 
@@ -343,8 +357,8 @@ const HOSTS: HostCli[] = [
     // Older versions only have an interactive `mcp add`, so hostFileOps falls back to
     // editing its config JSON directly instead.
     provider: 'opencode',
-    add: cmd => ['mcp', 'add', SERVER_NAME, '--global', '--', cmd.command, ...cmd.args],
-    remove: ['mcp', 'remove', SERVER_NAME, '--global'],
+    add: cmd => ['mcp', 'add', SERVER_NAME, '--', cmd.command, ...cmd.args],
+    remove: ['mcp', 'remove', SERVER_NAME],
     list: ['mcp', 'list'],
     file: { attach: opencodeAttach, detach: opencodeDetach, attached: opencodeAttached },
   },
@@ -371,9 +385,28 @@ function hostFileOps(host: HostCli): HostFileOps | undefined {
   return undefined
 }
 
+// The `mcp add` argv for a host, including OpenCode's conditional `--global`.
+function hostAddArgs(host: HostCli, cmd: LaunchCmd): string[] | undefined {
+  if (host.provider === 'opencode') {
+    const commands = opencodeCommands(hostBin(host))
+    if (!commands.add) return undefined
+    const args = ['mcp', 'add', SERVER_NAME]
+    if (commands.global) args.push('--global')
+    args.push('--', cmd.command, ...cmd.args)
+    return args
+  }
+  return host.add?.(cmd)
+}
+
 // The `mcp remove` argv for a host when the installed version supports it.
 function hostRemoveArgs(host: HostCli): string[] | undefined {
-  if (host.provider === 'opencode') return opencodeCommands(hostBin(host)).remove ? host.remove : undefined
+  if (host.provider === 'opencode') {
+    const commands = opencodeCommands(hostBin(host))
+    if (!commands.remove) return undefined
+    const args = ['mcp', 'remove', SERVER_NAME]
+    if (commands.global) args.push('--global')
+    return args
+  }
   return host.remove
 }
 
@@ -525,7 +558,9 @@ export function attach(cli: string, force = false, tools: ToolSet = 'full'): Att
       try { runHostCommand(host, remove) } catch { /* nothing to remove; fine */ }
     }
     // Reached only for CLI-based hosts (the file branch returned above), so add is set.
-    runHostCommand(host, host.add!(resolveLaunchCmd(undefined, tools)))
+    const add = hostAddArgs(host, resolveLaunchCmd(undefined, tools))
+    if (!add) return { key, label, ok: false, message: `${label} must be added manually` }
+    runHostCommand(host, add)
     return { key, label, ok: true, message: force ? 'reattached' : 'attached' }
   } catch (err) {
     return { key, label, ok: false, message: host.provider === 'grok' ? grokError(err) : cliError(err) }
