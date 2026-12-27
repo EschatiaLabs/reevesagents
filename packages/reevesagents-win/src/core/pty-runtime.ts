@@ -278,13 +278,14 @@ export function startupDetectionText(raw: string): string {
 // elapsed time since the gate started polling.
 export function advanceStartupGate(
   state: StartupGateState,
-  text: string,
+  pane: string,
   waitedMs: number,
   permissions: Permissions,
   gate: StartupGate,
 ): StartupGateAction {
   if (waitedMs >= STARTUP_GATE_HARD_CAP_MS) return { done: true }
 
+  const text = startupDetectionText(pane)
   const prompts = gate.prompts ?? []
   const promptIndex = prompts.findIndex(p => p.pattern.test(text))
   if (promptIndex >= 0) {
@@ -306,8 +307,11 @@ export function advanceStartupGate(
 
   // No prompt visible: never paste over one, so a prompt-free poll resets the streak.
   state.consecutivePromptPolls = 0
-  if (gate.readyPattern?.test(text)) return { sendTask: true }
-  if (waitedMs - (state.promptSeenAtMs ?? 0) >= STARTUP_READY_TIMEOUT_MS) return { sendTask: true }
+  const ready = gate.inputMatches?.(stripAnsi(pane), '') ?? gate.readyPattern?.test(text)
+  if (ready) return { sendTask: true }
+  if (waitedMs - (state.promptSeenAtMs ?? 0) >= STARTUP_READY_TIMEOUT_MS) {
+    return gate.inputMatches ? { done: true } : { sendTask: true }
+  }
   return {}
 }
 
@@ -320,9 +324,9 @@ async function runStartupGate(agentId: string, gate: StartupGate, permissions: P
   for (;;) {
     const l = live.get(agentId)
     if (!l) return false
-    const text = startupDetectionText(await l.buf.tail(400))
+    const pane = await l.buf.tail(gate.inputMatches ? PTY_ROWS : 400)
     if (!live.has(agentId)) return false
-    const action = advanceStartupGate(state, text, waited, permissions, gate)
+    const action = advanceStartupGate(state, pane, waited, permissions, gate)
     if (action.sendKey) l.term.write(keyBytes(action.sendKey))
     if (action.sendTask) return true
     if (action.done) return false
@@ -364,6 +368,10 @@ async function injectStartupTask(agentId: string, runId: string, task: string, p
     await delay(POST_PASTE_ENTER_DELAY_MS)
     const enterTarget = live.get(agentId)
     if (!enterTarget) return
+    if (gate?.inputMatches) {
+      const pane = await enterTarget.buf.tail(PTY_ROWS)
+      if (!live.has(agentId) || !gate.inputMatches(pane, trimmed)) return
+    }
     enterTarget.term.write(keyBytes('enter'))
     markWorkingIfQueued(runId, agentId)
   } catch {

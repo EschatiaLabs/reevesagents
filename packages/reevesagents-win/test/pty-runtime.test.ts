@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fileURLToPath, URL } from 'node:url'
 import {
   advanceStartupGate,
@@ -113,6 +113,26 @@ describe('pty-runtime (fake IPty)', () => {
     sendText(agents[0]!.id, 'do the thing')
     expect(spawned[0]!.writes).toContain('\x1b[200~do the thing\x1b[201~')
     expect(spawned[0]!.writes).not.toContain('\r')
+  })
+
+  it.each([true, false])('only submits a Qwen startup task echoed in the input box (echo: %s)', async echo => {
+    useFake()
+    vi.useFakeTimers()
+    try {
+      const { run, agents } = startRun({
+        name: 'qwen', working_dir: process.cwd(), root: { provider: 'qwen', model: '', task: 'do it' },
+      })
+      const term = spawned[0]!
+      term.feed('>   Type your message or @path/to/file')
+      await vi.advanceTimersByTimeAsync(5500)
+      expect(term.writes).toEqual(['\x1b[200~do it\x1b[201~'])
+      if (echo) term.feed('\r\x1b[2K> do it')
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(term.writes.includes('\r')).toBe(echo)
+      expect(readAgentRecord(run.id, agents[0]!.id).task_status).toBe(echo ? 'working' : 'queued')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('send_key writes the mapped bytes', async () => {
@@ -260,6 +280,12 @@ describe('startup gate (advanceStartupGate)', () => {
 
   it('providers without a startup block keep the legacy path', () => {
     expect(PROVIDER_REGISTRY.cc.startup).toBeUndefined()
+  })
+
+  it('leaves Qwen queued on timeout without an input box', () => {
+    const state = createStartupGateState()
+    const qwen = PROVIDER_REGISTRY.qwen.startup!
+    expect(advanceStartupGate(state, 'Initializing...', 20_000, 'skip', qwen)).toEqual({ done: true })
   })
 })
 

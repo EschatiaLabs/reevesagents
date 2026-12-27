@@ -195,7 +195,9 @@ function startupPaneState(output: string, previousOutput: string, gate: StartupG
     const prompt = prompts[index]!
     return { prompt: { index, key: prompt.key, autoWhen: prompt.autoWhen }, ready: false }
   }
-  const ready = gate.readyPattern ? gate.readyPattern.test(text) : paneLooksReady(output, previousOutput)
+  const ready = gate.inputMatches?.(stripAnsi(output), '')
+    ?? gate.readyPattern?.test(text)
+    ?? paneLooksReady(output, previousOutput)
   return { prompt: undefined, ready }
 }
 
@@ -344,10 +346,23 @@ function sendDelayedStartupInput(
     return
   }
 
+  const gate = PROVIDER_REGISTRY[config.provider].startup
+  // Read the live input without scrollback both before and after a verified paste.
+  const capture = gate?.inputMatches
+    ? ['capture-pane', '-p', '-t', agent.tmux_pane_id]
+    : ['capture-pane', '-p', '-e', '-S', '-80', '-t', agent.tmux_pane_id]
+
   function sendStartupTask(): void {
     pasteTextToPane(driver, agent.tmux_pane_id, task)
     lastPasteAtByPane.set(agent.tmux_pane_id, Date.now())
     waitAfterPaste(driver)
+    if (gate?.inputMatches) {
+      if (!paneInSession(driver, agent.tmux_session, agent.tmux_pane_id)) return
+      if (!gate.inputMatches(stripAnsi(driver.tmux(capture)), flattenPrompt(task))) {
+        logDiagnostic('startup-paste-unconfirmed', { agent_id: agent.id, provider: agent.provider })
+        return
+      }
+    }
     driver.tmux(['send-keys', '-t', agent.tmux_pane_id, 'Enter'])
     const current = readAgent(agent.run_id, agent.id)
     if (!current.ended_at && current.task_status === 'queued') {
@@ -355,7 +370,6 @@ function sendDelayedStartupInput(
     }
   }
 
-  const gate = PROVIDER_REGISTRY[config.provider].startup
   // Gated startup state. Keys are counted per prompt index; the dialog must be seen on consecutive polls.
   const keyAttempts = new Map<number, { count: number, lastKeyAtMs: number }>()
   let consecutivePromptPolls = 0
@@ -365,8 +379,8 @@ function sendDelayedStartupInput(
   // Gated providers never send the task while a dialog is visible. A dialog is answered only when it has
   // been stable for STARTUP_PROMPT_STABLE_POLLS polls, the run auto-accepts, and fewer than
   // STARTUP_KEY_MAX_ATTEMPTS keys went out (retried every STARTUP_KEY_RETRY_MS). With no dialog visible,
-  // the task goes out on the footer, or STARTUP_READY_TIMEOUT_MS after the dialog was last seen.
-  // Returns true when the startup is finished (sent).
+  // the timeout fallback applies only to providers without a required input match.
+  // Returns true when startup polling is finished.
   function advanceGatedStartup(gate: StartupGate, recent: string, previousRecent: string, waitedMs: number): boolean {
     const state = startupPaneState(recent, previousRecent, gate)
     if (state.prompt) {
@@ -389,7 +403,11 @@ function sendDelayedStartupInput(
     }
     consecutivePromptPolls = 0
     if (state.ready || waitedMs - (promptSeenAtMs ?? 0) >= STARTUP_READY_TIMEOUT_MS) {
-      sendStartupTask()
+      if (!state.ready && gate.inputMatches) {
+        logDiagnostic('startup-gate-gave-up', { agent_id: agent.id, provider: agent.provider })
+      } else {
+        sendStartupTask()
+      }
       return true
     }
     return false
@@ -398,7 +416,7 @@ function sendDelayedStartupInput(
   function waitForReadyThenSend(previousOutput = '', waitedMs = 0): void {
     try {
       if (!paneInSession(driver, agent.tmux_session, agent.tmux_pane_id)) return
-      const output = driver.tmux(['capture-pane', '-p', '-e', '-S', '-80', '-t', agent.tmux_pane_id])
+      const output = driver.tmux(capture)
       if (gate) {
         const recent = recentPaneOutput(output)
         if (advanceGatedStartup(gate, recent, previousOutput, waitedMs)) return
