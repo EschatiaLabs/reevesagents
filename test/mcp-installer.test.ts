@@ -441,7 +441,7 @@ describe('mcp installer', () => {
       expect(() => attach('nope')).toThrow('Unknown CLI: nope (expected one of grok, cc, codex, kimi, qwen, agy, hermes, gemini, kiro, copilot, opencode)')
     })
 
-    it('attaches, detects status, and detaches gemini, kiro, and copilot with user scope', async () => {
+    it('attaches, detects status, and detaches gemini, kiro, and copilot with exact CLI arguments', async () => {
       wireEnv({
         installed: new Set(['gemini', 'kiro-cli', 'copilot']),
         listOutput: {
@@ -450,7 +450,8 @@ describe('mcp installer', () => {
           copilot: '',
         },
       })
-      const { attach, detach, hostStatus } = await loadInstaller()
+      const { attach, detach, hostStatus, resolveLaunchCmd } = await loadInstaller()
+      const cmd = resolveLaunchCmd()
 
       const before = hostStatus()
       expect(before.find(h => h.key === 'gemini')).toMatchObject({ installed: true, attached: false, manual: false })
@@ -458,24 +459,34 @@ describe('mcp installer', () => {
       expect(before.find(h => h.key === 'copilot')).toMatchObject({ installed: true, attached: false, manual: false })
 
       expect(attach('gemini')).toMatchObject({ key: 'gemini', ok: true, message: 'attached' })
+      expect(detach('gemini')).toMatchObject({ key: 'gemini', ok: true, message: 'detached' })
       expect(attach('copilot')).toMatchObject({ key: 'copilot', ok: true, message: 'attached' })
+      expect(detach('copilot')).toMatchObject({ key: 'copilot', ok: true, message: 'detached' })
       expect(detach('kiro')).toMatchObject({ key: 'kiro', ok: true, message: 'detached' })
+      expect(attach('kiro', true)).toMatchObject({ key: 'kiro', ok: true, message: 'reattached' })
 
-      expect(
-        execFileSync.mock.calls.some(
-          c => c[0] === 'gemini' && c[1]?.[0] === 'mcp' && c[1]?.[1] === 'add' && c[1]?.includes('--scope') && c[1]?.includes('user'),
-        ),
-      ).toBe(true)
-      expect(
-        execFileSync.mock.calls.some(
-          c => c[0] === 'copilot' && c[1]?.[0] === 'mcp' && c[1]?.[1] === 'add' && c[1]?.includes('--scope') && c[1]?.includes('user'),
-        ),
-      ).toBe(true)
-      expect(
-        execFileSync.mock.calls.some(
-          c => c[0] === 'kiro-cli' && c[1]?.[0] === 'mcp' && c[1]?.[1] === 'remove' && c[1]?.[2] === 'reevesagents',
-        ),
-      ).toBe(true)
+      const callsFor = (bin: string, sub: string) =>
+        execFileSync.mock.calls.filter(c => c[0] === bin && c[1]?.[0] === 'mcp' && c[1]?.[1] === sub).map(c => c[1])
+
+      expect(callsFor('gemini', 'add')).toEqual([
+        ['mcp', 'add', '--scope', 'user', 'reevesagents', cmd.command, ...cmd.args],
+      ])
+      expect(callsFor('gemini', 'remove')).toEqual([
+        ['mcp', 'remove', '--scope', 'user', 'reevesagents'],
+      ])
+      expect(callsFor('copilot', 'add')).toEqual([
+        ['mcp', 'add', 'reevesagents', '--', cmd.command, ...cmd.args],
+      ])
+      expect(callsFor('copilot', 'remove')).toEqual([
+        ['mcp', 'remove', 'reevesagents'],
+      ])
+      expect(callsFor('kiro-cli', 'add')).toEqual([
+        ['mcp', 'add', '--name', 'reevesagents', '--scope', 'global', '--command', cmd.command, ...cmd.args.flatMap(arg => ['--args', arg])],
+      ])
+      expect(callsFor('kiro-cli', 'remove')).toEqual([
+        ['mcp', 'remove', '--name', 'reevesagents', '--scope', 'global'],
+        ['mcp', 'remove', '--name', 'reevesagents', '--scope', 'global'],
+      ])
     })
 
     it('accepts a provider alias and reports the canonical key', async () => {

@@ -281,19 +281,24 @@ const HOSTS: HostCli[] = [
   },
   {
     provider: 'gemini',
-    add: cmd => ['mcp', 'add', SERVER_NAME, '--scope', 'user', '--', cmd.command, ...cmd.args],
-    remove: ['mcp', 'remove', SERVER_NAME],
+    // gemini requires `<command> [args...]` before any `--`, and defaults both
+    // `add` and `remove` to `project` scope; pin `user` on both.
+    add: cmd => ['mcp', 'add', '--scope', 'user', SERVER_NAME, cmd.command, ...cmd.args],
+    remove: ['mcp', 'remove', '--scope', 'user', SERVER_NAME],
     list: ['mcp', 'list'],
   },
   {
     provider: 'kiro',
-    add: cmd => ['mcp', 'add', SERVER_NAME, '--scope', 'user', '--', cmd.command, ...cmd.args],
-    remove: ['mcp', 'remove', SERVER_NAME],
+    // kiro-cli accepts flags only, calls the user scope `global`, and repeats
+    // `--args` once per command argument.
+    add: cmd => ['mcp', 'add', '--name', SERVER_NAME, '--scope', 'global', '--command', cmd.command, ...cmd.args.flatMap(arg => ['--args', arg])],
+    remove: ['mcp', 'remove', '--name', SERVER_NAME, '--scope', 'global'],
     list: ['mcp', 'list'],
   },
   {
     provider: 'copilot',
-    add: cmd => ['mcp', 'add', SERVER_NAME, '--scope', 'user', '--', cmd.command, ...cmd.args],
+    // copilot always writes the user config (no `--scope` flag).
+    add: cmd => ['mcp', 'add', SERVER_NAME, '--', cmd.command, ...cmd.args],
     remove: ['mcp', 'remove', SERVER_NAME],
     list: ['mcp', 'list'],
   },
