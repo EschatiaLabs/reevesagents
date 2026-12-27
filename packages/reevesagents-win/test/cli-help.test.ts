@@ -27,27 +27,27 @@ describe('cli help host keys', () => {
     })
   })
 
-  it('lists all eight host keys and manual OpenCode setup in top-level help', () => {
+  it('lists all eight host keys, including OpenCode, in top-level help', () => {
     const help = runHelp(['--help'])
     for (const key of HOST_KEYS) {
       expect(help).toMatch(new RegExp(`\\b${key}\\b`))
     }
-    expect(help).toMatch(/opencode requires manual mcp configuration/i)
+    expect(help).not.toMatch(/opencode requires manual mcp configuration/i)
   })
 
-  it('lists all eight host keys and manual OpenCode setup in attach --help', () => {
+  it('lists all eight host keys, including OpenCode, in attach --help', () => {
     const help = runHelp(['attach', '--help'])
     for (const key of HOST_KEYS) {
       expect(help).toMatch(new RegExp(`\\b${key}\\b`))
     }
-    expect(help).toMatch(/opencode requires manual mcp configuration/i)
+    expect(help).not.toMatch(/opencode requires manual mcp configuration/i)
   })
 
-  it('lists all eight host keys and manual OpenCode removal in detach --help', () => {
+  it('lists all eight host keys, including OpenCode, in detach --help', () => {
     const help = runHelp(['detach', '--help'])
     for (const key of HOST_KEYS) {
       expect(help).toMatch(new RegExp(`\\b${key}\\b`))
     }
-    expect(help).toMatch(/opencode must be removed manually/i)
+    expect(help).not.toMatch(/opencode must be removed manually/i)
   })
 })

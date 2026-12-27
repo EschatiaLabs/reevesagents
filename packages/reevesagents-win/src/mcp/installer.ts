@@ -121,8 +121,12 @@ const HOSTS: HostCli[] = [
     list: ['mcp', 'list'],
   },
   {
-    // opencode's `mcp add` prompts interactively and has no remove subcommand.
+    // Current OpenCode exposes non-interactive `mcp add`/`mcp list` (and some
+    // builds `mcp remove`); older versions only have an interactive `mcp add`.
+    // opencodeCommands() probes the installed binary and falls back to manual.
     provider: 'opencode',
+    add: cmd => ['mcp', 'add', SERVER_NAME, '--global', '--', cmd.command, ...cmd.args],
+    remove: ['mcp', 'remove', SERVER_NAME, '--global'],
     list: ['mcp', 'list'],
   },
 ]
@@ -153,6 +157,56 @@ export interface AttachResult {
 
 function isInstalled(bin: string): boolean {
   return resolvePath(bin) !== null
+}
+
+interface OpencodeMcpCommands {
+  add: boolean
+  list: boolean
+  remove: boolean
+}
+
+function opencodeHelp(host: HostCli, args: string[]): string {
+  try {
+    return runHostCommand(host, args, STATUS_TIMEOUT_MS)
+  } catch (err) {
+    const stdout = err && typeof err === 'object' ? (err as { stdout?: unknown }).stdout : undefined
+    return typeof stdout === 'string' ? stdout : Buffer.isBuffer(stdout) ? stdout.toString('utf8') : ''
+  }
+}
+
+// Probe the installed OpenCode binary for its non-interactive MCP commands.
+// Older versions only have an interactive `mcp add`, whose help lacks the
+// `--global` / `--` command-separator flags and `mcp remove`.
+function opencodeCommands(host: HostCli): OpencodeMcpCommands {
+  const mcpHelp = opencodeHelp(host, ['mcp', '--help'])
+  if (!/\badd\b/.test(mcpHelp)) return { add: false, list: false, remove: false }
+  const addHelp = opencodeHelp(host, ['mcp', 'add', '--help'])
+  const add = /--global\b/.test(addHelp) || /--url\b/.test(addHelp) || /--\s/.test(addHelp)
+  return {
+    add,
+    list: add && /\blist\b/.test(mcpHelp),
+    remove: add && /\bremove\b/.test(mcpHelp),
+  }
+}
+
+function hostIsManual(host: HostCli): boolean {
+  if (host.provider === 'opencode') return !opencodeCommands(host).add
+  return host.add === undefined
+}
+
+function hostIsDrivable(host: HostCli): boolean {
+  if (host.provider === 'opencode') return opencodeCommands(host).add
+  return host.add !== undefined
+}
+
+function hostAddArgs(host: HostCli, cmd: LaunchCmd): string[] | undefined {
+  if (host.provider === 'opencode') return opencodeCommands(host).add ? host.add?.(cmd) : undefined
+  return host.add?.(cmd)
+}
+
+function hostRemoveArgs(host: HostCli): string[] | undefined {
+  if (host.provider === 'opencode') return opencodeCommands(host).remove ? host.remove : undefined
+  return host.remove
 }
 
 // Native executables keep argv boundaries without a shell. Shims need one
@@ -197,6 +251,7 @@ function grokAttached(host: HostCli): boolean {
 function isAttached(host: HostCli): boolean {
   try {
     if (host.provider === 'grok') return grokAttached(host)
+    if (host.provider === 'opencode' && !opencodeCommands(host).add) return false
     // Status probe only: cap it at STATUS_TIMEOUT_MS so a slow host does not stall
     // hosts/setup for the full management timeout.
     const out = runHostCommand(host, host.list, STATUS_TIMEOUT_MS)
@@ -232,7 +287,7 @@ export function hostStatus(): HostStatus[] {
       label: hostLabel(host),
       installed,
       attached: installed && isAttached(host),
-      manual: host.add === undefined,
+      manual: hostIsManual(host),
     }
   })
 }
@@ -240,12 +295,14 @@ export function hostStatus(): HostStatus[] {
 export function attach(key: string, force = false): AttachResult {
   const host = findHost(key)
   const label = hostLabel(host)
-  if (!host.add) {
+  if (hostIsManual(host)) {
     return {
       key,
       label,
       ok: false,
-      message: `${label} must be added manually: in OpenCode, add a stdio MCP server named "${SERVER_NAME}" that runs reevesagents-win mcp`,
+      message: host.provider === 'opencode'
+        ? `${label} must be added manually: this OpenCode version has no non-interactive mcp add; add a stdio MCP server named "${SERVER_NAME}" that runs reevesagents-win mcp`
+        : `${label} must be added manually: in OpenCode, add a stdio MCP server named "${SERVER_NAME}" that runs reevesagents-win mcp`,
     }
   }
   if (!isInstalled(hostBin(host))) {
@@ -258,7 +315,13 @@ export function attach(key: string, force = false): AttachResult {
     } else if (!force && isAttached(host)) {
       return { key, label, ok: true, message: 'already attached' }
     }
-    runHostCommand(host, host.add(resolveLaunchCmd()))
+    const remove = hostRemoveArgs(host)
+    if (force && remove && host.provider !== 'grok') {
+      try { runHostCommand(host, remove) } catch { /* nothing to remove; fine */ }
+    }
+    const add = hostAddArgs(host, resolveLaunchCmd())
+    if (!add) return { key, label, ok: false, message: `${label} must be added manually` }
+    runHostCommand(host, add)
     return { key, label, ok: true, message: 'attached' }
   } catch (err) {
     return { key, label, ok: false, message: host.provider === 'grok' ? grokError(err) : cliError(err) }
@@ -268,14 +331,22 @@ export function attach(key: string, force = false): AttachResult {
 export function detach(key: string): AttachResult {
   const host = findHost(key)
   const label = hostLabel(host)
-  if (!host.remove) {
-    return { key, label, ok: false, message: `${label} must be removed manually` }
+  const remove = hostRemoveArgs(host)
+  if (!remove) {
+    return {
+      key,
+      label,
+      ok: false,
+      message: host.provider === 'opencode'
+        ? `${label} must be removed manually: this OpenCode version has no mcp remove command`
+        : `${label} must be removed manually`,
+    }
   }
   if (!isInstalled(hostBin(host))) {
     return { key, label, ok: false, message: `${hostBin(host)} is not installed` }
   }
   try {
-    runHostCommand(host, host.remove)
+    runHostCommand(host, remove)
     return { key, label, ok: true, message: 'detached' }
   } catch (err) {
     return { key, label, ok: false, message: host.provider === 'grok' ? grokError(err) : cliError(err) }
@@ -286,7 +357,7 @@ export function detach(key: string): AttachResult {
 // are left alone and counted as success, so running twice is safe.
 export function attachAll(force = false): AttachResult[] {
   return HOSTS
-    .filter(host => host.add && isInstalled(hostBin(host)))
+    .filter(host => isInstalled(hostBin(host)) && hostIsDrivable(host))
     .map(host => {
       if (host.provider !== 'grok' && isAttached(host)) {
         return { key: host.provider, label: hostLabel(host), ok: true, message: 'already attached' }

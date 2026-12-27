@@ -26,8 +26,10 @@ const MGMT_TIMEOUT_MS = 15_000
 const STATUS_TIMEOUT_MS = 20_000
 const VERIFY_TIMEOUT_MS = 20_000
 
-// OpenCode has no scriptable `mcp add` for a local (stdio) server, so we attach it
-// by editing its global config JSON directly instead of shelling out to the CLI.
+// OpenCode keeps its MCP servers in the global config. Current versions expose
+// non-interactive `mcp add`/`mcp list` (and some builds `mcp remove`) commands; we
+// use those when available and only edit the config file directly for older
+// versions without them.
 function opencodeConfigPath(): string {
   // REEVES_HOME overrides the real home for tests/sandboxes, matching the skills
   // installer; unset in normal use so it resolves to $XDG_CONFIG_HOME/opencode when
@@ -62,14 +64,38 @@ function opencodeMcpEntry(cmd: LaunchCmd): Record<string, unknown> {
   return { type: 'local', command: [cmd.command, ...cmd.args], enabled: true }
 }
 
+// OpenCode v1 stores servers at `mcp.<name>`; v2 stores them at `mcp.servers.<name>`.
+// Return the map that holds them (creating it only for attach), or throw when the
+// config shape is not one we can edit without destroying data.
+function opencodeServers(cfg: Record<string, unknown>, create: boolean): { map: Record<string, unknown>; v2: boolean } | null {
+  if (!('mcp' in cfg) || cfg.mcp === undefined) {
+    if (!create) return null
+    const map: Record<string, unknown> = {}
+    cfg.mcp = map
+    return { map, v2: false }
+  }
+  if (typeof cfg.mcp !== 'object' || cfg.mcp === null || Array.isArray(cfg.mcp)) {
+    throw new Error('unsupported OpenCode config shape (mcp is not an object)')
+  }
+  const mcp = cfg.mcp as Record<string, unknown>
+  if ('servers' in mcp) {
+    if (typeof mcp.servers !== 'object' || mcp.servers === null || Array.isArray(mcp.servers)) {
+      throw new Error('unsupported OpenCode config shape (mcp.servers is not an object)')
+    }
+    return { map: mcp.servers as Record<string, unknown>, v2: true }
+  }
+  return { map: mcp, v2: false }
+}
+
 function opencodeAttached(): boolean {
   try {
     const cfg = readJsonConfig(opencodeConfigPath())
-    const mcp = cfg.mcp as Record<string, unknown> | undefined
-    if (!mcp || typeof mcp !== 'object' || !(SERVER_NAME in mcp)) return false
-    // OpenCode does not load an entry with `enabled: false`, so it is not attached.
-    // A missing field means enabled, which is OpenCode's default.
-    return (mcp[SERVER_NAME] as { enabled?: unknown } | undefined)?.enabled !== false
+    if (Array.isArray(cfg)) return false
+    const found = opencodeServers(cfg, false)
+    if (!found || !(SERVER_NAME in found.map)) return false
+    const entry = found.map[SERVER_NAME] as { enabled?: unknown; disabled?: unknown } | undefined
+    // OpenCode does not load an entry with `enabled: false` (v1) or `disabled: true` (v2).
+    return found.v2 ? entry?.disabled !== true : entry?.enabled !== false
   } catch {
     return false
   }
@@ -78,10 +104,12 @@ function opencodeAttached(): boolean {
 function opencodeAttach(cmd: LaunchCmd): void {
   const path = opencodeConfigPath()
   const cfg = readJsonConfig(path)
+  if (Array.isArray(cfg)) throw new Error('unsupported OpenCode config shape')
   if (!cfg.$schema) cfg.$schema = 'https://opencode.ai/config.json'
-  const mcp = (typeof cfg.mcp === 'object' && cfg.mcp !== null ? cfg.mcp : {}) as Record<string, unknown>
-  mcp[SERVER_NAME] = opencodeMcpEntry(cmd)
-  cfg.mcp = mcp
+  const found = opencodeServers(cfg, true)!
+  found.map[SERVER_NAME] = found.v2
+    ? { type: 'local', command: [cmd.command, ...cmd.args] }
+    : opencodeMcpEntry(cmd)
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, `${JSON.stringify(cfg, null, 2)}\n`, 'utf-8')
 }
@@ -90,10 +118,41 @@ function opencodeDetach(): void {
   const path = opencodeConfigPath()
   if (!existsSync(path)) return
   const cfg = readJsonConfig(path)
-  const mcp = cfg.mcp as Record<string, unknown> | undefined
-  if (mcp && SERVER_NAME in mcp) {
-    delete mcp[SERVER_NAME]
-    writeFileSync(path, `${JSON.stringify(cfg, null, 2)}\n`, 'utf-8')
+  if (Array.isArray(cfg)) throw new Error('unsupported OpenCode config shape')
+  const found = opencodeServers(cfg, false)
+  if (!found || !(SERVER_NAME in found.map)) return
+  delete found.map[SERVER_NAME]
+  writeFileSync(path, `${JSON.stringify(cfg, null, 2)}\n`, 'utf-8')
+}
+
+// Probe the installed OpenCode binary's help output for the non-interactive MCP
+// commands. Older versions only have an interactive `mcp add`, so their help
+// lacks the `--global` / `--` command-separator flags and `mcp remove`.
+interface OpencodeMcpCommands {
+  add: boolean
+  list: boolean
+  remove: boolean
+}
+
+function helpText(bin: string, args: string[]): string {
+  try {
+    return execFileSync(bin, args, { encoding: 'utf8', timeout: STATUS_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'pipe'] })
+  } catch (err) {
+    // Some CLIs print help on stdout and exit non-zero.
+    const stdout = err && typeof err === 'object' ? (err as { stdout?: unknown }).stdout : undefined
+    return typeof stdout === 'string' ? stdout : Buffer.isBuffer(stdout) ? stdout.toString('utf8') : ''
+  }
+}
+
+function opencodeCommands(bin: string): OpencodeMcpCommands {
+  const mcpHelp = helpText(bin, ['mcp', '--help'])
+  if (!/\badd\b/.test(mcpHelp)) return { add: false, list: false, remove: false }
+  const addHelp = helpText(bin, ['mcp', 'add', '--help'])
+  const add = /--global\b/.test(addHelp) || /--url\b/.test(addHelp) || /--\s/.test(addHelp)
+  return {
+    add,
+    list: add && /\blist\b/.test(mcpHelp),
+    remove: add && /\bremove\b/.test(mcpHelp),
   }
 }
 
@@ -280,9 +339,12 @@ const HOSTS: HostCli[] = [
     list: ['mcp', 'list'],
   },
   {
-    // opencode's `mcp add` prompts interactively for a local server's command, so
-    // we attach it by writing its config JSON directly instead.
+    // Current OpenCode drives its own config through `mcp add`/`mcp list`/`mcp remove`.
+    // Older versions only have an interactive `mcp add`, so hostFileOps falls back to
+    // editing its config JSON directly instead.
     provider: 'opencode',
+    add: cmd => ['mcp', 'add', SERVER_NAME, '--global', '--', cmd.command, ...cmd.args],
+    remove: ['mcp', 'remove', SERVER_NAME, '--global'],
     list: ['mcp', 'list'],
     file: { attach: opencodeAttach, detach: opencodeDetach, attached: opencodeAttached },
   },
@@ -296,13 +358,23 @@ function hostLabel(host: HostCli): string {
   return PROVIDER_REGISTRY[host.provider].displayName
 }
 
-// The file-based attach ops for a host, if any: OpenCode's static ops, or Kimi
-// Code's when the `kimi` binary turns out to be Kimi Code (detected at runtime).
-// When this returns ops, attach/detach/status use them instead of the CLI path.
+// The file-based attach ops for a host, if any: OpenCode's when its CLI lacks the
+// non-interactive commands, or Kimi Code's when the `kimi` binary turns out to be
+// Kimi Code (detected at runtime). When this returns ops, attach/detach/status use
+// them instead of the CLI path.
 function hostFileOps(host: HostCli): HostFileOps | undefined {
+  if (host.provider === 'opencode') {
+    return opencodeCommands(hostBin(host)).add ? undefined : host.file
+  }
   if (host.file) return host.file
   if (host.provider === 'kimi' && isKimiCode(hostBin(host))) return KIMI_CODE_FILE_OPS
   return undefined
+}
+
+// The `mcp remove` argv for a host when the installed version supports it.
+function hostRemoveArgs(host: HostCli): string[] | undefined {
+  if (host.provider === 'opencode') return opencodeCommands(hostBin(host)).remove ? host.remove : undefined
+  return host.remove
 }
 
 export interface HostStatus {
@@ -448,8 +520,9 @@ export function attach(cli: string, force = false, tools: ToolSet = 'full'): Att
     } else if (!force && isAttached(host)) {
       return { key, label, ok: true, message: 'already attached' }
     }
-    if (force && host.remove && host.provider !== 'grok') {
-      try { runHostCommand(host, host.remove) } catch { /* nothing to remove; fine */ }
+    const remove = hostRemoveArgs(host)
+    if (force && remove && host.provider !== 'grok') {
+      try { runHostCommand(host, remove) } catch { /* nothing to remove; fine */ }
     }
     // Reached only for CLI-based hosts (the file branch returned above), so add is set.
     runHostCommand(host, host.add!(resolveLaunchCmd(undefined, tools)))
@@ -479,8 +552,19 @@ export function detach(cli: string): AttachResult {
       return { key, label, ok: false, message: host.provider === 'grok' ? grokError(err) : cliError(err) }
     }
   }
+  const remove = hostRemoveArgs(host)
+  if (!remove) {
+    // OpenCode versions with `mcp add`/`mcp list` but no `mcp remove`: edit the
+    // config only when its shape is supported; JSONC comments are left untouched.
+    try {
+      opencodeDetach()
+      return { key, label, ok: true, message: 'detached' }
+    } catch (err) {
+      return { key, label, ok: false, message: cliError(err) }
+    }
+  }
   try {
-    runHostCommand(host, host.remove!)
+    runHostCommand(host, remove)
     return { key, label, ok: true, message: 'detached' }
   } catch (err) {
     return { key, label, ok: false, message: host.provider === 'grok' ? grokError(err) : cliError(err) }
