@@ -347,6 +347,49 @@ export function nextWindowIndex(windows: WMWindow[]): number {
   return windows.reduce((max, w) => Math.max(max, w.index), -1) + 1
 }
 
+export interface LinkWindowResult {
+  error?: string
+  orphanedPaneId: string | null
+}
+
+function groupMembersOfState(sessions: WMSession[], s: WMSession): WMSession[] {
+  const group = s.group || s.name
+  return sessions.filter(m => m === s || m.name === group || m.group === group)
+}
+
+// Link srcWin into dstSess (and its group members) at idx. With killExisting,
+// remove any window occupying idx first and report its paneId only when no
+// remaining session references that pane.
+export function linkWindowInState(
+  sessions: WMSession[],
+  srcWin: WMWindow,
+  dstSess: WMSession,
+  idx: number,
+  killExisting: boolean,
+  dstTarget: string,
+): LinkWindowResult {
+  const existing = dstSess.windows.find(w => w.index === idx)
+  const members = groupMembersOfState(sessions, dstSess)
+  if (existing) {
+    if (!killExisting) return { error: `create window failed: ${dstTarget}`, orphanedPaneId: null }
+    for (const m of members) {
+      m.windows = m.windows.filter(x => x.id !== existing.id)
+      if (m.currentWindowId === existing.id) m.currentWindowId = m.windows[m.windows.length - 1]?.id ?? ''
+    }
+  }
+  const linked: WMWindow = { ...srcWin, index: idx }
+  for (const m of members) {
+    m.windows.push({ ...linked }) // same paneId, per-session window copy
+    if (!m.currentWindowId) m.currentWindowId = linked.id
+    m.windows.sort((a, b) => a.index - b.index)
+  }
+  const orphanedPaneId =
+    existing && !sessions.some(s => s.windows.some(w => w.paneId === existing.paneId))
+      ? existing.paneId
+      : null
+  return { orphanedPaneId }
+}
+
 // Status line shown while attached, tmux style: '[run] 0:reeves 1:claude*'.
 // '*' marks the current window; the text is cut to the terminal width.
 export function formatWindowList(session: Pick<WMSession, 'name' | 'windows' | 'currentWindowId'>, cols: number): string {

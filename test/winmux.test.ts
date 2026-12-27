@@ -9,6 +9,7 @@ import {
   expandFormat,
   formatWindowList,
   isStreamingCommand,
+  linkWindowInState,
   nextWindowIndex,
   parseArgs,
   paneCommandName,
@@ -330,5 +331,109 @@ describe('attach lifecycle cleanup', () => {
     sock2.emit('close')
     expect(s.attached).toBe(0)
     expect(clients).toHaveLength(0)
+  })
+})
+
+describe('linkWindowInState', () => {
+  it('places a linked window from a nonzero source index at target index 0 and reports the orphaned pane', () => {
+    const src = mkSession({
+      name: 'anchor',
+      windows: [{ id: '@5', name: 'lead', index: 3, paneId: '%5' }],
+    })
+    const leader = mkSession({
+      name: 'run',
+      windows: [
+        { id: '@0', name: 'placeholder', index: 0, paneId: '%0' },
+        { id: '@1', name: 'worker', index: 1, paneId: '%1' },
+      ],
+      current: '@0',
+    })
+    const viewer = mkSession({
+      name: 'viewer',
+      group: 'run',
+      windows: [
+        { id: '@0', name: 'placeholder', index: 0, paneId: '%0' },
+        { id: '@1', name: 'worker', index: 1, paneId: '%1' },
+      ],
+      current: '@0',
+    })
+    const sessions = [src, leader, viewer]
+
+    const denied = linkWindowInState(sessions, src.windows[0]!, leader, 0, false, 'run:0')
+    expect(denied.error).toBe('create window failed: run:0')
+    expect(denied.orphanedPaneId).toBeNull()
+
+    const res = linkWindowInState(sessions, src.windows[0]!, leader, 0, true, 'run:0')
+    expect(res.error).toBeUndefined()
+    expect(res.orphanedPaneId).toBe('%0')
+    expect(leader.windows).toEqual([
+      { id: '@5', name: 'lead', index: 0, paneId: '%5' },
+      { id: '@1', name: 'worker', index: 1, paneId: '%1' },
+    ])
+    expect(viewer.windows).toEqual(leader.windows)
+    expect(src.windows[0]!.index).toBe(3)
+  })
+
+  it('does not report a replaced pane as orphaned when another session still references it', () => {
+    const src = mkSession({
+      name: 'anchor',
+      windows: [{ id: '@5', name: 'lead', index: 2, paneId: '%5' }],
+    })
+    const shared = mkSession({
+      name: 'other',
+      windows: [{ id: '@9', name: 'kept', index: 0, paneId: '%0' }],
+    })
+    const dst = mkSession({
+      name: 'run',
+      windows: [{ id: '@0', name: 'placeholder', index: 0, paneId: '%0' }],
+      current: '@0',
+    })
+    const sessions = [src, shared, dst]
+
+    const res = linkWindowInState(sessions, src.windows[0]!, dst, 0, true, 'run:0')
+    expect(res.error).toBeUndefined()
+    expect(res.orphanedPaneId).toBeNull()
+    expect(dst.windows).toEqual([{ id: '@5', name: 'lead', index: 0, paneId: '%5' }])
+    expect(dst.currentWindowId).toBe('@5')
+  })
+
+  it('keeps grouped follower and leader in the same sorted order when linking via a follower', () => {
+    const src = mkSession({
+      name: 'anchor',
+      windows: [{ id: '@7', name: 'extra', index: 4, paneId: '%7' }],
+    })
+    const leader = mkSession({
+      name: 'run',
+      windows: [{ id: '@2', name: 'two', index: 2, paneId: '%2' }],
+    })
+    const follower = mkSession({
+      name: 'viewer',
+      group: 'run',
+      windows: [{ id: '@2', name: 'two', index: 2, paneId: '%2' }],
+    })
+
+    const res = linkWindowInState([src, leader, follower], src.windows[0]!, follower, 0, true, 'viewer:0')
+    expect(res.error).toBeUndefined()
+    expect(res.orphanedPaneId).toBeNull()
+    expect(leader.windows.map(w => [w.index, w.id])).toEqual([[0, '@7'], [2, '@2']])
+    expect(follower.windows.map(w => [w.index, w.id])).toEqual([[0, '@7'], [2, '@2']])
+  })
+
+  it('does not orphan the pane when replacing a window with another window backed by the same pane', () => {
+    const src = mkSession({
+      name: 'run',
+      windows: [
+        { id: '@0', name: 'old', index: 0, paneId: '%0' },
+        { id: '@1', name: 'same-pane', index: 2, paneId: '%0' },
+      ],
+    })
+
+    const res = linkWindowInState([src], src.windows[1]!, src, 0, true, 'run:0')
+    expect(res.error).toBeUndefined()
+    expect(res.orphanedPaneId).toBeNull()
+    expect(src.windows).toEqual([
+      { id: '@1', name: 'same-pane', index: 0, paneId: '%0' },
+      { id: '@1', name: 'same-pane', index: 2, paneId: '%0' },
+    ])
   })
 })
