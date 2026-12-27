@@ -65,7 +65,7 @@ describe('doctor', () => {
 
   it('warns on unknown platforms with all supported targets including native Windows', async () => {
     const { platformSupportCheck } = await import('../src/core/doctor.js')
-    const check = platformSupportCheck('freebsd' as NodeJS.Platform, {}, '')
+    const check = platformSupportCheck('freebsd', {}, '')
     expect(check.status).toBe('warn')
     expect(check.detail).toContain('macOS')
     expect(check.detail).toContain('Linux')
