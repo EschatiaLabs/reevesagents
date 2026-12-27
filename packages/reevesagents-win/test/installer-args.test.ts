@@ -151,6 +151,8 @@ describe.skipIf(process.platform === 'win32')('win installer', () => {
   })
 
   it('reports older opencode as manual and runs no add/remove command', async () => {
+    mkdirSync(join(process.env.REEVES_HOME!, '.config', 'opencode'), { recursive: true })
+    writeFileSync(opencodeConfigPath(), '{\n  // keep\n  "mcp": {}\n}\n', 'utf-8')
     wireEnv({ installed: new Set(['opencode']), listOutput: {} })
     const { attach, hostStatus } = await loadInstaller()
     const result = attach('opencode')
@@ -221,7 +223,8 @@ describe.skipIf(process.platform === 'win32')('win installer', () => {
         manual: false,
       })
       // The readable config answers the status check without starting OpenCode.
-      expect(execFileSync.mock.calls.some(c => c[0] === 'opencode' && c[1]?.[1] === 'list')).toBe(false)
+      expect(execFileSync.mock.calls.some(c => c[0] === 'opencode')).toBe(false)
+      expect(spawnSync.mock.calls.some(c => c[0] === 'opencode')).toBe(false)
       expect(detach('opencode')).toEqual({ key: 'opencode', label: 'OpenCode CLI', ok: true, message: 'detached' })
       expect(removeMutations()[0]![1]).toEqual(['mcp', 'remove', 'reevesagents-win', '--global'])
     })
@@ -252,6 +255,8 @@ describe.skipIf(process.platform === 'win32')('win installer', () => {
     })
 
     it('keeps older OpenCode on the manual fallback without rewriting any config', async () => {
+      mkdirSync(join(process.env.REEVES_HOME!, '.config', 'opencode'), { recursive: true })
+      writeFileSync(opencodeConfigPath(), '{\n  // keep\n  "mcp": {}\n}\n', 'utf-8')
       wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: OLD_HELP })
       const { attach, hostStatus } = await loadInstaller()
 

@@ -961,10 +961,13 @@ describe('mcp installer', () => {
       const { attach, hostStatus } = await loadInstaller()
 
       expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+      // A readable config settles the status without starting OpenCode at all.
+      expect(execFileSync.mock.calls.some(c => c[0] === 'opencode')).toBe(false)
+      expect(spawnSync.mock.calls.some(c => c[0] === 'opencode')).toBe(false)
       expect(attach('opencode').message).toBe('already attached')
-      // The readable config answers both calls; OpenCode is only asked for its help once each.
+      // The readable config answers both calls; OpenCode is only asked for its help once.
       expect(execFileSync.mock.calls.some(c => c[0] === 'opencode' && c[1]?.[1] === 'list')).toBe(false)
-      expect(spawnSync.mock.calls.filter(c => c[0] === 'opencode')).toHaveLength(4)
+      expect(spawnSync.mock.calls.filter(c => c[0] === 'opencode')).toHaveLength(2)
     })
 
     it('asks OpenCode for status only when the config has comments', async () => {

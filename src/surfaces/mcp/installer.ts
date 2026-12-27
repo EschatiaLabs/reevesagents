@@ -522,8 +522,19 @@ function findHost(key: string): HostCli {
 export function hostStatus(): HostStatus[] {
   return HOSTS.map(host => {
     const installed = isInstalled(hostBin(host))
-    const commands = installed && host.provider === 'opencode' ? opencodeCommands(hostBin(host)) : undefined
-    const file = installed ? hostFileOps(host, commands) : undefined
+    // Only probe OpenCode's help when its config cannot answer (unreadable or
+    // JSONC comments). A readable config settles the status without starting the
+    // CLI, which matters because the Agent Control screen calls hostStatus while
+    // drawing.
+    const state = installed && host.provider === 'opencode' ? opencodeConfigState() : undefined
+    const commands = installed && host.provider === 'opencode' && state === 'unreadable'
+      ? opencodeCommands(hostBin(host))
+      : undefined
+    const file = installed
+      ? host.provider === 'opencode'
+        ? (state === 'unreadable' && commands?.add ? undefined : host.file)
+        : hostFileOps(host)
+      : undefined
     return {
       key: host.provider,
       bin: hostBin(host),
