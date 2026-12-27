@@ -6,6 +6,10 @@ import * as WizardModule from '../../../src/surfaces/tui/contexts/WizardContext.
 import { ToastProvider } from '../../../src/surfaces/tui/contexts/ToastContext.js'
 import { WizardProvider } from '../../../src/surfaces/tui/contexts/WizardContext.js'
 
+vi.mock('ink', async (importOriginal) => ({
+  ...await importOriginal<typeof import('ink')>(),
+  useWindowSize: () => ({ columns: 100, rows: 40 }),
+}))
 vi.mock('../../../src/surfaces/tui/router.js')
 vi.mock('../../../src/surfaces/tui/contexts/WizardContext.js', async () => {
   const actual = await vi.importActual('../../../src/surfaces/tui/contexts/WizardContext.js')

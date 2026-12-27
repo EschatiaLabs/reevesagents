@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'ink-testing-library'
 import stripAnsi from 'strip-ansi'
@@ -15,7 +16,7 @@ import { RouterContext } from '../../src/surfaces/tui/router.js'
 import { ToastProvider } from '../../src/surfaces/tui/contexts/ToastContext.js'
 import { LanguageProvider } from '../../src/surfaces/tui/contexts/LanguageContext.js'
 import { loadConfig, saveConfig } from '../../src/core/config.js'
-import { WizardProvider } from '../../src/surfaces/tui/contexts/WizardContext.js'
+import { useWizard, WizardProvider } from '../../src/surfaces/tui/contexts/WizardContext.js'
 import { writeAgent, writeRun } from '../../src/core/runs.js'
 import type { AgentRecord, RunRecord } from '../../src/core/types.js'
 import type { RouterContextValue } from '../../src/surfaces/tui/types.js'
@@ -322,6 +323,46 @@ describe('responsive layout', () => {
     expect(frame).toContain('Reset Wizard')
     assertFits(frame, 40)
     unmount()
+  })
+
+  it('shows each extra agent on its own review row when the terminal is too short', async () => {
+    setViewport(100, 24)
+    function ReviewWithWorkers() {
+      const { state, update } = useWizard()
+      useEffect(() => {
+        update({
+          workers: [
+            { ...state.root, provider: 'opencode', nickname: 'review-tests' },
+            { ...state.root, provider: 'qwen', nickname: 'review-docs' },
+          ],
+        })
+      }, [state.root, update])
+      return <NewRunReview />
+    }
+    const { lastFrame, stdin, unmount } = render(
+      <RouterContext.Provider value={routerContext({ screen: 'NewRunReview' })}>
+        <ToastProvider>
+          <WizardProvider>
+            <ReviewWithWorkers />
+          </WizardProvider>
+        </ToastProvider>
+      </RouterContext.Provider>,
+    )
+
+    try {
+      stdin.write('\x1b[6~')
+      await vi.waitFor(() => {
+        const frame = stripAnsi(lastFrame() ?? '')
+        const workerRows = frame.split('\n').filter(line => /review-tests|review-docs/.test(line))
+        expect(workerRows.find(line => line.includes('OpenCode') && line.includes('review-tests'))).toBeDefined()
+        expect(workerRows.find(line => line.includes('Qwen Code') && line.includes('review-docs'))).toBeDefined()
+        expect(workerRows.every(line => !/review-tests.*review-docs|review-docs.*review-tests/.test(line))).toBe(true)
+        expect(frame).toContain('Reset Wizard')
+        expect(frame.split('\n').length).toBeLessThanOrEqual(24)
+      })
+    } finally {
+      unmount()
+    }
   })
 
   it('keeps Agent Output actions visible at the 40x12 floor', () => {
