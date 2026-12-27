@@ -129,6 +129,9 @@ const QWEN_INPUT_HINTS = new Set([
   '輸入您的消息或 @ 檔案路徑', '輸入你的請求，或 /usage',
 ])
 
+// Qwen scrolls the input after ten rows, keeping the prompt on the first visible row.
+const QWEN_INPUT_ROWS = 10
+
 // Qwen enables bracketed paste during "Initializing..." but discards the text.
 // Read the latest prompt (* in YOLO mode, > otherwise).
 function qwenInputMatches(pane: string, task: string): boolean {
@@ -137,16 +140,22 @@ function qwenInputMatches(pane: string, task: string): boolean {
   for (let i = rows.length - 1; i >= 0; i--) {
     const prompt = /^\s*[*>] (.*)$/.exec(rows[i]!)
     if (!prompt) continue
+    // A wrapped bullet or quote can look like a prompt. Unless the capture starts
+    // at the prompt, the row above it must be the input box's upper rule.
+    if (i > 0 && !/^\s*─{2,}/.test(rows[i - 1]!)) continue
     // Wrapped text continues indented, up to the rule below the input box.
-    let input = prompt[1]!.trim()
+    const lines = [prompt[1]!.trim()]
     for (const row of rows.slice(i + 1)) {
       if (!/^\s+[^\s─]/.test(row)) break
-      input += ' ' + row.trim()
+      lines.push(row.trim())
     }
+    const input = lines.join(' ')
     if (QWEN_INPUT_HINTS.has(input)) return task === ''
-    if (!task) return false
-    return input.replace(/\s/g, '') === task.replace(/\s/g, '')
-      || input === `[Pasted Content ${[...task].length} chars]`
+    if (!task || !input) return false
+    if (input === `[Pasted Content ${[...task].length} chars]`) return true
+    const visible = input.replace(/\s/g, '')
+    const expected = task.replace(/\s/g, '')
+    return lines.length === QWEN_INPUT_ROWS ? expected.endsWith(visible) : expected === visible
   }
   return false
 }

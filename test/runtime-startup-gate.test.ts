@@ -299,8 +299,25 @@ describe('Qwen Code startup input', () => {
     expect(readDiagnostics().map(entry => entry.event)).toContain('startup-paste-unconfirmed')
   })
 
+  // Qwen at 80x24 shows the last ten rows with the prompt on the first visible row.
+  const longRows = Array.from({ length: 11 }, (_, i) => `row-${i}-`.padEnd(70, 'x'))
+  const longTask = longRows.join(' ')
+  const visibleTail = longRows.slice(-10).join('\n    ')
+  const bulletRows = [
+    'Please review the code in this folder and do the following things: * read',
+    'the README first and note what is unclear * run the tests and list every',
+    'failure with its cause * write a short summary > keep it under ten lines',
+    '* do not change any files',
+  ]
+
   it.each([
     ['wrapped', 'build\nthe thing', 'build the\n    thing \u200b', true],
+    ['wrapped bullet', bulletRows.join(' '), bulletRows.join('\n    '), true],
+    ['wrapped quote', 'build the thing > report', 'build the thing\n    > report', true],
+    ['another draft ending in a bullet', 'run tests', 'other draft\n    * run tests', false],
+    ['scrolled input', longTask, visibleTail, true],
+    ['wrong scrolled input', longTask, visibleTail + '!', false],
+    ['partial input below ten rows', longTask, longRows.slice(-9).join('\n    '), false],
     ['collapsed', 'x'.repeat(1005), '[Pasted Content 1005 chars] \u200b', true],
     ['different character count', 'x'.repeat(1005), '[Pasted Content 1006 chars]', false],
     ['another draft', 'build the thing', 'build the thing later', false],

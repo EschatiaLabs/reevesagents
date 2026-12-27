@@ -90,7 +90,8 @@ own CLI only if you explicitly want that worker to spawn more agents.
   `agent_id` and `run_id` for the new agent, and leaves out the task text and the inbox.
   For Qwen Code (`qwen`), ReevesAgents waits up to 20 seconds after the startup delay for
   an empty input box. It presses Enter and marks the task `working` only after the box shows
-  the pasted task or its matching character count. Otherwise the task stays `queued`.
+  the pasted task, ten visible rows matching the end of a longer task, or a collapsed paste
+  with the expected character count. Otherwise the task stays `queued`.
   Use `read` to check the pane before sending anything manually.
 
   Oh My Hermes (`omh`) is an interactive terminal front end, so two fields work differently for it:
