@@ -803,6 +803,11 @@ describe('mcp installer', () => {
     })
 
     it('lists and removes through OpenCode mcp commands when the version exposes them', async () => {
+      const path = join(dir(), 'opencode.json')
+      mkdirSync(dir(), { recursive: true })
+      writeFileSync(path, JSON.stringify({
+        mcp: { reevesagents: { type: 'local', command: ['node', 'entry.js', 'mcp'] } },
+      }), 'utf-8')
       wireEnv({
         installed: new Set(['opencode']),
         listOutput: { opencode: 'reevesagents  connected' },
@@ -812,6 +817,8 @@ describe('mcp installer', () => {
 
       const status = hostStatus().find(h => h.key === 'opencode')!
       expect(status).toMatchObject({ installed: true, attached: true, manual: false })
+      // Status comes from the readable config, not `opencode mcp list`.
+      expect(execFileSync.mock.calls.some(c => c[0] === 'opencode' && c[1]?.[1] === 'list')).toBe(false)
 
       expect(detach('opencode')).toEqual({ key: 'opencode', label: 'OpenCode CLI', ok: true, message: 'detached' })
       expect(removeMutations()[0]![1]).toEqual(['mcp', 'remove', 'reevesagents', '--global'])
@@ -923,7 +930,51 @@ describe('mcp installer', () => {
       const result = detach('opencode')
       expect(result.ok).toBe(false)
       expect(result.message).toContain('is not valid JSON')
+      expect(result.message).toContain(path)
+      expect(result.message).toContain('by hand')
       expect(readFileSync(path, 'utf-8')).toBe(jsonc)
+    })
+
+    it('treats a switched-off entry as not attached and turns it back on without mcp add', async () => {
+      const path = join(dir(), 'opencode.json')
+      mkdirSync(dir(), { recursive: true })
+      writeFileSync(path, JSON.stringify({
+        mcp: { reevesagents: { type: 'local', command: ['node', 'entry.js', 'mcp'], enabled: false } },
+      }), 'utf-8')
+      // `mcp list` still names a switched-off server; the config check wins.
+      wireEnv({ installed: new Set(['opencode']), listOutput: { opencode: 'reevesagents  disabled' }, helpOutput: OPENCODE_119_HELP })
+      const { attach, hostStatus } = await loadInstaller()
+
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(false)
+      expect(attach('opencode')).toEqual({ key: 'opencode', label: 'OpenCode CLI', ok: true, message: 'attached' })
+      expect(JSON.parse(readFileSync(path, 'utf-8')).mcp.reevesagents.enabled).toBe(true)
+      expect(addMutations()).toEqual([])
+    })
+
+    it('reads a readable config before asking OpenCode, and probes help once per operation', async () => {
+      const path = join(dir(), 'opencode.json')
+      mkdirSync(dir(), { recursive: true })
+      writeFileSync(path, JSON.stringify({
+        mcp: { reevesagents: { type: 'local', command: ['node', 'entry.js', 'mcp'] } },
+      }), 'utf-8')
+      wireEnv({ installed: new Set(['opencode']), listOutput: { opencode: 'reevesagents  connected' }, helpOutput: OPENCODE_119_HELP })
+      const { attach, hostStatus } = await loadInstaller()
+
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+      expect(attach('opencode').message).toBe('already attached')
+      // The readable config answers both calls; OpenCode is only asked for its help once each.
+      expect(execFileSync.mock.calls.some(c => c[0] === 'opencode' && c[1]?.[1] === 'list')).toBe(false)
+      expect(spawnSync.mock.calls.filter(c => c[0] === 'opencode')).toHaveLength(4)
+    })
+
+    it('asks OpenCode for status only when the config has comments', async () => {
+      mkdirSync(dir(), { recursive: true })
+      writeFileSync(join(dir(), 'opencode.jsonc'), '{\n  // keep\n  "mcp": {}\n}\n', 'utf-8')
+      wireEnv({ installed: new Set(['opencode']), listOutput: { opencode: 'reevesagents  connected' }, helpOutput: OPENCODE_119_HELP })
+      const { hostStatus } = await loadInstaller()
+
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+      expect(execFileSync.mock.calls.some(c => c[0] === 'opencode' && c[1]?.[1] === 'list')).toBe(true)
     })
   })
 })

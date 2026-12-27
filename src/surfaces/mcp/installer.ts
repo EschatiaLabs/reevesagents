@@ -87,18 +87,26 @@ function opencodeServers(cfg: Record<string, unknown>, create: boolean): { map: 
   return { map: mcp, v2: false }
 }
 
-function opencodeAttached(): boolean {
+// Read the config instead of asking the CLI: the config is fast and it tells us
+// whether the entry is switched off (`enabled: false` in v1, `disabled: true` in
+// v2), which `opencode mcp list` still names. Only an unreadable config (JSONC
+// comments, bad shape) falls back to the CLI status probe.
+function opencodeConfigState(): 'attached' | 'disabled' | 'absent' | 'unreadable' {
   try {
     const cfg = readJsonConfig(opencodeConfigPath())
-    if (Array.isArray(cfg)) return false
+    if (Array.isArray(cfg)) return 'unreadable'
     const found = opencodeServers(cfg, false)
-    if (!found || !(SERVER_NAME in found.map)) return false
+    if (!found || !(SERVER_NAME in found.map)) return 'absent'
     const entry = found.map[SERVER_NAME] as { enabled?: unknown; disabled?: unknown } | undefined
     // OpenCode does not load an entry with `enabled: false` (v1) or `disabled: true` (v2).
-    return found.v2 ? entry?.disabled !== true : entry?.enabled !== false
+    return (found.v2 ? entry?.disabled !== true : entry?.enabled !== false) ? 'attached' : 'disabled'
   } catch {
-    return false
+    return 'unreadable'
   }
+}
+
+function opencodeAttached(): boolean {
+  return opencodeConfigState() === 'attached'
 }
 
 function opencodeAttach(cmd: LaunchCmd): void {
@@ -375,10 +383,12 @@ function hostLabel(host: HostCli): string {
 // The file-based attach ops for a host, if any: OpenCode's when its CLI lacks the
 // non-interactive commands, or Kimi Code's when the `kimi` binary turns out to be
 // Kimi Code (detected at runtime). When this returns ops, attach/detach/status use
-// them instead of the CLI path.
-function hostFileOps(host: HostCli): HostFileOps | undefined {
+// them instead of the CLI path. `commands` is the OpenCode help probe result,
+// computed once per operation so the CLI is not started again for every step.
+function hostFileOps(host: HostCli, commands?: OpencodeMcpCommands): HostFileOps | undefined {
   if (host.provider === 'opencode') {
-    return opencodeCommands(hostBin(host)).add ? undefined : host.file
+    const info = commands ?? opencodeCommands(hostBin(host))
+    return info.add ? undefined : host.file
   }
   if (host.file) return host.file
   if (host.provider === 'kimi' && isKimiCode(hostBin(host))) return KIMI_CODE_FILE_OPS
@@ -386,12 +396,12 @@ function hostFileOps(host: HostCli): HostFileOps | undefined {
 }
 
 // The `mcp add` argv for a host, including OpenCode's conditional `--global`.
-function hostAddArgs(host: HostCli, cmd: LaunchCmd): string[] | undefined {
+function hostAddArgs(host: HostCli, cmd: LaunchCmd, commands?: OpencodeMcpCommands): string[] | undefined {
   if (host.provider === 'opencode') {
-    const commands = opencodeCommands(hostBin(host))
-    if (!commands.add) return undefined
+    const info = commands ?? opencodeCommands(hostBin(host))
+    if (!info.add) return undefined
     const args = ['mcp', 'add', SERVER_NAME]
-    if (commands.global) args.push('--global')
+    if (info.global) args.push('--global')
     args.push('--', cmd.command, ...cmd.args)
     return args
   }
@@ -399,12 +409,12 @@ function hostAddArgs(host: HostCli, cmd: LaunchCmd): string[] | undefined {
 }
 
 // The `mcp remove` argv for a host when the installed version supports it.
-function hostRemoveArgs(host: HostCli): string[] | undefined {
+function hostRemoveArgs(host: HostCli, commands?: OpencodeMcpCommands): string[] | undefined {
   if (host.provider === 'opencode') {
-    const commands = opencodeCommands(hostBin(host))
-    if (!commands.remove) return undefined
+    const info = commands ?? opencodeCommands(hostBin(host))
+    if (!info.remove) return undefined
     const args = ['mcp', 'remove', SERVER_NAME]
-    if (commands.global) args.push('--global')
+    if (info.global) args.push('--global')
     return args
   }
   return host.remove
@@ -455,9 +465,17 @@ function grokAttached(host: HostCli): boolean {
   }
 }
 
-function isAttached(host: HostCli): boolean {
+function isAttached(host: HostCli, commands?: OpencodeMcpCommands): boolean {
   try {
     if (host.provider === 'grok') return grokAttached(host)
+    if (host.provider === 'opencode') {
+      // Read the config first: it is fast and sees a switched-off entry. Only ask
+      // the CLI when the config cannot be read (for example it has comments).
+      const state = opencodeConfigState()
+      if (state !== 'unreadable') return state === 'attached'
+      const info = commands ?? opencodeCommands(hostBin(host))
+      if (!info.add) return false
+    }
     // Status probe only: cap it at STATUS_TIMEOUT_MS so a slow host does not stall
     // hosts/setup for the full management timeout.
     const out = execFileSync(hostBin(host), host.list, {
@@ -504,13 +522,14 @@ function findHost(key: string): HostCli {
 export function hostStatus(): HostStatus[] {
   return HOSTS.map(host => {
     const installed = isInstalled(hostBin(host))
-    const file = installed ? hostFileOps(host) : undefined
+    const commands = installed && host.provider === 'opencode' ? opencodeCommands(hostBin(host)) : undefined
+    const file = installed ? hostFileOps(host, commands) : undefined
     return {
       key: host.provider,
       bin: hostBin(host),
       label: hostLabel(host),
       installed,
-      attached: installed && (file ? file.attached() : isAttached(host)),
+      attached: installed && (file ? file.attached() : isAttached(host, commands)),
       manual: host.add === undefined && host.file === undefined,
     }
   })
@@ -532,9 +551,10 @@ export function attach(cli: string, force = false, tools: ToolSet = 'full'): Att
   if (!isInstalled(hostBin(host))) {
     return { key, label, ok: false, message: `${hostBin(host)} is not installed` }
   }
+  const commands = host.provider === 'opencode' ? opencodeCommands(hostBin(host)) : undefined
   // File-based host (OpenCode, or Kimi Code detected at runtime): write its config
   // directly. force is a no-op since writing already overwrites any existing entry.
-  const file = hostFileOps(host)
+  const file = hostFileOps(host, commands)
   if (file) {
     try {
       file.attach(resolveLaunchCmd(undefined, tools))
@@ -550,15 +570,21 @@ export function attach(cli: string, force = false, tools: ToolSet = 'full'): Att
     if (host.provider === 'grok') {
       const attached = grokAttached(host)
       if (attached && !force) return { key, label, ok: true, message: 'already attached' }
-    } else if (!force && isAttached(host)) {
+    } else if (!force && isAttached(host, commands)) {
       return { key, label, ok: true, message: 'already attached' }
     }
-    const remove = hostRemoveArgs(host)
+    // A switched-off OpenCode entry in a readable config: turn it back on in place
+    // instead of asking `mcp add`, which may refuse the existing name.
+    if (host.provider === 'opencode' && opencodeConfigState() === 'disabled') {
+      opencodeAttach(resolveLaunchCmd(undefined, tools))
+      return { key, label, ok: true, message: force ? 'reattached' : 'attached' }
+    }
+    const remove = hostRemoveArgs(host, commands)
     if (force && remove && host.provider !== 'grok') {
       try { runHostCommand(host, remove) } catch { /* nothing to remove; fine */ }
     }
     // Reached only for CLI-based hosts (the file branch returned above), so add is set.
-    const add = hostAddArgs(host, resolveLaunchCmd(undefined, tools))
+    const add = hostAddArgs(host, resolveLaunchCmd(undefined, tools), commands)
     if (!add) return { key, label, ok: false, message: `${label} must be added manually` }
     runHostCommand(host, add)
     return { key, label, ok: true, message: force ? 'reattached' : 'attached' }
@@ -578,16 +604,17 @@ export function detach(cli: string): AttachResult {
   if (!isInstalled(hostBin(host))) {
     return { key, label, ok: false, message: `${hostBin(host)} is not installed` }
   }
-  const file = hostFileOps(host)
+  const commands = host.provider === 'opencode' ? opencodeCommands(hostBin(host)) : undefined
+  const file = hostFileOps(host, commands)
   if (file) {
     try {
       file.detach()
       return { key, label, ok: true, message: 'detached' }
     } catch (err) {
-      return { key, label, ok: false, message: host.provider === 'grok' ? grokError(err) : cliError(err) }
+      return { key, label, ok: false, message: host.provider === 'grok' ? grokError(err) : host.provider === 'opencode' ? opencodeDetachError(err) : cliError(err) }
     }
   }
-  const remove = hostRemoveArgs(host)
+  const remove = hostRemoveArgs(host, commands)
   if (!remove) {
     // OpenCode versions with `mcp add`/`mcp list` but no `mcp remove`: edit the
     // config only when its shape is supported; JSONC comments are left untouched.
@@ -595,7 +622,7 @@ export function detach(cli: string): AttachResult {
       opencodeDetach()
       return { key, label, ok: true, message: 'detached' }
     } catch (err) {
-      return { key, label, ok: false, message: cliError(err) }
+      return { key, label, ok: false, message: opencodeDetachError(err) }
     }
   }
   try {
@@ -606,6 +633,13 @@ export function detach(cli: string): AttachResult {
   }
 }
 
+// Tell the user what to do when the OpenCode config cannot be edited safely (for
+// example it has JSONC comments), instead of only reporting the parse failure.
+function opencodeDetachError(err: unknown): string {
+  const path = opencodeConfigPath()
+  return `could not edit ${path} (${cliError(err)}). Remove the "${SERVER_NAME}" entry from that file by hand.`
+}
+
 // Attach to every installed CLI we can drive automatically. A host that is
 // already attached is left alone and counted as success, so running this twice
 // (or after a manual per-host attach) is safe and never surfaces a spurious
@@ -614,8 +648,9 @@ export function attachAll(force = false, tools: ToolSet = 'full'): AttachResult[
   return HOSTS
     .filter(host => (host.add || host.file) && isInstalled(hostBin(host)))
     .map(host => {
-      const file = hostFileOps(host)
-      const attached = file ? file.attached() : isAttached(host)
+      const commands = host.provider === 'opencode' ? opencodeCommands(hostBin(host)) : undefined
+      const file = hostFileOps(host, commands)
+      const attached = file ? file.attached() : isAttached(host, commands)
       if (!force && attached && host.provider !== 'grok') {
         return { key: host.provider, label: hostLabel(host), ok: true, message: 'already attached' }
       }

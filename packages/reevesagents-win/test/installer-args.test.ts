@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -44,10 +44,21 @@ function wireEnv(env: FakeEnv): void {
   }))
 }
 
+// Give each test a fresh home so OpenCode's config checks never read the real
+// ~/.config/opencode.
+const homeRoot = mkdtempSync(join(tmpdir(), 'reeves-win-installer-'))
+let homeCounter = 0
 beforeEach(() => {
   execFileSync.mockReset()
   spawnSync.mockReset()
+  process.env.REEVES_HOME = join(homeRoot, `home-${homeCounter++}`)
 })
+afterAll(() => {
+  delete process.env.REEVES_HOME
+  rmSync(homeRoot, { recursive: true, force: true })
+})
+
+const opencodeConfigPath = () => join(process.env.REEVES_HOME!, '.config', 'opencode', 'opencode.json')
 
 describe.skipIf(process.platform === 'win32')('win installer', () => {
   it('registers the server as reevesagents-win with the node.exe launcher for Claude Code', async () => {
@@ -193,6 +204,10 @@ describe.skipIf(process.platform === 'win32')('win installer', () => {
     })
 
     it('lists attached state and removes a current OpenCode through its mcp commands', async () => {
+      mkdirSync(join(process.env.REEVES_HOME!, '.config', 'opencode'), { recursive: true })
+      writeFileSync(opencodeConfigPath(), JSON.stringify({
+        mcp: { 'reevesagents-win': { type: 'local', command: ['node', 'entry.js', 'mcp'] } },
+      }), 'utf-8')
       wireEnv({
         installed: new Set(['opencode']),
         listOutput: { opencode: 'reevesagents-win  connected' },
@@ -205,8 +220,35 @@ describe.skipIf(process.platform === 'win32')('win installer', () => {
         attached: true,
         manual: false,
       })
+      // The readable config answers the status check without starting OpenCode.
+      expect(execFileSync.mock.calls.some(c => c[0] === 'opencode' && c[1]?.[1] === 'list')).toBe(false)
       expect(detach('opencode')).toEqual({ key: 'opencode', label: 'OpenCode CLI', ok: true, message: 'detached' })
       expect(removeMutations()[0]![1]).toEqual(['mcp', 'remove', 'reevesagents-win', '--global'])
+    })
+
+    it('treats a switched-off entry as not attached and turns it back on without mcp add', async () => {
+      mkdirSync(join(process.env.REEVES_HOME!, '.config', 'opencode'), { recursive: true })
+      writeFileSync(opencodeConfigPath(), JSON.stringify({
+        mcp: { 'reevesagents-win': { type: 'local', command: ['node', 'entry.js', 'mcp'], enabled: false } },
+      }), 'utf-8')
+      // `mcp list` still names a switched-off server; the config check wins.
+      wireEnv({ installed: new Set(['opencode']), listOutput: { opencode: 'reevesagents-win  disabled' }, helpOutput: OPENCODE_119_HELP })
+      const { attach, hostStatus } = await loadInstaller()
+
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(false)
+      expect(attach('opencode')).toEqual({ key: 'opencode', label: 'OpenCode CLI', ok: true, message: 'attached' })
+      expect(JSON.parse(readFileSync(opencodeConfigPath(), 'utf-8')).mcp['reevesagents-win'].enabled).toBe(true)
+      expect(addMutations()).toEqual([])
+    })
+
+    it('asks OpenCode for status only when the config has comments', async () => {
+      mkdirSync(join(process.env.REEVES_HOME!, '.config', 'opencode'), { recursive: true })
+      writeFileSync(join(process.env.REEVES_HOME!, '.config', 'opencode', 'opencode.jsonc'), '{\n  // keep\n  "mcp": {}\n}\n', 'utf-8')
+      wireEnv({ installed: new Set(['opencode']), listOutput: { opencode: 'reevesagents-win  connected' }, helpOutput: OPENCODE_119_HELP })
+      const { hostStatus } = await loadInstaller()
+
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+      expect(execFileSync.mock.calls.some(c => c[0] === 'opencode' && c[1]?.[1] === 'list')).toBe(true)
     })
 
     it('keeps older OpenCode on the manual fallback without rewriting any config', async () => {
