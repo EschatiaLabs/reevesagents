@@ -174,16 +174,65 @@ describe('stored preset name resolution (issue #764)', () => {
     expect(existsSync(fileB)).toBe(true)
   })
 
-  it('returns null for missing presets and surfaces non-ENOENT read errors', async () => {
-    const { deletePreset, listPresets, loadPreset, presetsDir } = await import('../src/core/store.js')
+  it('updates the existing file when saving over a preset stored under another filename', async () => {
+    const { existsSync, readdirSync } = await import('node:fs')
+    const { deletePreset, listPresets, loadPreset, presetsDir, savePreset } = await import('../src/core/store.js')
+
+    mkdirSync(presetsDir(), { recursive: true })
+    const originalPath = join(presetsDir(), '01.json')
+    writeFileSync(originalPath, JSON.stringify({
+      name: 'zebra',
+      description: 'original',
+      root: slot({ nickname_template: 'lead', provider: 'cc' }),
+      workers: [],
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:00.000Z',
+    }))
+
+    savePreset({
+      name: 'zebra',
+      description: 'updated',
+      root: slot({ nickname_template: 'lead', provider: 'codex' }),
+      workers: [],
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-02T00:00:00.000Z',
+    })
+
+    expect(readdirSync(presetsDir())).toEqual(['01.json'])
+    expect(loadPreset('zebra')?.description).toBe('updated')
+    expect(loadPreset('zebra')?.root.provider).toBe('codex')
+    expect(listPresets().map(p => p.name)).toEqual(['zebra'])
+
+    deletePreset('zebra')
+    expect(existsSync(originalPath)).toBe(false)
+    expect(loadPreset('zebra')).toBeNull()
+  })
+
+  it('skips unreadable entries in listPresets while surfacing non-ENOENT errors on load and delete', async () => {
+    const { deletePreset, listPresets, loadPreset, presetsDir, savePreset } = await import('../src/core/store.js')
 
     expect(loadPreset('missing')).toBeNull()
     expect(() => deletePreset('missing')).not.toThrow()
 
+    mkdirSync(presetsDir(), { recursive: true })
+    writeFileSync(join(presetsDir(), 'good.json'), JSON.stringify({
+      name: 'readable',
+      root: slot({ nickname_template: 'lead', provider: 'cc' }),
+      workers: [],
+    }))
     mkdirSync(join(presetsDir(), 'not-a-file.json'), { recursive: true })
-    expect(() => listPresets()).toThrow(/EISDIR/)
+
+    expect(listPresets().map(p => p.name)).toEqual(['readable'])
     expect(() => loadPreset('anything')).toThrow(/EISDIR/)
     expect(() => deletePreset('anything')).toThrow(/EISDIR/)
+    expect(() => savePreset({
+      name: 'anything',
+      description: '',
+      root: slot({}),
+      workers: [],
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:00.000Z',
+    })).toThrow(/EISDIR/)
   })
 })
 

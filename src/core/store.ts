@@ -80,14 +80,14 @@ function isEnoent(err: unknown): boolean {
   return typeof err === 'object' && err !== null && 'code' in err && (err as { code?: unknown }).code === 'ENOENT'
 }
 
-function readPresetEntries(): PresetEntry[] {
+function readPresetEntries(opts: { ignoreReadErrors?: boolean } = {}): PresetEntry[] {
   const dir = presetsDir()
   if (!existsSync(dir)) return []
   let files: string[]
   try {
     files = readdirSync(dir)
   } catch (err) {
-    if (isEnoent(err)) return []
+    if (opts.ignoreReadErrors || isEnoent(err)) return []
     throw err
   }
   const entries: PresetEntry[] = []
@@ -97,7 +97,7 @@ function readPresetEntries(): PresetEntry[] {
     try {
       raw = readFileSync(filePath, 'utf-8')
     } catch (err) {
-      if (isEnoent(err)) continue
+      if (opts.ignoreReadErrors || isEnoent(err)) continue
       throw err
     }
     let parsed: unknown
@@ -123,7 +123,7 @@ function resolvePresetEntry(name: string): PresetEntry | null {
 }
 
 export function listPresets(): Preset[] {
-  return readPresetEntries()
+  return readPresetEntries({ ignoreReadErrors: true })
     .map(entry => entry.preset)
     .sort((a, b) => {
       const left = a.name.toLowerCase()
@@ -138,7 +138,8 @@ export function loadPreset(name: string): Preset | null {
 }
 
 export function savePreset(tree: Preset): void {
-  atomicWrite(join(presetsDir(), `${tree.name}.json`), tree)
+  const existing = resolvePresetEntry(tree.name)
+  atomicWrite(existing?.filePath ?? join(presetsDir(), `${tree.name}.json`), tree)
 }
 
 export function deletePreset(name: string): void {
