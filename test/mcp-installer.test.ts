@@ -6,8 +6,10 @@ import { join } from 'node:path'
 // Drive the installer without ever touching a real CLI: every execFileSync call
 // (which / mcp list / mcp add / mcp remove) is routed through this single mock.
 const execFileSync = vi.hoisted(() => vi.fn())
+// OpenCode prints its `--help` output on stderr, so capability probes use spawnSync.
+const spawnSync = vi.hoisted(() => vi.fn())
 
-vi.mock('node:child_process', () => ({ execFileSync }))
+vi.mock('node:child_process', () => ({ execFileSync, spawnSync }))
 
 // Import the module under test fresh after the mock is in place. The installer
 // reads execFileSync lazily inside each function, so one import is enough.
@@ -21,6 +23,11 @@ async function loadInstaller() {
 interface FakeEnv {
   installed: Set<string>
   listOutput: Record<string, string>
+  // Optional stderr / exit status for `mcp list` probes using spawnSync (Gemini).
+  listStderr?: Record<string, string>
+  listStatus?: Record<string, number>
+  // Help text keyed by "<bin> <args joined by space>", for capability probes.
+  helpOutput?: Record<string, string>
   // Bins whose add/remove should throw, with the error to throw.
   failAdd?: Record<string, unknown>
   // When true, `kimi --version` reports Kimi Code (a bare semver) rather than the
@@ -56,10 +63,28 @@ function wireEnv(env: FakeEnv): void {
     }
     return ''
   })
+  // Capability probes ask a host's help; OpenCode writes it to stderr with an
+  // empty stdout, so the fake answers on stderr the same way. Gemini's `mcp list`
+  // also uses spawnSync so stderr-only listings and exit status can be tested.
+  spawnSync.mockImplementation((file: string, args: string[]) => {
+    if (args[0] === 'mcp' && args[1] === 'list') {
+      return {
+        stdout: env.listOutput[file] ?? '',
+        stderr: env.listStderr?.[file] ?? '',
+        status: env.listStatus?.[file] ?? 0,
+      }
+    }
+    return {
+      stdout: '',
+      stderr: env.helpOutput?.[`${file} ${args.join(' ')}`] ?? '',
+      status: 0,
+    }
+  })
 }
 
 beforeEach(() => {
   execFileSync.mockReset()
+  spawnSync.mockReset()
 })
 
 describe('mcp installer', () => {
@@ -278,7 +303,8 @@ describe('mcp installer', () => {
       const cfg = JSON.parse(readFileSync(cfgPath, 'utf-8'))
       expect(cfg.mcp.reevesagents.type).toBe('local')
       expect(cfg.mcp.reevesagents.command.at(-1)).toBe('mcp')
-      expect(execFileSync).not.toHaveBeenCalledWith('opencode', expect.arrayContaining(['mcp', 'add']), expect.anything())
+      // No actual `mcp add` call (capability probes use `--help`).
+      expect(execFileSync.mock.calls.some(c => c[0] === 'opencode' && c[1]?.[1] === 'add' && !c[1].includes('--help'))).toBe(false)
     })
 
     it('opencode attach preserves existing config and detach removes only its entry', async () => {
@@ -487,6 +513,52 @@ describe('mcp installer', () => {
         ['mcp', 'remove', '--name', 'reevesagents', '--scope', 'global'],
         ['mcp', 'remove', '--name', 'reevesagents', '--scope', 'global'],
       ])
+    })
+
+    it('detects gemini as attached from stderr-only mcp list and skips duplicate add', async () => {
+      wireEnv({
+        installed: new Set(['gemini']),
+        listOutput: { gemini: '' },
+        listStderr: {
+          gemini: 'Configured MCP servers:\n\n✓ reevesagents: node /app/cli.js mcp (stdio) - Connected\n',
+        },
+      })
+      const { attach, detach, hostStatus } = await loadInstaller()
+
+      expect(hostStatus().find(h => h.key === 'gemini')).toMatchObject({
+        installed: true,
+        attached: true,
+        manual: false,
+      })
+      expect(attach('gemini')).toEqual({
+        key: 'gemini',
+        label: 'Gemini CLI',
+        ok: true,
+        message: 'already attached',
+      })
+      expect(execFileSync.mock.calls.some(c => c[0] === 'gemini' && c[1]?.[1] === 'add')).toBe(false)
+      expect(detach('gemini')).toEqual({
+        key: 'gemini',
+        label: 'Gemini CLI',
+        ok: true,
+        message: 'detached',
+      })
+    })
+
+    it('does not treat gemini as attached when mcp list exits non-zero with reevesagents on stderr', async () => {
+      wireEnv({
+        installed: new Set(['gemini']),
+        listOutput: { gemini: '' },
+        listStderr: { gemini: 'Error: failed while inspecting reevesagents\n' },
+        listStatus: { gemini: 1 },
+      })
+      const { hostStatus } = await loadInstaller()
+
+      expect(hostStatus().find(h => h.key === 'gemini')).toMatchObject({
+        installed: true,
+        attached: false,
+        manual: false,
+      })
     })
 
     it('accepts a provider alias and reports the canonical key', async () => {
@@ -778,6 +850,241 @@ describe('mcp installer', () => {
 
       expect(attach('kimi').ok).toBe(true)
       expect(execFileSync).toHaveBeenCalledWith('kimi', expect.arrayContaining(['mcp', 'add']), expect.anything())
+    })
+  })
+
+  describe('opencode CLI commands', () => {
+    const dir = () => join(process.env.REEVES_HOME!, '.config', 'opencode')
+    // Real OpenCode 1.19.2 help, printed on stderr with an empty stdout. It has
+    // non-interactive `mcp add` (with `--` for local commands) and `mcp list`, but
+    // no `--global` flag on `mcp add` and no `mcp remove` command.
+    const OPENCODE_119_HELP = {
+      'opencode mcp --help': 'opencode mcp\n\nManage MCP servers\n\nCommands:\n  opencode mcp list     list configured MCP servers\n  opencode mcp add      add an MCP server\n  opencode mcp auth     authenticate with an OAuth-enabled MCP server\n  opencode mcp logout   remove OAuth credentials for an MCP server\n  opencode mcp debug    debug OAuth connections\n\nFlags:\n  --help, -h  show help information\n',
+      'opencode mcp add --help': 'opencode mcp add\n\nAdd an MCP server\n\nUsage: opencode mcp add [name] [options]\n\nPositionals:\n  name  name of the MCP server\n\nFlags:\n  --url string         URL for a remote MCP server\n  --header key=value   HTTP header for a remote server, as name=value\n  --env key=value      environment variable for a local server, as name=value\n  --                   arguments for the local command\n  --help, -h           show help information\n',
+    }
+    // A build that also lists `--global` on `mcp add` and exposes `mcp remove`.
+    const GLOBAL_REMOVE_HELP = {
+      'opencode mcp --help': `${OPENCODE_119_HELP['opencode mcp --help']}  opencode mcp remove   remove an MCP server\n`,
+      'opencode mcp add --help': `${OPENCODE_119_HELP['opencode mcp add --help']}  --global             write to the global config instead of the project config\n`,
+    }
+    // Older OpenCode has an interactive `mcp add` with no non-interactive flags.
+    const OLD_HELP = {
+      'opencode mcp --help': OPENCODE_119_HELP['opencode mcp --help'],
+      'opencode mcp add --help': 'opencode mcp add\n\nAdd an MCP server interactively\n\nFlags:\n  --help, -h  show help information\n',
+    }
+    const addMutations = () => execFileSync.mock.calls.filter(c => c[0] === 'opencode' && c[1]?.[1] === 'add')
+    const removeMutations = () => execFileSync.mock.calls.filter(c => c[0] === 'opencode' && c[1]?.[1] === 'remove')
+
+    beforeEach(() => rmSync(dir(), { recursive: true, force: true }))
+
+    it('attaches OpenCode 1.19.2 with the absolute launcher and no --global flag', async () => {
+      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: OPENCODE_119_HELP })
+      const { attach } = await loadInstaller()
+
+      expect(attach('opencode')).toEqual({ key: 'opencode', label: 'OpenCode CLI', ok: true, message: 'attached' })
+      const argv = addMutations()[0]![1]
+      expect(argv.slice(0, 4)).toEqual(['mcp', 'add', 'reevesagents', '--'])
+      expect(argv).not.toContain('--global')
+      expect(argv[4]).toBe(process.execPath)
+      expect(argv.at(-1)).toBe('mcp')
+      // CLI-managed path: no config file is created.
+      expect(existsSync(join(dir(), 'opencode.json'))).toBe(false)
+    })
+
+    it('passes --global only when the help lists it', async () => {
+      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: GLOBAL_REMOVE_HELP })
+      const { attach } = await loadInstaller()
+
+      expect(attach('opencode').ok).toBe(true)
+      const argv = addMutations()[0]![1]
+      expect(argv.slice(0, 5)).toEqual(['mcp', 'add', 'reevesagents', '--global', '--'])
+      expect(argv[5]).toBe(process.execPath)
+    })
+
+    it('preserves the selected core tool set on the CLI-managed path', async () => {
+      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: OPENCODE_119_HELP })
+      const { attach } = await loadInstaller()
+
+      expect(attach('opencode', false, 'core').ok).toBe(true)
+      expect(addMutations()[0]![1].slice(-3)).toEqual(['mcp', '--tools', 'core'])
+    })
+
+    it('lists and removes through OpenCode mcp commands when the version exposes them', async () => {
+      const path = join(dir(), 'opencode.json')
+      mkdirSync(dir(), { recursive: true })
+      writeFileSync(path, JSON.stringify({
+        mcp: { reevesagents: { type: 'local', command: ['node', 'entry.js', 'mcp'] } },
+      }), 'utf-8')
+      wireEnv({
+        installed: new Set(['opencode']),
+        listOutput: { opencode: 'reevesagents  connected' },
+        helpOutput: GLOBAL_REMOVE_HELP,
+      })
+      const { detach, hostStatus } = await loadInstaller()
+
+      const status = hostStatus().find(h => h.key === 'opencode')!
+      expect(status).toMatchObject({ installed: true, attached: true, manual: false })
+      // Status comes from the readable config, not `opencode mcp list`.
+      expect(execFileSync.mock.calls.some(c => c[0] === 'opencode' && c[1]?.[1] === 'list')).toBe(false)
+
+      expect(detach('opencode')).toEqual({ key: 'opencode', label: 'OpenCode CLI', ok: true, message: 'detached' })
+      expect(removeMutations()[0]![1]).toEqual(['mcp', 'remove', 'reevesagents', '--global'])
+    })
+
+    it('leaves a JSONC config with comments byte-for-byte unchanged on the 1.19.2 CLI-managed path', async () => {
+      const path = join(dir(), 'opencode.jsonc')
+      mkdirSync(dir(), { recursive: true })
+      const jsonc = '{\n  // keep this comment\n  "mcp": { "servers": { "other": { "type": "local", "command": ["x"] } } },\n}\n'
+      writeFileSync(path, jsonc)
+      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: OPENCODE_119_HELP })
+      const { attach, detach } = await loadInstaller()
+
+      expect(attach('opencode').ok).toBe(true)
+      expect(readFileSync(path, 'utf-8')).toBe(jsonc)
+      // 1.19.2 has no `mcp remove`, so detach falls back to the config and refuses
+      // to rewrite JSONC comments.
+      expect(detach('opencode').ok).toBe(false)
+      expect(readFileSync(path, 'utf-8')).toBe(jsonc)
+    })
+
+    it('falls back to editing the config on older OpenCode without non-interactive commands', async () => {
+      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: OLD_HELP })
+      const { attach, detach, hostStatus } = await loadInstaller()
+
+      expect(attach('opencode')).toMatchObject({ ok: true })
+      const cfg = JSON.parse(readFileSync(join(dir(), 'opencode.json'), 'utf-8'))
+      expect(cfg.mcp.reevesagents.command.at(-1)).toBe('mcp')
+      expect(addMutations()).toEqual([])
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+
+      expect(detach('opencode').ok).toBe(true)
+      expect(JSON.parse(readFileSync(join(dir(), 'opencode.json'), 'utf-8')).mcp.reevesagents).toBeUndefined()
+      expect(removeMutations()).toEqual([])
+    })
+
+    it('never rewrites a JSONC config on the older-version fallback', async () => {
+      const path = join(dir(), 'opencode.jsonc')
+      mkdirSync(dir(), { recursive: true })
+      const jsonc = '{\n  // comment\n  "mcp": {}\n}\n'
+      writeFileSync(path, jsonc)
+      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: OLD_HELP })
+      const { attach, hostStatus } = await loadInstaller()
+
+      const result = attach('opencode')
+      expect(result.ok).toBe(false)
+      expect(result.message).toContain('is not valid JSON')
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(false)
+      expect(readFileSync(path, 'utf-8')).toBe(jsonc)
+    })
+
+    it('leaves an unsupported config shape untouched on the fallback path', async () => {
+      const path = join(dir(), 'opencode.json')
+      mkdirSync(dir(), { recursive: true })
+      const unsupported = JSON.stringify({ mcp: [] }, null, 2)
+      writeFileSync(path, unsupported, 'utf-8')
+      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: OLD_HELP })
+      const { attach } = await loadInstaller()
+
+      const result = attach('opencode')
+      expect(result.ok).toBe(false)
+      expect(result.message).toContain('unsupported OpenCode config shape')
+      expect(readFileSync(path, 'utf-8')).toBe(unsupported)
+    })
+
+    it('edits the v2 mcp.servers shape on the fallback path without touching other servers', async () => {
+      const path = join(dir(), 'opencode.json')
+      mkdirSync(dir(), { recursive: true })
+      writeFileSync(path, JSON.stringify({ mcp: { servers: { other: { type: 'local', command: ['x'] } } } }), 'utf-8')
+      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: OLD_HELP })
+      const { attach, detach, hostStatus } = await loadInstaller()
+
+      expect(attach('opencode').ok).toBe(true)
+      let cfg = JSON.parse(readFileSync(path, 'utf-8'))
+      expect(cfg.mcp.servers.reevesagents.type).toBe('local')
+      expect(cfg.mcp.servers.other).toBeTruthy()
+      expect(cfg.mcp.reevesagents).toBeUndefined()
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+
+      expect(detach('opencode').ok).toBe(true)
+      cfg = JSON.parse(readFileSync(path, 'utf-8'))
+      expect(cfg.mcp.servers.reevesagents).toBeUndefined()
+      expect(cfg.mcp.servers.other).toBeTruthy()
+    })
+
+    it('detaches a current OpenCode without mcp remove by editing a strict config only when safe', async () => {
+      const path = join(dir(), 'opencode.json')
+      mkdirSync(dir(), { recursive: true })
+      writeFileSync(path, JSON.stringify({
+        mcp: { reevesagents: { type: 'local', command: ['node', 'entry.js', 'mcp'], enabled: true } },
+      }), 'utf-8')
+      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: OPENCODE_119_HELP })
+      const { attach, detach } = await loadInstaller()
+
+      expect(attach('opencode').ok).toBe(true)
+      expect(detach('opencode').ok).toBe(true)
+      expect(JSON.parse(readFileSync(path, 'utf-8')).mcp.reevesagents).toBeUndefined()
+      expect(removeMutations()).toEqual([])
+    })
+
+    it('refuses to rewrite a JSONC config when detaching without mcp remove', async () => {
+      const path = join(dir(), 'opencode.jsonc')
+      mkdirSync(dir(), { recursive: true })
+      const jsonc = '{\n  // keep this comment\n  "mcp": { "reevesagents": { "type": "local", "command": ["x", "mcp"] } },\n}\n'
+      writeFileSync(path, jsonc)
+      wireEnv({ installed: new Set(['opencode']), listOutput: {}, helpOutput: OPENCODE_119_HELP })
+      const { detach } = await loadInstaller()
+
+      const result = detach('opencode')
+      expect(result.ok).toBe(false)
+      expect(result.message).toContain('is not valid JSON')
+      expect(result.message).toContain(path)
+      expect(result.message).toContain('by hand')
+      expect(readFileSync(path, 'utf-8')).toBe(jsonc)
+    })
+
+    it('treats a switched-off entry as not attached and turns it back on without mcp add', async () => {
+      const path = join(dir(), 'opencode.json')
+      mkdirSync(dir(), { recursive: true })
+      writeFileSync(path, JSON.stringify({
+        mcp: { reevesagents: { type: 'local', command: ['node', 'entry.js', 'mcp'], enabled: false } },
+      }), 'utf-8')
+      // `mcp list` still names a switched-off server; the config check wins.
+      wireEnv({ installed: new Set(['opencode']), listOutput: { opencode: 'reevesagents  disabled' }, helpOutput: OPENCODE_119_HELP })
+      const { attach, hostStatus } = await loadInstaller()
+
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(false)
+      expect(attach('opencode')).toEqual({ key: 'opencode', label: 'OpenCode CLI', ok: true, message: 'attached' })
+      expect(JSON.parse(readFileSync(path, 'utf-8')).mcp.reevesagents.enabled).toBe(true)
+      expect(addMutations()).toEqual([])
+    })
+
+    it('reads a readable config before asking OpenCode, and probes help once per operation', async () => {
+      const path = join(dir(), 'opencode.json')
+      mkdirSync(dir(), { recursive: true })
+      writeFileSync(path, JSON.stringify({
+        mcp: { reevesagents: { type: 'local', command: ['node', 'entry.js', 'mcp'] } },
+      }), 'utf-8')
+      wireEnv({ installed: new Set(['opencode']), listOutput: { opencode: 'reevesagents  connected' }, helpOutput: OPENCODE_119_HELP })
+      const { attach, hostStatus } = await loadInstaller()
+
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+      // A readable config settles the status without starting OpenCode at all.
+      expect(execFileSync.mock.calls.some(c => c[0] === 'opencode')).toBe(false)
+      expect(spawnSync.mock.calls.some(c => c[0] === 'opencode')).toBe(false)
+      expect(attach('opencode').message).toBe('already attached')
+      // The readable config answers both calls; OpenCode is only asked for its help once.
+      expect(execFileSync.mock.calls.some(c => c[0] === 'opencode' && c[1]?.[1] === 'list')).toBe(false)
+      expect(spawnSync.mock.calls.filter(c => c[0] === 'opencode')).toHaveLength(2)
+    })
+
+    it('asks OpenCode for status only when the config has comments', async () => {
+      mkdirSync(dir(), { recursive: true })
+      writeFileSync(join(dir(), 'opencode.jsonc'), '{\n  // keep\n  "mcp": {}\n}\n', 'utf-8')
+      wireEnv({ installed: new Set(['opencode']), listOutput: { opencode: 'reevesagents  connected' }, helpOutput: OPENCODE_119_HELP })
+      const { hostStatus } = await loadInstaller()
+
+      expect(hostStatus().find(h => h.key === 'opencode')!.attached).toBe(true)
+      expect(execFileSync.mock.calls.some(c => c[0] === 'opencode' && c[1]?.[1] === 'list')).toBe(true)
     })
   })
 })

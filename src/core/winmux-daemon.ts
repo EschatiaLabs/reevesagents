@@ -23,9 +23,11 @@ import {
   bindAttachSocketCleanup,
   detachAttachClient,
   expandFormat,
+  linkWindowInState,
   nextWindowIndex,
   paneCommandName,
   parseArgs,
+  pasteBufferData,
   resolveHome,
   resolveTarget,
   translateKeys,
@@ -377,16 +379,13 @@ async function handle(argv: string[], req: Request): Promise<Reply | { streamSes
         idx = byName.index
       }
       if (idx === null) idx = nextWindowIndex(dstSess.windows)
-      const existing = dstSess.windows.find(w => w.index === idx)
-      if (existing) {
-        if (!bools.has('k')) return { code: 1, stdout: '', stderr: `create window failed: ${dstTarget}` }
-        removeWindowFrom(dstSess, existing)
+      const res = linkWindowInState(sessions, srcWin, dstSess, idx, bools.has('k'), dstTarget)
+      if (res.error) return { code: 1, stdout: '', stderr: res.error }
+      if (res.orphanedPaneId) {
+        const pane = panes.get(res.orphanedPaneId)
+        if (pane) closePane(pane)
       }
-      for (const m of groupMembersOf(dstSess)) {
-        m.windows.push({ ...srcWin }) // same paneId, per-session window copy
-        if (!m.currentWindowId) m.currentWindowId = srcWin.id
-      }
-      sortWindows(dstSess)
+      refreshWindowLists()
       return { code: 0, stdout: '', stderr: '' }
     }
 
@@ -513,8 +512,8 @@ async function handle(argv: string[], req: Request): Promise<Reply | { streamSes
       if (r.error || !r.paneId) return { code: 1, stdout: '', stderr: r.error ?? `can't find pane: ${strs.t ?? ''}` }
       const pane = panes.get(r.paneId)
       if (!pane) return { code: 1, stdout: '', stderr: `can't find pane: ${strs.t ?? ''}` }
-      const content = (buffers.get(strs.b) ?? '').replace(/\r?\n/g, '\r')
-      pane.pty.write(content)
+      const bracketed = bools.has('p') && pane.term.modes.bracketedPasteMode
+      pane.pty.write(pasteBufferData(buffers.get(strs.b) ?? '', bracketed))
       return { code: 0, stdout: '', stderr: '' }
     }
 
@@ -541,10 +540,6 @@ async function handle(argv: string[], req: Request): Promise<Reply | { streamSes
 
     default:
       return { code: 1, stdout: '', stderr: `unknown command: ${command}` }
-  }
-
-  function sortWindows(s2: WMSession): void {
-    s2.windows.sort((a, b) => a.index - b.index)
   }
 }
 

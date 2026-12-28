@@ -40,14 +40,18 @@ Option brauchst: Das steht im [Online-Handbuch](https://reevesagents.com/de/docs
 
 ## Tools
 
-- Neben den Coding-CLIs gibt es vier Tools: Perplexity CLI (Websuche),
-  Google Colab CLI (CPU-, GPU- und TPU-Runtimes), Hugging Face CLI (Modelle und
+- Neben den Coding-CLIs gibt es fünf Tools: Perplexity CLI (Websuche),
+  Google Colab CLI (CPU-, GPU- und TPU-Runtimes), Firebase CLI (Hosting für Web-Apps), Hugging Face CLI (Modelle und
   Datensätze auf dem Hub) und Ollama (lokale und Cloud-Modelle). Die Agenten
   starten sie aus ihrer eigenen Shell.
 - `reevesagents tools` zeigt, welche davon installiert sind und ob du angemeldet
   bist (bei Ollama: ob der Server antwortet), jeweils mit Zweck und
   Beispielbefehl. Für Skripte gibt es `--json`.
 - Ein Agent mit angehängtem MCP holt sich dieselbe Liste über `list_tools`.
+- Firebase einmalig einrichten: `npm install -g firebase-tools`, dann `firebase login`,
+  dann `firebase init hosting` im Projektordner. Danach kannst du jeden Agenten bitten,
+  die App online zu stellen, und er gibt dir einen Vorschau-Link von Firebase Hosting.
+  Der Link ist öffentlich und läuft mit dem Beispielbefehl nach 7 Tagen ab.
 
 ## Installation und Überprüfung
 

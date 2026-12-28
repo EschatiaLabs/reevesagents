@@ -40,8 +40,8 @@ commande et chaque option, tout est recensé dans le [guide en ligne](https://re
 
 ## Outils
 
-- Quatre outils complètent les CLI de code : Perplexity CLI (recherche
-  web), Google Colab CLI (runtimes CPU, GPU et TPU), Hugging Face CLI (modèles
+- Cinq outils complètent les CLI de code : Perplexity CLI (recherche
+  web), Google Colab CLI (runtimes CPU, GPU et TPU), Firebase CLI (hébergement d'applications web), Hugging Face CLI (modèles
   et jeux de données sur le Hub) et Ollama (modèles locaux et cloud). Les agents
   les lancent depuis leur propre shell.
 - `reevesagents tools` indique lesquels sont installés et si vous êtes connecté
@@ -49,6 +49,11 @@ commande et chaque option, tout est recensé dans le [guide en ligne](https://re
   pour chacun. Ajoutez `--json` pour les scripts.
 - Un agent avec le MCP attaché appelle `list_tools` pour obtenir la même
   liste.
+- Configuration de Firebase, une seule fois : `npm install -g firebase-tools`, puis
+  `firebase login`, puis `firebase init hosting` dans le dossier du projet. Vous pouvez
+  ensuite demander à n'importe quel agent de mettre l'application en ligne, et il vous
+  donne un lien d'aperçu Firebase Hosting. Le lien est public et expire au bout de
+  7 jours avec la commande d'exemple.
 
 ## Installation et vérification
 

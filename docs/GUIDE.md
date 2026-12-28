@@ -11,7 +11,7 @@ that lives in the [online user guide](https://reevesagents.com/docs/).
 - A free, local workspace where your AI coding agents (Claude Code, Codex,
   Hermes, Oh My Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code,
   Letta Code, Mistral Vibe, Grok Build, Kiro CLI, Factory Droid, Qoder CLI,
-  Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, Rovo CLI, and more) work
+  Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, Rovo CLI, Amp, Auggie CLI, and more) work
   side by side on your machine.
 - One agent can create and drive the others through the MCP. For example, a
   Claude Code session can run Codex and Claude Code agents on separate tasks.
@@ -32,19 +32,23 @@ that lives in the [online user guide](https://reevesagents.com/docs/).
 - At least one provider CLI installed and logged in: Claude Code, Codex,
   OpenCode, Hermes, Oh My Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
-  Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI, or
-  Rovo CLI.
+  Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
+  Rovo CLI, Amp, or Auggie CLI.
 
 ## Tools
 
-- Four tools sit next to the coding CLIs: Perplexity CLI (web search),
-  Google Colab CLI (CPU, GPU and TPU runtimes), Hugging Face CLI (models and
-  datasets on the Hub) and Ollama (local and cloud models). Agents run them from
-  their own shell.
+- Five tools sit next to the coding CLIs: Perplexity CLI (web search),
+  Google Colab CLI (CPU, GPU and TPU runtimes), Firebase CLI (web app hosting),
+  Hugging Face CLI (models and datasets on the Hub) and Ollama (local and cloud
+  models). Agents run them from their own shell.
 - `reevesagents tools` shows which of them are installed and whether you are
   signed in (for Ollama: whether the server answers), with a purpose and an
   example command for each. Add `--json` for scripts.
 - An agent with the MCP attached calls `list_tools` to get the same list.
+- Firebase setup, once: `npm install -g firebase-tools`, then `firebase login`, then
+  `firebase init hosting` in the project folder. After that you can ask any agent to
+  put the app online, and it gives you a preview link from Firebase Hosting. The link
+  is public and expires after 7 days with the example command.
 
 ## Install and check
 

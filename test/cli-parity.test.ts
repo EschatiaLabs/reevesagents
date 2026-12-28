@@ -317,6 +317,16 @@ describe('cli parity', () => {
       await expect(runCli(['spawn', 'cc:lead', 'deepseek:x'])).rejects.toThrow()
       expect(listRuns()).toHaveLength(0)
     })
+
+    it('spawns amp and auggie with their documented model and effort flags', async () => {
+      wireTmux()
+      await runCli(['spawn', 'amp:lead:anthropic/claude-opus-5-5', 'auggie:w:sonnet4.6', '--effort', 'high', '--json'])
+      const launches = execFileSync.mock.calls
+        .filter(call => tmuxCmdName(call) === 'new-window')
+        .map(call => tmuxCallArgs(call).flatMap(arg => Array.isArray(arg) ? arg : [String(arg)]).join(' '))
+      expect(launches.some(line => line.includes('amp') && /'?--model'?\s+'?anthropic\/claude-opus-5-5'?/.test(line) && /'?--effort'?\s+'?high'?/.test(line))).toBe(true)
+      expect(launches.some(line => line.includes('auggie') && /'?--thinking'?\s+'?high'?/.test(line) && /'?--model'?\s+'?sonnet4\.6'?/.test(line))).toBe(true)
+    })
   })
 
   describe('add command', () => {
@@ -955,6 +965,29 @@ describe('cli parity', () => {
       expect(withModels).not.toMatch(/^--\s/m)
       expect(withModels.split('\n').some(line => line.startsWith('      '))).toBe(true)
     })
+
+    it('detects amp and auggie binaries and reports their aliases in JSON and text output', async () => {
+      execFileSync.mockImplementation((file: string, args: string[]) => {
+        if ((file === 'which' || file === 'where') && (args[0] === 'amp' || args[0] === 'auggie')) return `/usr/bin/${args[0]}`
+        throw new Error('which: not found')
+      })
+      const { out: json } = await runCli(['providers', '--json'])
+      const providers = JSON.parse(json) as Array<{ id: string; available: boolean; aliases: string[]; models: string[]; supports_effort: boolean }>
+      const amp = providers.find(p => p.id === 'amp')!
+      const auggie = providers.find(p => p.id === 'auggie')!
+      expect(amp).toMatchObject({ available: true, supports_effort: true })
+      expect(amp.aliases).toEqual(expect.arrayContaining(['amp', 'ampcode', 'sourcegraph amp']))
+      expect(amp.models.length).toBeGreaterThan(0)
+      expect(auggie).toMatchObject({ available: true, supports_effort: true })
+      expect(auggie.aliases).toEqual(expect.arrayContaining(['auggie', 'augment', 'augment code']))
+      expect(auggie.models).toEqual([])
+
+      const { out: text } = await runCli(['providers'])
+      const ampLine = text.match(/^ok\s+amp\s.*$/m)![0]
+      expect(ampLine).toMatch(/aliases:.*\bampcode\b/)
+      const auggieLine = text.match(/^ok\s+auggie\s.*$/m)![0]
+      expect(auggieLine).toMatch(/aliases:.*\baugment code\b/)
+    })
   })
 
   describe('tools', () => {
@@ -993,7 +1026,7 @@ describe('cli parity', () => {
 
       const { out } = await runCli(['tools', '--json'])
       const tools = JSON.parse(out) as Array<{ id: string; display_name: string; installed: boolean; state: string; state_means: string; example: string }>
-      expect(tools.map(tool => tool.id)).toEqual(['pplx', 'colab', 'hf', 'ollama'])
+      expect(tools.map(tool => tool.id)).toEqual(['pplx', 'colab', 'firebase', 'hf', 'ollama'])
 
       const hf = tools.find(tool => tool.id === 'hf')!
       expect(hf.display_name).toBe('Hugging Face CLI')

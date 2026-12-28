@@ -58,6 +58,7 @@
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
   <img src="../assets/providers/colab.svg" width="40" height="40" alt="Google Colab" title="Google Colab">
+  <img src="../assets/providers/firebase.svg" width="40" height="40" alt="Firebase" title="Firebase">
   <img src="../assets/providers/hf.svg" width="40" height="40" alt="Hugging Face" title="Hugging Face">
   <img src="../assets/providers/ollama.svg" width="40" height="40" alt="Ollama" title="Ollama">
 </p>
@@ -119,9 +120,9 @@ ReevesAgents 从设计上就是纯本地的。状态是 `~/.reeves` 下的纯 JS
 
 ## 工具
 
-除了编码 CLI，ReevesAgents 还支持四个工具。Perplexity CLI 用于网页搜索，Google Colab CLI 在 CPU、GPU 和 TPU 运行时上运行脚本与笔记本，Hugging Face CLI 下载和上传模型与数据集，并在 Hub 上运行作业，Ollama 在终端里运行本地或云端模型。智能体在自己的 shell 中调用它们。
+除了编码 CLI，ReevesAgents 还支持五个工具。Perplexity CLI 用于网页搜索，Google Colab CLI 在 CPU、GPU 和 TPU 运行时上运行脚本与笔记本，Firebase CLI 把 Web 应用发布上线，Hugging Face CLI 下载和上传模型与数据集，并在 Hub 上运行作业，Ollama 在终端里运行本地或云端模型。智能体在自己的 shell 中调用它们。
 
-`reevesagents tools` 会列出这四个工具，并给出用途、示例命令以及各自的状态：是否已安装、是否已登录（Ollama 则是服务是否可达）。脚本场景可加 `--json`。已附加 MCP 的智能体通过 `list_tools` 获得同一份列表。
+`reevesagents tools` 会列出这五个工具，并给出用途、示例命令以及各自的状态：是否已安装、是否已登录（Ollama 则是服务是否可达）。脚本场景可加 `--json`。已附加 MCP 的智能体通过 `list_tools` 获得同一份列表。
 
 <a id="install"></a>
 <details>
@@ -201,7 +202,7 @@ TUI 和 Web UI 驱动的是同一批本地运行：
 | `doctor` | 检查 Node、tmux、状态和提供方 CLI。 |
 | `web` | 启动只监听回环地址的 Web UI。 |
 | `providers` | 列出提供方 id、别名、模型以及是否可用。 |
-| `tools` | 列出 Perplexity、Google Colab、Hugging Face 和 Ollama，附用途、示例以及安装和登录状态。 |
+| `tools` | 列出 Perplexity、Google Colab、Firebase、Hugging Face 和 Ollama，附用途、示例以及安装和登录状态。 |
 | `approvals` | 列出待处理的审批请求。 |
 | `approve` / `deny` | 处理一条审批请求。 |
 | `hosts` | 显示哪些宿主 CLI 已附加 ReevesAgents。 |

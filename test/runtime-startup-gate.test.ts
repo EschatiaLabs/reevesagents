@@ -6,6 +6,7 @@ import type { Provider, Permissions } from '../src/core/types.js'
 import { PROVIDERS } from '../src/core/providers.js'
 import type { RuntimeDriver } from '../src/core/runtime.js'
 import { readDiagnostics } from '../src/core/diagnostics.js'
+import { readAgent } from '../src/core/runs.js'
 
 let tmpDir: string
 let savedTmux: string | undefined
@@ -251,6 +252,102 @@ describe('startup gate for providers with a blocking dialog (agy)', () => {
     expect(driver.pastedOn).toEqual([BUSY])
     // Polls at 0..20s, one per second: the 20s poll sends the task anyway.
     expect(driver.captures).toBe(21)
+  })
+})
+
+describe('Qwen Code startup input', () => {
+  // Qwen Code 0.32.0 enables bracketed paste while still showing Initializing...
+  // A paste then is discarded. Only the input box echoes the task before Enter.
+  const boot = '>_ Qwen Code (v0.32.0)\n⠋ Initializing...'
+  const hint = '  Type your message or @path/to/file'
+  const pane = (input: string, marker = '*') => [
+    '>_ Qwen Code (v0.32.0)',
+    '  ───────────────────────────────────────────────────────────',
+    `  ${marker} ${input}`,
+    '  ─────────────────────── YOLO mode (shift + tab to cycle) ──',
+    '  ➜ project · qwen3.5:9b',
+  ].join('\n')
+  const idle = pane(hint)
+
+  async function launchQwen(driver: ScreenDriver, task = 'build the thing') {
+    const { startRunWithHead } = await import('../src/core/runtime.js')
+    const { run, agents } = startRunWithHead('opencode', {
+      provider: 'qwen', model: '', working_dir: tmpDir, permissions: 'skip', task,
+    }, { driver, available })
+    return readAgent(run.id, agents[1]!.id)
+  }
+
+  it('waits through identical startup frames and submits only after Qwen echoes the task', async () => {
+    const driver = new ScreenDriver(boot)
+    driver.onCapture = d => {
+      if (d.captures === 3) d.screen = idle
+      if (d.pastedOn.includes(idle)) d.screen = pane('build the thing \u200b')
+    }
+    const worker = await launchQwen(driver)
+
+    expect(driver.pastedOn).toEqual([idle])
+    expect(driver.events).toEqual(['paste', 'key:Enter'])
+    expect(worker.task_status).toBe('working')
+  })
+
+  it('keeps the task queued when a successful tmux paste leaves the prompt empty', async () => {
+    const driver = new ScreenDriver(idle)
+    const worker = await launchQwen(driver)
+
+    expect(worker.task_status).toBe('queued')
+    expect(driver.events).toEqual(['paste'])
+    expect(readDiagnostics().map(entry => entry.event)).toContain('startup-paste-unconfirmed')
+  })
+
+  // Qwen at 80x24 shows the last ten rows with the prompt on the first visible row.
+  const longRows = Array.from({ length: 11 }, (_, i) => `row-${i}-`.padEnd(70, 'x'))
+  const longTask = longRows.join(' ')
+  const visibleTail = longRows.slice(-10).join('\n    ')
+  const bulletRows = [
+    'Please review the code in this folder and do the following things: * read',
+    'the README first and note what is unclear * run the tests and list every',
+    'failure with its cause * write a short summary > keep it under ten lines',
+    '* do not change any files',
+  ]
+
+  it.each([
+    ['wrapped', 'build\nthe thing', 'build the\n    thing \u200b', true],
+    ['wrapped bullet', bulletRows.join(' '), bulletRows.join('\n    '), true],
+    ['wrapped quote', 'build the thing > report', 'build the thing\n    > report', true],
+    ['another draft ending in a bullet', 'run tests', 'other draft\n    * run tests', false],
+    ['scrolled input', longTask, visibleTail, true],
+    ['wrong scrolled input', longTask, visibleTail + '!', false],
+    ['partial input below ten rows', longTask, longRows.slice(-9).join('\n    '), false],
+    ['collapsed', 'x'.repeat(1005), '[Pasted Content 1005 chars] \u200b', true],
+    ['different character count', 'x'.repeat(1005), '[Pasted Content 1006 chars]', false],
+    ['another draft', 'build the thing', 'build the thing later', false],
+  ] as const)('checks the current input before Enter (%s)', async (_name, task, echo, submitted) => {
+    const driver = new ScreenDriver(pane('\x1b[2m' + hint + '\x1b[0m', '>'))
+    driver.onCapture = d => {
+      if (d.pastedOn.length) d.screen = `> ${task}\n${pane(echo, '>')}`
+    }
+    const worker = await launchQwen(driver, task)
+
+    expect(driver.events).toEqual(submitted ? ['paste', 'key:Enter'] : ['paste'])
+    expect(worker.task_status).toBe(submitted ? 'working' : 'queued')
+  })
+
+  it('recognizes a localized empty input', async () => {
+    const driver = new ScreenDriver(pane('  输入您的消息或 @ 文件路径'))
+    driver.onCapture = d => {
+      if (d.pastedOn.length) d.screen = pane('检查项目')
+    }
+    const worker = await launchQwen(driver, '检查项目')
+    expect(driver.events).toEqual(['paste', 'key:Enter'])
+    expect(worker.task_status).toBe('working')
+  })
+
+  it.each([boot, pane('review @path/to/file')])('does not paste on timeout without an empty input (%s)', async screen => {
+    const driver = new ScreenDriver(screen)
+    const worker = await launchQwen(driver)
+
+    expect(driver.events).toEqual([])
+    expect(worker.task_status).toBe('queued')
   })
 })
 

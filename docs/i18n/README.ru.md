@@ -58,6 +58,7 @@
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
   <img src="../assets/providers/colab.svg" width="40" height="40" alt="Google Colab" title="Google Colab">
+  <img src="../assets/providers/firebase.svg" width="40" height="40" alt="Firebase" title="Firebase">
   <img src="../assets/providers/hf.svg" width="40" height="40" alt="Hugging Face" title="Hugging Face">
   <img src="../assets/providers/ollama.svg" width="40" height="40" alt="Ollama" title="Ollama">
 </p>
@@ -134,13 +135,14 @@ JSON в `~/.reeves`, а запускает он те же CLI, которыми 
 
 ## Инструменты
 
-Рядом с CLI для кода работают четыре инструмента. Perplexity CLI ищет в вебе,
+Рядом с CLI для кода работают пять инструментов. Perplexity CLI ищет в вебе,
 Google Colab CLI выполняет скрипты и ноутбуки в средах CPU, GPU и TPU,
+Firebase CLI публикует веб-приложения,
 Hugging Face CLI скачивает и загружает модели и датасеты и запускает задания на
 Hub, а Ollama запускает локальные и облачные модели из терминала. Агенты
 вызывают их из собственной оболочки.
 
-`reevesagents tools` перечисляет эти четыре инструмента с назначением, примером
+`reevesagents tools` перечисляет эти пять инструментов с назначением, примером
 команды и состоянием: установлен ли инструмент и выполнен ли вход (для Ollama:
 отвечает ли сервер). Для скриптов добавьте `--json`. Агент с подключённым MCP
 получает тот же список через `list_tools`.
@@ -225,7 +227,7 @@ TUI и Web UI управляют одними и теми же локальны�
 | `doctor` | Проверить Node, tmux, состояние и CLI провайдеров. |
 | `web` | Запустить Web UI, доступный только через loopback. |
 | `providers` | Показать id провайдеров, алиасы, модели и доступность. |
-| `tools` | Показать Perplexity, Google Colab, Hugging Face и Ollama с назначением, примером и состоянием установки и входа. |
+| `tools` | Показать Perplexity, Google Colab, Firebase, Hugging Face и Ollama с назначением, примером и состоянием установки и входа. |
 | `approvals` | Показать ожидающие запросы на подтверждение. |
 | `approve` / `deny` | Одобрить или отклонить один запрос. |
 | `hosts` | Показать, к каким хост-CLI подключён ReevesAgents. |

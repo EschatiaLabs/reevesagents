@@ -58,6 +58,7 @@
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
   <img src="../assets/providers/colab.svg" width="40" height="40" alt="Google Colab" title="Google Colab">
+  <img src="../assets/providers/firebase.svg" width="40" height="40" alt="Firebase" title="Firebase">
   <img src="../assets/providers/hf.svg" width="40" height="40" alt="Hugging Face" title="Hugging Face">
   <img src="../assets/providers/ollama.svg" width="40" height="40" alt="Ollama" title="Ollama">
 </p>
@@ -132,13 +133,13 @@ CLI التي يشغّلها هي نفسها التي تستخدمها بيدك �
 
 ## الأدوات
 
-تعمل أربع أدوات إلى جانب أدوات CLI للبرمجة. تبحث Perplexity CLI في الويب، وتشغّل
-Google Colab CLI السكربتات والدفاتر على بيئات CPU وGPU وTPU، وتنزّل
+تعمل خمس أدوات إلى جانب أدوات CLI للبرمجة. تبحث Perplexity CLI في الويب، وتشغّل
+Google Colab CLI السكربتات والدفاتر على بيئات CPU وGPU وTPU، وينشر Firebase CLI تطبيقات الويب، وتنزّل
 Hugging Face CLI النماذج ومجموعات البيانات وترفعها وتشغّل المهام على Hub، ويشغّل
 Ollama نماذج محلية أو سحابية من الطرفية. يستدعيها الوكلاء من سطر الأوامر الخاص
 بهم.
 
-يسرد الأمر `reevesagents tools` هذه الأدوات الأربع مع غرض كل منها وأمر نموذجي
+يسرد الأمر `reevesagents tools` هذه الأدوات الخمس مع غرض كل منها وأمر نموذجي
 وحالتها: هل هي مثبّتة وهل سُجّل الدخول إليها (وفي Ollama: هل الخادم متاح). أضف
 `--json` للسكربتات. والوكيل الذي رُبط به MCP يحصل على القائمة نفسها عبر
 `list_tools`.
@@ -222,7 +223,7 @@ reevesagents doctor
 | `doctor` | يفحص Node وtmux والحالة وأدوات CLI للمزوّدين. |
 | `web` | يشغّل Web UI على loopback وحده. |
 | `providers` | يسرد معرّفات المزوّدين وأسماءهم المستعارة ونماذجهم ومدى توفرهم. |
-| `tools` | يسرد Perplexity وGoogle Colab وHugging Face وOllama مع غرض كل أداة ومثالها وحالة التثبيت وتسجيل الدخول. |
+| `tools` | يسرد Perplexity وGoogle Colab وFirebase وHugging Face وOllama مع غرض كل أداة ومثالها وحالة التثبيت وتسجيل الدخول. |
 | `approvals` | يسرد طلبات الموافقة المعلّقة. |
 | `approve` / `deny` | يحسم طلب موافقة واحدًا. |
 | `hosts` | يبيّن أي أدوات CLI المضيفة رُبط بها ReevesAgents. |

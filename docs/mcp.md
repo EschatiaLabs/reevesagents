@@ -84,10 +84,16 @@ own CLI only if you explicitly want that worker to spawn more agents.
   times out, the list is empty for those providers; omit `model` to use the
   provider's default. Codex may refresh catalog metadata on a cold cache;
   this does not submit a model prompt.
-- `list_tools`: list the supported tools (Perplexity CLI, Google Colab CLI, Hugging Face
-  CLI, Ollama) with purpose, example command, and install and sign-in state.
+- `list_tools`: list the supported tools (Perplexity CLI, Google Colab CLI, Firebase
+  CLI, Hugging Face CLI, Ollama) with purpose, example command, and install and sign-in state.
 - `spawn`: start an agent, either in a new run or an existing run. The result always has a top-level
   `agent_id` and `run_id` for the new agent, and leaves out the task text and the inbox.
+  For Qwen Code (`qwen`), ReevesAgents waits up to 20 seconds after the startup delay for
+  an empty input box. It presses Enter and marks the task `working` only after the box shows
+  the pasted task, ten visible rows matching the end of a longer task, or a collapsed paste
+  with the expected character count. Otherwise the task stays `queued`.
+  Use `read` to check the pane before sending anything manually.
+
   Oh My Hermes (`omh`) is an interactive terminal front end, so two fields work differently for it:
   - `task`: a non-empty task is not pasted on startup. It is stored on the agent record with
     `task_status: "queued"` and a note that it needs manual delivery; ReevesAgents schedules no

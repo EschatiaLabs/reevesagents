@@ -58,6 +58,7 @@
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
   <img src="../assets/providers/colab.svg" width="40" height="40" alt="Google Colab" title="Google Colab">
+  <img src="../assets/providers/firebase.svg" width="40" height="40" alt="Firebase" title="Firebase">
   <img src="../assets/providers/hf.svg" width="40" height="40" alt="Hugging Face" title="Hugging Face">
   <img src="../assets/providers/ollama.svg" width="40" height="40" alt="Ollama" title="Ollama">
 </p>
@@ -133,13 +134,13 @@ as CLIs que arranca são as mesmas que já usa à mão.
 
 ## Ferramentas
 
-Quatro ferramentas acompanham as CLIs de programação. O Perplexity CLI pesquisa
+Cinco ferramentas acompanham as CLIs de programação. O Perplexity CLI pesquisa
 na web, o Google Colab CLI executa scripts e notebooks em ambientes de execução
-com CPU, GPU e TPU, o Hugging Face CLI descarrega e envia modelos e conjuntos de dados e lança
+com CPU, GPU e TPU, o Firebase CLI publica aplicações web, o Hugging Face CLI descarrega e envia modelos e conjuntos de dados e lança
 jobs no Hub, e o Ollama executa modelos locais ou na nuvem a partir do terminal.
 Os agentes chamam-nas a partir da sua própria shell.
 
-`reevesagents tools` lista as quatro com a finalidade, um comando de exemplo e o
+`reevesagents tools` lista as cinco com a finalidade, um comando de exemplo e o
 estado: instalada e com sessão iniciada (no Ollama: acessível). Acrescente `--json`
 para scripts. Um agente com o MCP associado obtém a mesma lista com
 `list_tools`.
@@ -224,7 +225,7 @@ Sem argumentos, abre a TUI.
 | `doctor` | Verifica o Node, o tmux, o estado e as CLIs de fornecedor. |
 | `web` | Inicia a Web UI, acessível apenas por loopback. |
 | `providers` | Lista ids de fornecedores, aliases, modelos e disponibilidade. |
-| `tools` | Lista Perplexity, Google Colab, Hugging Face e Ollama com finalidade, exemplo e estado de instalação e de sessão. |
+| `tools` | Lista Perplexity, Google Colab, Firebase, Hugging Face e Ollama com finalidade, exemplo e estado de instalação e de sessão. |
 | `approvals` | Lista os pedidos de aprovação pendentes. |
 | `approve` / `deny` | Resolve um pedido de aprovação. |
 | `hosts` | Mostra que CLIs anfitriãs têm o ReevesAgents associado. |

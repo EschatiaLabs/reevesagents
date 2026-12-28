@@ -21,6 +21,9 @@ export interface PtyRunRecord {
   working_dir: string
   started_at: string
   ended_at: string | null
+  owner_id?: string
+  owner_pid?: number
+  owner_started_at?: string
 }
 
 // <REEVES_WIN_REGISTRY>/runs/<run-id>/agents/<agent-id>.json

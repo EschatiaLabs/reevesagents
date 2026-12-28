@@ -43,7 +43,7 @@ afterAll(() => {
   }
   try {
     const state = JSON.parse(readFileSync(join(tmpHome, 'winmux.json'), 'utf8')) as { pid?: number }
-    for (const name of ['v', 'v2', 'leader', 'smoke']) run(['kill-session', '-t', `=${name}`])
+    for (const name of ['v', 'v2', 'leader', 'smoke', 'paste-on', 'paste-off']) run(['kill-session', '-t', `=${name}`])
     if (state.pid && state.pid !== process.pid) spawnSync('taskkill', ['/PID', String(state.pid), '/T', '/F'], { stdio: 'ignore' })
   } catch { /* nothing left to clean */ }
   rmSync(tmpHome, { recursive: true, force: true })
@@ -85,6 +85,54 @@ d('winmux e2e', () => {
     expect(cli(['delete-buffer', '-b', 'b1']).code).toBe(0)
     void winId
   }, 90_000)
+
+  it('paste-buffer -p brackets only for a pane that enabled bracketed paste', async () => {
+    const script = join(tmpHome, 'paste-probe.cjs')
+    writeFileSync(script, [
+      "const fs = require('node:fs')",
+      'const file = process.argv[2]',
+      "if (process.argv[3] === 'bracketed') process.stdout.write('\\x1b[?2004h')",
+      "process.stdout.write('PASTE_READY\\n')",
+      'process.stdin.setRawMode(true)',
+      "process.stdin.on('data', c => fs.appendFileSync(file, Buffer.from(c).toString('hex')))",
+      'process.stdin.resume()',
+    ].join('\n'))
+    const startPane = (session: string, mode: string, out: string): string => {
+      expect(cli(['new-session', '-d', '-s', session, '-n', 'w0', '-c', tmpHome, `node ${script} ${out} ${mode}`]).code).toBe(0)
+      const paneId = cli(['list-panes', '-t', `=${session}`, '-F', '#{pane_id}']).stdout.trim()
+      expect(captureUntil(paneId, 'PASTE_READY')).toContain('PASTE_READY')
+      return paneId
+    }
+    const waitHex = async (file: string, want: string): Promise<void> => {
+      const deadline = Date.now() + 15_000
+      let got = ''
+      while (Date.now() < deadline) {
+        got = existsSync(file) ? readFileSync(file, 'utf8') : ''
+        if (got === want) return
+        await new Promise(resolve => setTimeout(resolve, 100))
+      }
+      expect(got).toBe(want)
+    }
+    try {
+      // A program that enabled mode 2004 gets the same bracketed paste pasteTextToPane asks for.
+      const on = startPane('paste-on', 'bracketed', join(tmpHome, 'on.hex'))
+      expect(cli(['load-buffer', '-b', 'p1', '-'], { input: 'one\ntwo' }).code).toBe(0)
+      expect(cli(['paste-buffer', '-p', '-b', 'p1', '-t', on]).code).toBe(0)
+      const wrapped = '\x1b[200~one\rtwo\x1b[201~'
+      await waitHex(join(tmpHome, 'on.hex'), Buffer.from(wrapped).toString('hex'))
+      // Without -p, the same pane gets plain text.
+      expect(cli(['load-buffer', '-b', 'p2', '-'], { input: 'plain\npaste' }).code).toBe(0)
+      expect(cli(['paste-buffer', '-b', 'p2', '-t', on]).code).toBe(0)
+      await waitHex(join(tmpHome, 'on.hex'), Buffer.from(wrapped + 'plain\rpaste').toString('hex'))
+      // With -p, a program that never enabled mode 2004 also gets plain text.
+      const off = startPane('paste-off', 'plain', join(tmpHome, 'off.hex'))
+      expect(cli(['load-buffer', '-b', 'p3', '-'], { input: 'off\npane' }).code).toBe(0)
+      expect(cli(['paste-buffer', '-p', '-b', 'p3', '-t', off]).code).toBe(0)
+      await waitHex(join(tmpHome, 'off.hex'), Buffer.from('off\rpane').toString('hex'))
+    } finally {
+      for (const session of ['paste-on', 'paste-off']) cli(['kill-session', '-t', `=${session}`])
+    }
+  }, 60_000)
 
   it('grouped sessions: leader formats as its own group; kill-session keeps shared windows', async () => {
     expect(cli(['new-session', '-d', '-s', 'leader', '-n', 'w0']).code).toBe(0)

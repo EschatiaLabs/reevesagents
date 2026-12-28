@@ -33,6 +33,8 @@ import {
   COPILOT_MODELS, COPILOT_MODEL_SOURCE,
   CURSOR_MODELS, CURSOR_MODEL_SOURCE,
   ROVO_MODELS, ROVO_MODEL_SOURCE,
+  AMP_MODELS, AMP_MODEL_SOURCE,
+  AUGGIE_MODELS, AUGGIE_MODEL_SOURCE,
 } from './model-data.js'
 
 // The user-chosen knobs that shape a launch. The provider is implicit: each entry
@@ -72,8 +74,8 @@ export interface ProviderDef {
   helpArgs?: readonly string[]
   // Absent preserves automatic initial task delivery. Explicit send/key APIs are unaffected.
   initialTaskDelivery?: 'manual'
-  // Startup gate for TUIs that show a blocking dialog before the input box (e.g. a
-  // folder-trust prompt). Absent means the generic "pane looks ready" heuristic.
+  // Startup gate for TUIs with a specific input box or a blocking dialog.
+  // Absent means the generic "pane looks ready" heuristic.
   // readyPattern: the idle input box; the task is sent only once it matches and no
   //   prompt is visible. Set it only when the footer is a reliable idle marker.
   // prompts: dialogs that must be answered first. With autoWhen 'skip' the key is
@@ -82,6 +84,9 @@ export interface ProviderDef {
   //   waits and the user answers the dialog in the pane.
   startup?: {
     readyPattern?: RegExp
+    // Require an empty input before pasting and the task in that input before Enter.
+    // Receives ANSI-stripped rows. A timeout leaves the task queued.
+    inputMatches?: (_pane: string, _task: string) => boolean
     prompts?: readonly { pattern: RegExp; key: string; autoWhen?: 'skip' }[]
   }
 }
@@ -107,6 +112,54 @@ function parseHermesModel(value: string): { provider?: string; model: string } {
   if (!provider || !model || !HERMES_PROVIDER_PREFIXES.has(provider)) return { model: value }
 
   return { provider, model }
+}
+
+// Empty input hints from Qwen Code 0.32.0 locales/*.js (Copyright 2025 Qwen, Apache-2.0).
+// A draft can also mention a file or /usage, so match the complete hint.
+const QWEN_INPUT_HINTS = new Set([
+  'Type your message or @path/to/file', 'Type your request, or /usage',
+  'اكتب رسالتك أو @path/to/file', 'اكتب طلبك، أو \u200e/usage',
+  'Escriviu el vostre missatge o @camí/al/fitxer',
+  'Nachricht eingeben oder @Pfad/zur/Datei',
+  'Escribe tu mensaje o @ruta/al/archivo', 'Escribe tu petición, o /usage',
+  'Tapez votre message ou @chemin/vers/fichier',
+  'メッセージを入力、@パス/ファイルでファイルを添付(D&D対応)',
+  '메시지를 입력하거나 @path/to/file', '요청을 입력하거나 /usage를 입력하세요',
+  'Digite sua mensagem ou @caminho/do/arquivo',
+  'Введите сообщение или @путь/к/файлу', 'Введите запрос или /usage',
+  '输入您的消息或 @ 文件路径', '输入你的请求，或 /usage',
+  '輸入您的消息或 @ 檔案路徑', '輸入你的請求，或 /usage',
+])
+
+// Qwen scrolls the input after ten rows, keeping the prompt on the first visible row.
+const QWEN_INPUT_ROWS = 10
+
+// Qwen enables bracketed paste during "Initializing..." but discards the text.
+// Read the latest prompt (* in YOLO mode, > otherwise).
+function qwenInputMatches(pane: string, task: string): boolean {
+  // tmux preserves the zero-width space Qwen draws at the end of the draft.
+  const rows = pane.replace(/\u200b$/gm, '').split('\n')
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const prompt = /^\s*[*>] (.*)$/.exec(rows[i]!)
+    if (!prompt) continue
+    // A wrapped bullet or quote can look like a prompt. Unless the capture starts
+    // at the prompt, the row above it must be the input box's upper rule.
+    if (i > 0 && !/^\s*─{2,}/.test(rows[i - 1]!)) continue
+    // Wrapped text continues indented, up to the rule below the input box.
+    const lines = [prompt[1]!.trim()]
+    for (const row of rows.slice(i + 1)) {
+      if (!/^\s+[^\s─]/.test(row)) break
+      lines.push(row.trim())
+    }
+    const input = lines.join(' ')
+    if (QWEN_INPUT_HINTS.has(input)) return task === ''
+    if (!task || !input) return false
+    if (input === `[Pasted Content ${[...task].length} chars]`) return true
+    const visible = input.replace(/\s/g, '')
+    const expected = task.replace(/\s/g, '')
+    return lines.length === QWEN_INPUT_ROWS ? expected.endsWith(visible) : expected === visible
+  }
+  return false
 }
 
 // Insertion order here is the canonical provider order used by PROVIDERS and every
@@ -283,6 +336,7 @@ export const PROVIDER_REGISTRY: Record<Provider, ProviderDef> = {
     aliases: ['qwen', 'qwen code', 'qwen-code'],
     models: QWEN_MODELS,
     modelSource: QWEN_MODEL_SOURCE,
+    startup: { inputMatches: qwenInputMatches },
     helpRequirements: [
       { feature: 'model selection', tokens: ['--model'] },
       { feature: 'skip permissions', tokens: ['--approval-mode'] },
@@ -658,6 +712,55 @@ export const PROVIDER_REGISTRY: Record<Provider, ProviderDef> = {
       // is passed (/models in the TUI or agent.modelId in config).
       const args: string[] = ['run']
       if (permissions === 'skip') args.push('--yolo')
+      return args
+    },
+  },
+  amp: {
+    id: 'amp',
+    bin: 'amp',
+    displayName: 'Amp',
+    color: '#f28b5c', // muted Amp orange
+    aliases: ['amp', 'amp cli', 'amp-cli', 'ampcode', 'sourcegraph amp'],
+    models: AMP_MODELS,
+    modelSource: AMP_MODEL_SOURCE,
+    helpRequirements: [
+      { feature: 'model selection', tokens: ['--model'] },
+      { feature: 'reasoning effort', tokens: ['--effort'] },
+    ],
+    supportsEffort: true,
+    buildArgs: ({ model, effort }) => {
+      // Interactive launch. Amp's current default runs tools without approval
+      // prompts, so there is no permission flag to pass for ask or skip.
+      // Amp rejects --effort without --model.
+      const args: string[] = []
+      if (model) {
+        args.push('--model', model)
+        if (effort !== 'default') args.push('--effort', effort)
+      }
+      return args
+    },
+  },
+  auggie: {
+    id: 'auggie',
+    bin: 'auggie',
+    displayName: 'Auggie CLI',
+    color: '#5ec8b8', // muted Augment teal
+    aliases: ['auggie', 'auggie cli', 'auggie-cli', 'augment', 'augment code', 'augmentcode'],
+    models: AUGGIE_MODELS,
+    modelSource: AUGGIE_MODEL_SOURCE,
+    helpRequirements: [
+      { feature: 'model selection', tokens: ['--model'] },
+      { feature: 'reasoning effort', tokens: ['--thinking'] },
+    ],
+    supportsEffort: true,
+    buildArgs: ({ permissions, model, effort }) => {
+      // Auggie has no single allow-everything flag: its tool permissions come
+      // from its own settings or per-tool --permission rules, so ask and skip
+      // add no launch flag. Model and effort are documented launch flags.
+      void permissions
+      const args: string[] = []
+      if (effort !== 'default') args.push('--thinking', effort)
+      if (model) args.push('--model', model)
       return args
     },
   },

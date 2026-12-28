@@ -33,8 +33,9 @@ così un run non fallisce per una CLI mancante; `peek` (sotto) intercetta una fi
 ferma su una schermata di login. `reevesagents doctor --json` restituisce lo stesso risultato
 in JSON leggibile da macchina.
 
-Requisiti: Node 22.12+, tmux 3.0+ e almeno una CLI di provider installata e autenticata.
-macOS, Linux o WSL (Windows nativo non è il target).
+Requisiti: Node 22.12+ e almeno una CLI di provider installata e autenticata.
+Su macOS, Linux e WSL serve anche tmux 3.0+. Windows 10 1809+ nativo usa il
+winmux (ConPTY) integrato, quindi non ha bisogno di tmux.
 
 ## Installa
 
@@ -109,6 +110,8 @@ per un elenco leggibile da macchina). Qualsiasi alias funziona come provider in 
 | `copilot`  | GitHub Copilot CLI | `copilot cli`, `copilot-cli`, `github copilot` |
 | `cursor`   | Cursor CLI         | `cursor cli`, `cursor-cli`, `cursor-agent`     |
 | `rovo`     | Rovo CLI           | `rovo-cli`, `rovo dev`, `rovo-dev`, `rovodev`  |
+| `amp`      | Amp                | `amp cli`, `amp-cli`, `ampcode`, `sourcegraph amp` |
+| `auggie`   | Auggie CLI         | `auggie cli`, `auggie-cli`, `augment`, `augment code`, `augmentcode` |
 
 ## Osserva e sterza gli agenti in esecuzione
 
@@ -200,7 +203,8 @@ Non fare:
 - Non generare un provider assente o senza login; spawn rifiuta il primo, e il secondo lascia
   una finestra parcheggiata su un prompt di login che non farà mai il lavoro.
 - Non eseguire `stop`, `kill` o i comandi `delete` senza `--yes`; sono quelli distruttivi.
-- Non puntare a Windows nativo; lavora dentro WSL con tmux e le CLI installate lì.
+- Non installare tmux su Windows nativo; winmux è incluso con reevesagents.
+  Su WSL, installa tmux e le CLI dentro WSL.
 - Non incollare segreti in un `--prompt` o in un `send`; l'output viene catturato e mostrato
   tramite `peek` e la Web UI.
 

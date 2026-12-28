@@ -21,9 +21,10 @@ Bu rehber sizi temiz bir kurulumdan alıp bir agent'ın diğerlerini sizin yerin
 
 ## Araçlar
 
-- Kodlama CLI'lerinin yanında dört araç bulunur: Perplexity CLI (web araması), Google Colab CLI (CPU, GPU ve TPU çalışma ortamları), Hugging Face CLI (Hub üzerindeki modeller ve veri kümeleri) ve Ollama (yerel ve bulut modelleri). Agent'lar bunları kendi kabuklarından çalıştırır.
+- Kodlama CLI'lerinin yanında beş araç bulunur: Perplexity CLI (web araması), Google Colab CLI (CPU, GPU ve TPU çalışma ortamları), Firebase CLI (web uygulaması barındırma), Hugging Face CLI (Hub üzerindeki modeller ve veri kümeleri) ve Ollama (yerel ve bulut modelleri). Agent'lar bunları kendi kabuklarından çalıştırır.
 - `reevesagents tools` hangilerinin kurulu olduğunu ve giriş yapıp yapmadığınızı (Ollama için: sunucunun yanıt verip vermediğini) her biri için amaç ve örnek komutla gösterir. Script'ler için `--json` ekleyin.
 - MCP'si bağlı bir agent aynı listeyi almak için `list_tools` aracını çağırır.
+- Firebase kurulumu bir kez yapılır: `npm install -g firebase-tools`, ardından `firebase login`, sonra proje klasöründe `firebase init hosting`. Bundan sonra herhangi bir agent'tan uygulamayı yayına almasını isteyebilirsiniz; size Firebase Hosting'den bir önizleme bağlantısı verir. Bağlantı herkese açıktır ve örnek komutla 7 gün sonra sona erer.
 
 ## Kurulum ve kontrol
 

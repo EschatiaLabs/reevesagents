@@ -33,7 +33,7 @@ import type { AuthMode, Effort, Permissions } from '../../core/types.js'
 import { loadConfig, setConfigValues, CONFIG_FIELDS } from '../../core/config.js'
 import { isLanguageCode, LANGUAGE_OPTIONS } from '../../i18n/languages.js'
 import { localeCatalog, translatePhrase } from '../../i18n/catalog.js'
-import { listPresets, savePresetFromRun, deletePreset } from '../../core/store.js'
+import { listPresets, loadPreset, savePresetFromRun, deletePreset } from '../../core/store.js'
 import {
   archiveAndRemoveRun,
   autoCleanupRuns,
@@ -53,6 +53,7 @@ import {
   attach as attachMcpHost,
   detach as detachMcpHost,
   attachAll as attachAllMcpHosts,
+  resolveLaunchCmd,
   verifyServerLaunch,
 } from '../mcp/installer.js'
 import type { ToolSet } from '../mcp/server.js'
@@ -498,7 +499,7 @@ async function attachAllMcpHostsAction(body: Record<string, unknown> = {}): Prom
   const tools = parseMcpToolSet(body.tools)
   const force = body.force === true || body.tools !== undefined
   const results = attachAllMcpHosts(force, tools)
-  const verify = await verifyServerLaunch()
+  const verify = await verifyServerLaunch(resolveLaunchCmd(undefined, tools))
   return { results, hosts: mcpHostStatus(), verify }
 }
 
@@ -542,13 +543,12 @@ function savePresetAction(body: Record<string, unknown>): unknown {
 }
 
 function startPresetAction(name: string): unknown {
-  if (!listPresets().some(preset => preset.name === name)) throw new Error('preset not found')
   const result = startRunFromPreset(name)
   return { run: result.run, agents: result.agents }
 }
 
 function deletePresetAction(name: string): void {
-  if (!listPresets().some(preset => preset.name === name)) throw new Error('preset not found')
+  if (!loadPreset(name)) throw new Error('preset not found')
   deletePreset(name)
 }
 

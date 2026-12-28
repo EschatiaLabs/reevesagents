@@ -21,9 +21,10 @@
 
 ## 工具
 
-- 编码 CLI 之外还有四个工具：Perplexity CLI（网页搜索）、Google Colab CLI（CPU、GPU 和 TPU 运行时）、Hugging Face CLI（Hub 上的模型和数据集）以及 Ollama（本地和云端模型）。智能体在自己的 shell 中运行它们。
+- 编码 CLI 之外还有五个工具：Perplexity CLI（网页搜索）、Google Colab CLI（CPU、GPU 和 TPU 运行时）、Firebase CLI（Web 应用托管）、Hugging Face CLI（Hub 上的模型和数据集）以及 Ollama（本地和云端模型）。智能体在自己的 shell 中运行它们。
 - `reevesagents tools` 显示其中哪些已安装、你是否已登录（Ollama 则是服务是否响应），并为每个工具附上用途和示例命令。脚本场景可加 `--json`。
 - 已附加 MCP 的智能体调用 `list_tools` 就能得到同一份列表。
+- Firebase 只需设置一次：先运行 `npm install -g firebase-tools`，再运行 `firebase login`，然后在项目文件夹中运行 `firebase init hosting`。之后你可以让任意智能体把应用发布上线，它会给你一个 Firebase Hosting 预览链接。该链接是公开的，使用示例命令时 7 天后过期。
 
 ## 安装和检查
 

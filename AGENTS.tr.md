@@ -19,7 +19,7 @@ reevesagents doctor
 
 tmux'u, Node'u, `~/.reeves` durum dizinini ve hangi sağlayıcı CLI'lerinin kurulu ve CLI uyumlu olduğunu raporlar (her CLI'nin `--help` çıktısına bakar). Bir CLI'nin oturum açıp açmadığını test edemez; kurulu ama oturumu kapalı bir CLI buradan yine geçer. Spawn'dan önce çalıştır ki run eksik bir CLI yüzünden başarısız olmasın; login ekranında bekleyen bir pencereyi de `peek` (aşağıda) yakalar. `reevesagents doctor --json` aynı çıktıyı makine tarafından okunabilir JSON olarak döndürür.
 
-Gereksinimler: Node 22.12+, tmux 3.0+ ve kurulu, oturum açılmış en az bir sağlayıcı CLI. macOS, Linux veya WSL (yerel Windows hedef değildir).
+Gereksinimler: Node 22.12+ ve kurulu, oturum açılmış en az bir sağlayıcı CLI. macOS, Linux ve WSL üzerinde tmux 3.0+ de gerekir. Yerel Windows 10 1809+ yerleşik winmux (ConPTY) ile çalışır, bu yüzden tmux gerekmez.
 
 ## Kurulum
 
@@ -79,6 +79,8 @@ Bir çalışma alanını teker teker büyütmek için `reevesagents add <spec...
 | `copilot`  | GitHub Copilot CLI | `copilot cli`, `copilot-cli`, `github copilot` |
 | `cursor`   | Cursor CLI         | `cursor cli`, `cursor-cli`, `cursor-agent`     |
 | `rovo`     | Rovo CLI           | `rovo-cli`, `rovo dev`, `rovo-dev`, `rovodev`  |
+| `amp`      | Amp                | `amp cli`, `amp-cli`, `ampcode`, `sourcegraph amp` |
+| `auggie`   | Auggie CLI         | `auggie cli`, `auggie-cli`, `augment`, `augment code`, `augmentcode` |
 
 ## Çalışan agent'ları izle ve yönlendir
 
@@ -153,7 +155,7 @@ Yapma:
 - `send` deyip çalıştığını varsayma; `key <agent-id> enter` gelene kadar hiçbir şey gönderilmez.
 - Eksik ya da oturum açmamış bir sağlayıcıyı spawn etme; ilkini spawn reddeder, ikincisi ise pencereyi asla işe koyulmayacak bir login isteminde bekletir.
 - `stop`, `kill` veya `delete` komutlarını `--yes` olmadan çalıştırma; yıkıcı olanlar bunlardır.
-- Yerel Windows'u hedefleme; tmux'un ve CLI'lerin kurulu olduğu bir WSL içinde çalış.
+- Yerel Windows üzerinde tmux kurma; winmux reevesagents ile birlikte gelir. WSL altında tmux ve CLI'leri WSL içinde kur.
 - `--prompt`'a veya `send`'e gizli bilgi yapıştırma; çıktı yakalanır ve `peek` ile web UI üzerinden gösterilir.
 
 ## Script yazma notları

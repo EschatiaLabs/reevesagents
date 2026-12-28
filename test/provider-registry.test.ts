@@ -52,7 +52,11 @@ describe('provider registry', () => {
       const def = PROVIDER_REGISTRY[provider]
       const baseArgs = JSON.stringify(def.buildArgs(base))
       const authAffectsArgs = JSON.stringify(def.buildArgs({ ...base, auth_mode: 'api-key' })) !== baseArgs
-      const effortAffectsArgs = JSON.stringify(def.buildArgs({ ...base, effort: 'high' })) !== baseArgs
+      const withModel = { ...base, model: def.models[0] ?? '' }
+      const withModelArgs = JSON.stringify(def.buildArgs(withModel))
+      const effortAffectsArgs =
+        JSON.stringify(def.buildArgs({ ...base, effort: 'high' })) !== baseArgs ||
+        (withModel.model !== '' && JSON.stringify(def.buildArgs({ ...withModel, effort: 'high' })) !== withModelArgs)
       expect(providerSupportsAuthMode(provider), `${provider} supportsAuthMode`).toBe(authAffectsArgs)
       expect(providerSupportsEffort(provider), `${provider} supportsEffort`).toBe(effortAffectsArgs)
     }

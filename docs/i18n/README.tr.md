@@ -58,6 +58,7 @@
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
   <img src="../assets/providers/colab.svg" width="40" height="40" alt="Google Colab" title="Google Colab">
+  <img src="../assets/providers/firebase.svg" width="40" height="40" alt="Firebase" title="Firebase">
   <img src="../assets/providers/hf.svg" width="40" height="40" alt="Hugging Face" title="Hugging Face">
   <img src="../assets/providers/ollama.svg" width="40" height="40" alt="Ollama" title="Ollama">
 </p>
@@ -133,13 +134,13 @@ olarak tutulur ve başlattığı CLI'ler, zaten elle kullandığınız CLI'lerin
 
 ## Araçlar
 
-Kodlama CLI'lerinin yanında dört araç bulunur. Perplexity CLI web'de arama
+Kodlama CLI'lerinin yanında beş araç bulunur. Perplexity CLI web'de arama
 yapar, Google Colab CLI script'leri ve notebook'ları CPU, GPU ve TPU çalışma
-ortamlarında çalıştırır, Hugging Face CLI modelleri ve veri kümelerini indirir,
+ortamlarında çalıştırır, Firebase CLI web uygulamalarını yayına alır, Hugging Face CLI modelleri ve veri kümelerini indirir,
 yükler ve Hub üzerinde iş çalıştırır, Ollama ise yerel ya da bulut modellerini
 terminalden çalıştırır. Agent'lar bunları kendi kabuklarından çağırır.
 
-`reevesagents tools` bu dört aracın her biri için amacı, örnek bir komutu ve
+`reevesagents tools` bu beş aracın her biri için amacı, örnek bir komutu ve
 durumu listeler: kurulu mu, giriş yapılmış mı (Ollama için: erişilebilir mi). Script'ler için
 `--json` ekleyin. MCP'si bağlı bir agent aynı listeyi `list_tools` ile alır.
 
@@ -222,7 +223,7 @@ Argümansız çalıştırıldığında TUI açılır.
 | `doctor` | Node, tmux, durum dizini ve sağlayıcı CLI'lerini kontrol eder. |
 | `web` | Yalnızca loopback üzerinde dinleyen Web UI'yi başlatır. |
 | `providers` | Sağlayıcı id'lerini, takma adları, modelleri ve kullanılabilirliği listeler. |
-| `tools` | Perplexity, Google Colab, Hugging Face ve Ollama'yı amaçları, örnekleri, kurulum ve giriş durumlarıyla listeler. |
+| `tools` | Perplexity, Google Colab, Firebase, Hugging Face ve Ollama'yı amaçları, örnekleri, kurulum ve giriş durumlarıyla listeler. |
 | `approvals` | Bekleyen onay isteklerini listeler. |
 | `approve` / `deny` | Bir onay isteğini sonuçlandırır. |
 | `hosts` | ReevesAgents'ın hangi host CLI'lere bağlı olduğunu gösterir. |

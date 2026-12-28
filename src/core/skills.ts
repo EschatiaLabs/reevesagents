@@ -73,10 +73,14 @@ whether it is installed, and signed in (Ollama: server reachable). They are
 not spawn providers; run them from your own shell. Examples:
    pplx search web "node 24 release date" --limit 3
    colab --auth=oauth2 run job.py
+   firebase hosting:channel:deploy preview --expires 7d
    hf download Qwen/Qwen3-0.6B config.json
    ollama run gemma4:31b-cloud "summarize README.md"
 Ollama cloud models (tagged -cloud or :cloud) run remotely on ollama.com;
 plain model names need a local ollama server.
+The firebase example needs a folder already set up with \`firebase init hosting\`. It
+prints a public link that uses the project's real backend, so deploy only when the
+user asked for it.
 
 ## From a shell
 A host with a shell can drive the same loop with the \`reevesagents\` command, with no MCP

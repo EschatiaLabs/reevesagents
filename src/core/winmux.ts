@@ -60,7 +60,7 @@ const COMMAND_FLAGS: Record<string, CommandFlags> = {
   'switch-client': { bool: [], value: ['t'] },
   'send-keys': { bool: ['l'], value: ['t'] },
   'load-buffer': { bool: [], value: ['b'] },
-  'paste-buffer': { bool: [], value: ['b', 't'] },
+  'paste-buffer': { bool: ['p'], value: ['b', 't'] },
   'delete-buffer': { bool: [], value: ['b'] },
   'capture-pane': { bool: ['p', 'e', 'a', 'J'], value: ['S', 'N', 't'] },
   'attach-session': { bool: [], value: ['t'] },
@@ -141,6 +141,13 @@ export function translateKeys(tokens: string[], literal: boolean): string {
     out += token
   }
   return out
+}
+
+/** `paste-buffer` bytes: newlines become CR, and `-p` brackets them when the pane's program enabled mode 2004. */
+export function pasteBufferData(content: string, bracketed: boolean): string {
+  if (!content) return ''
+  const data = content.replace(/\r?\n/g, '\r')
+  return bracketed ? `\x1b[200~${data}\x1b[201~` : data
 }
 
 // ---------------------------------------------------------------- targets
@@ -338,6 +345,49 @@ export function resolveHome(env: { REEVES_REGISTRY?: string }, homedir: string):
 
 export function nextWindowIndex(windows: WMWindow[]): number {
   return windows.reduce((max, w) => Math.max(max, w.index), -1) + 1
+}
+
+export interface LinkWindowResult {
+  error?: string
+  orphanedPaneId: string | null
+}
+
+function groupMembersOfState(sessions: WMSession[], s: WMSession): WMSession[] {
+  const group = s.group || s.name
+  return sessions.filter(m => m === s || m.name === group || m.group === group)
+}
+
+// Link srcWin into dstSess (and its group members) at idx. With killExisting,
+// remove any window occupying idx first and report its paneId only when no
+// remaining session references that pane.
+export function linkWindowInState(
+  sessions: WMSession[],
+  srcWin: WMWindow,
+  dstSess: WMSession,
+  idx: number,
+  killExisting: boolean,
+  dstTarget: string,
+): LinkWindowResult {
+  const existing = dstSess.windows.find(w => w.index === idx)
+  const members = groupMembersOfState(sessions, dstSess)
+  if (existing) {
+    if (!killExisting) return { error: `create window failed: ${dstTarget}`, orphanedPaneId: null }
+    for (const m of members) {
+      m.windows = m.windows.filter(x => x.id !== existing.id)
+      if (m.currentWindowId === existing.id) m.currentWindowId = m.windows[m.windows.length - 1]?.id ?? ''
+    }
+  }
+  const linked: WMWindow = { ...srcWin, index: idx }
+  for (const m of members) {
+    m.windows.push({ ...linked }) // same paneId, per-session window copy
+    if (!m.currentWindowId) m.currentWindowId = linked.id
+    m.windows.sort((a, b) => a.index - b.index)
+  }
+  const orphanedPaneId =
+    existing && !sessions.some(s => s.windows.some(w => w.paneId === existing.paneId))
+      ? existing.paneId
+      : null
+  return { orphanedPaneId }
 }
 
 // Status line shown while attached, tmux style: '[run] 0:reeves 1:claude*'.

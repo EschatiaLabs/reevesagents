@@ -58,6 +58,7 @@
 <p align="center">
   <img src="../assets/providers/pplx.svg" width="40" height="40" alt="Perplexity" title="Perplexity">
   <img src="../assets/providers/colab.svg" width="40" height="40" alt="Google Colab" title="Google Colab">
+  <img src="../assets/providers/firebase.svg" width="40" height="40" alt="Firebase" title="Firebase">
   <img src="../assets/providers/hf.svg" width="40" height="40" alt="Hugging Face" title="Hugging Face">
   <img src="../assets/providers/ollama.svg" width="40" height="40" alt="Ollama" title="Ollama">
 </p>
@@ -133,13 +134,13 @@ benutzt.
 
 ## Tools
 
-Neben den Coding-CLIs kennt ReevesAgents vier Tools. Perplexity CLI durchsucht
+Neben den Coding-CLIs kennt ReevesAgents fünf Tools. Perplexity CLI durchsucht
 das Web, Google Colab CLI führt Skripte und Notebooks auf CPU-, GPU- und
-TPU-Runtimes aus, Hugging Face CLI lädt Modelle und Datensätze herunter und hoch
+TPU-Runtimes aus, Firebase CLI stellt Web-Apps online, Hugging Face CLI lädt Modelle und Datensätze herunter und hoch
 und startet Jobs auf dem Hub, und Ollama führt lokale oder Cloud-Modelle im
 Terminal aus. Die Agenten rufen sie aus ihrer eigenen Shell auf.
 
-`reevesagents tools` listet die vier mit Zweck, Beispielbefehl und Status auf:
+`reevesagents tools` listet die fünf mit Zweck, Beispielbefehl und Status auf:
 installiert und angemeldet (bei Ollama: erreichbar). Für Skripte gibt es `--json`.
 Ein Agent mit angehängtem MCP bekommt dieselbe Liste über `list_tools`.
 
@@ -223,7 +224,7 @@ Ohne Argumente startet die TUI.
 | `doctor` | Prüft Node, tmux, State und Anbieter-CLIs. |
 | `web` | Startet die Web UI, die nur auf Loopback lauscht. |
 | `providers` | Listet Anbieter-IDs, Aliasse, Modelle und Verfügbarkeit auf. |
-| `tools` | Listet Perplexity, Google Colab, Hugging Face und Ollama mit Zweck, Beispiel sowie Installations- und Anmeldestatus auf. |
+| `tools` | Listet Perplexity, Google Colab, Firebase, Hugging Face und Ollama mit Zweck, Beispiel sowie Installations- und Anmeldestatus auf. |
 | `approvals` | Listet offene Freigabeanfragen auf. |
 | `approve` / `deny` | Entscheidet eine Freigabeanfrage. |
 | `hosts` | Zeigt, an welchen Host-CLIs ReevesAgents hängt. |
