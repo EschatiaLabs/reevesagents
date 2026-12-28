@@ -536,6 +536,7 @@ describe('cli parity', () => {
       { args: ['deny', ''], error: 'an approval id is required' },
       { args: ['add', 'codex', '--run', ''], error: 'a run id is required' },
       { args: ['spawn', 'codex', '--run', ''], error: 'a run id is required' },
+      { args: ['agents', ''], error: 'a run id is required' },
     ])('refuses $args and leaves the only run, agent and approval alone', async ({ args, error }) => {
       wireTmux()
       const { writeRun, writeAgent, listRuns, listAgents } = await import('../src/core/runs.js')

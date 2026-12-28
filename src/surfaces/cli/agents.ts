@@ -285,7 +285,7 @@ export function registerAgents(program: Command): void {
       try {
         const status = opts.status === undefined ? undefined : parseTaskStatus(opts.status)
         const provider = opts.provider === undefined ? undefined : parseProviderOption(opts.provider)
-        const run = runId ? resolveRun(runId) : undefined
+        const run = runId === undefined ? undefined : resolveRun(runId)
         // A shell-only setup has no TUI tick or Web UI server, so without this call the stored
         // attention would never be detected or cleared. MCP `list` does the same.
         sweepAttentionThrottled()
