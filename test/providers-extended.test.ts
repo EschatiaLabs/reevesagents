@@ -385,11 +385,19 @@ describe('buildCommand: extended providers', () => {
         .toEqual(['amp', '--model', 'anthropic/claude-opus-5-5'])
     })
 
-    it('forwards documented effort via --effort only when a model is set', () => {
-      expect(buildCommand({ provider: 'amp', permissions: 'ask', model: '', effort: 'xhigh' })).toEqual(['amp'])
+    it('forwards documented effort via --effort when a model is set', () => {
+      expect(buildCommand({ provider: 'amp', permissions: 'ask', model: 'anthropic/claude-opus-5-5', effort: 'high' }))
+        .toEqual(['amp', '--model', 'anthropic/claude-opus-5-5', '--effort', 'high'])
       expect(buildCommand({ provider: 'amp', permissions: 'ask', model: 'anthropic/claude-opus-5-5', effort: 'xhigh' }))
         .toEqual(['amp', '--model', 'anthropic/claude-opus-5-5', '--effort', 'xhigh'])
       expect(buildCommand({ provider: 'amp', permissions: 'skip', model: '', effort: 'default' })).toEqual(['amp'])
+    })
+
+    it('rejects every non-default effort when no model is set', () => {
+      for (const effort of ['low', 'medium', 'high', 'xhigh', 'max'] as const) {
+        expect(() => buildCommand({ provider: 'amp', permissions: 'ask', model: '', effort }))
+          .toThrow('Amp requires a model when effort is set')
+      }
     })
 
     it('adds no permission flag because Amp runs tools without approval prompts', () => {

@@ -732,6 +732,9 @@ export const PROVIDER_REGISTRY: Record<Provider, ProviderDef> = {
       // Interactive launch. Amp's current default runs tools without approval
       // prompts, so there is no permission flag to pass for ask or skip.
       // Amp rejects --effort without --model.
+      if (!model && effort !== 'default') {
+        throw new Error('Amp requires a model when effort is set')
+      }
       const args: string[] = []
       if (model) {
         args.push('--model', model)

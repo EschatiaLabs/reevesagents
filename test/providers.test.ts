@@ -502,9 +502,10 @@ describe('providers', () => {
   })
 
   describe('amp and auggie', () => {
-    it('Amp forwards model and effort (only when a model is set) and adds no permission flag', () => {
+    it('Amp requires a model for effort, forwards model-plus-effort, and adds no permission flag', () => {
       expect(buildCommand({ provider: 'amp', permissions: 'skip', model: '', effort: 'default' })).toEqual(['amp'])
-      expect(buildCommand({ provider: 'amp', permissions: 'skip', model: '', effort: 'high' })).toEqual(['amp'])
+      expect(() => buildCommand({ provider: 'amp', permissions: 'skip', model: '', effort: 'high' }))
+        .toThrow('Amp requires a model when effort is set')
       expect(buildCommand({ provider: 'amp', permissions: 'skip', model: 'anthropic/claude-opus-5-5', effort: 'high' }))
         .toEqual(['amp', '--model', 'anthropic/claude-opus-5-5', '--effort', 'high'])
       expect(buildCommand({ provider: 'amp', permissions: 'ask', model: 'openai/gpt-6.3-astra', effort: 'xhigh' }))
