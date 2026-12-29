@@ -10,7 +10,7 @@ import { usageText, type UsageHold } from '../../src/core/codex-reserve.js'
 import type { FlowDecision, FlowObservations, FlowState } from '../../src/core/flow.js'
 import { buildWebState, listWebProviders } from '../../src/surfaces/webui/state.js'
 import { PROVIDERS } from '../../src/core/providers.js'
-import { providerColor, providerDisplayName } from '../../src/utils/display.js'
+import { multiplexerText, providerColor, providerDisplayName } from '../../src/utils/display.js'
 import type { AgentRecord, RunRecord } from '../../src/core/types.js'
 
 let tmpDir: string
@@ -142,7 +142,43 @@ describe('buildWebState', () => {
     expect(term.canAttach).toBe(false)
     expect(term.canKill).toBe(false)
     expect(term.canDelete).toBe(false)
-    expect(term.disabledReason).toBe('run tmux session is unavailable')
+    expect(term.disabledReason).toBe(multiplexerText('run tmux session is unavailable'))
+  })
+
+  it('uses winmux wording on native Windows and tmux wording elsewhere for stale runs and missing windows', () => {
+    writeRun(makeRun('stale'))
+    writeAgent(makeAgent('worker', 'stale', { task_status: 'working' }))
+    writeRun(makeRun('live'))
+    writeAgent(makeAgent('nowin', 'live', { tmux_window_id: '' }))
+    writeAgent(makeAgent('headless', 'live', { headless: true, tmux_window_id: '' }))
+
+    const winState = buildWebState({ liveTmuxTarget: run => run.id === 'live', language: 'en', platform: 'win32' })
+    const linuxState = buildWebState({ liveTmuxTarget: run => run.id === 'live', language: 'en', platform: 'linux' })
+
+    expect(winState.runs.find(r => r.id === 'stale')!.terminals[0]!.disabledReason).toBe('run winmux session is unavailable')
+    expect(linuxState.runs.find(r => r.id === 'stale')!.terminals[0]!.disabledReason).toBe('run tmux session is unavailable')
+
+    const winLive = winState.runs.find(r => r.id === 'live')!.terminals
+    const linuxLive = linuxState.runs.find(r => r.id === 'live')!.terminals
+    expect(winLive.find(t => t.id === 'nowin')!.disabledReason).toBe('agent has no winmux window')
+    expect(winLive.find(t => t.id === 'headless')!.disabledReason).toBe('agent has no winmux window')
+    expect(linuxLive.find(t => t.id === 'nowin')!.disabledReason).toBe('agent has no tmux window')
+    expect(linuxLive.find(t => t.id === 'headless')!.disabledReason).toBe('agent has no tmux window')
+  })
+
+  it('translates localized disabled reasons before applying winmux substitution', () => {
+    writeRun(makeRun('stale'))
+    writeAgent(makeAgent('worker', 'stale', { task_status: 'working' }))
+    writeRun(makeRun('live'))
+    writeAgent(makeAgent('nowin', 'live', { tmux_window_id: '' }))
+
+    const trWin = buildWebState({ liveTmuxTarget: run => run.id === 'live', language: 'tr', platform: 'win32' })
+    const trLinux = buildWebState({ liveTmuxTarget: run => run.id === 'live', language: 'tr', platform: 'linux' })
+
+    expect(trWin.runs.find(r => r.id === 'stale')!.terminals[0]!.disabledReason).toBe('run winmux oturumu kullanılamıyor')
+    expect(trWin.runs.find(r => r.id === 'live')!.terminals[0]!.disabledReason).toBe("agent'ın winmux penceresi yok")
+    expect(trLinux.runs.find(r => r.id === 'stale')!.terminals[0]!.disabledReason).toBe('run tmux oturumu kullanılamıyor')
+    expect(trLinux.runs.find(r => r.id === 'live')!.terminals[0]!.disabledReason).toBe("agent'ın tmux penceresi yok")
   })
 
   it('excludes ended run records from active web runs', () => {

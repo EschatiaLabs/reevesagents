@@ -9,6 +9,7 @@ import { archiveAndRemoveRun, listRuns, listRunHistory, writeRun, writeAgent } f
 import { WebSocket } from 'ws'
 import pty from '@lydell/node-pty'
 import * as tmux from '../../src/core/tmux.js'
+import { multiplexerText } from '../../src/utils/display.js'
 import { attachTerminalBridge, resolveTerminalTarget, parseClientFrame } from '../../src/surfaces/webui/bridge.js'
 import type { AgentRecord, RunRecord } from '../../src/core/types.js'
 
@@ -111,13 +112,17 @@ describe('resolveTerminalTarget', () => {
   it('throws when the agent is headless', () => {
     writeRun(makeRun('r1'))
     writeAgent(makeAgent('caller', 'r1', { headless: true, tmux_window_id: '' }))
-    expect(() => resolveTerminalTarget('caller')).toThrow('agent has no tmux window')
+    expect(() => resolveTerminalTarget('caller')).toThrow(multiplexerText('agent has no tmux window'))
+    expect(() => resolveTerminalTarget('caller', 'win32')).toThrow('agent has no winmux window')
+    expect(() => resolveTerminalTarget('caller', 'linux')).toThrow('agent has no tmux window')
   })
 
   it('throws when the agent has no tmux window', () => {
     writeRun(makeRun('r1'))
     writeAgent(makeAgent('nowin', 'r1', { tmux_window_id: '' }))
-    expect(() => resolveTerminalTarget('nowin')).toThrow('agent has no tmux window')
+    expect(() => resolveTerminalTarget('nowin')).toThrow(multiplexerText('agent has no tmux window'))
+    expect(() => resolveTerminalTarget('nowin', 'win32')).toThrow('agent has no winmux window')
+    expect(() => resolveTerminalTarget('nowin', 'linux')).toThrow('agent has no tmux window')
   })
 
 })
@@ -178,6 +183,44 @@ describe('terminal viewer', () => {
     await connect()
     expect(vi.mocked(pty.spawn).mock.calls).toHaveLength(0)
     expect(tmux.killSession).not.toHaveBeenCalled()
+  })
+
+  async function connectForError(id: string, platform: typeof process.platform): Promise<string> {
+    const server = createServer()
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('expected a TCP port')
+    const bridge = attachTerminalBridge(server, () => address.port, { platform })
+    const host = `127.0.0.1:${address.port}`
+    const client = new WebSocket(`ws://${host}/term?id=${encodeURIComponent(id)}`, { origin: `http://${host}` })
+    try {
+      const [raw] = await once(client, 'message')
+      const frame = JSON.parse(String(raw)) as { t: string; m: string }
+      expect(frame.t).toBe('e')
+      return frame.m
+    } finally {
+      client.terminate()
+      await bridge.close()
+      server.close()
+    }
+  }
+
+  it.each([
+    ['win32', 'winmux'],
+    ['linux', 'tmux'],
+  ] as const)('reports unavailable multiplexer and missing window with %s wording', async (platform, mux) => {
+    writeAgent(makeAgent('nowin', 'r1', { tmux_window_id: '' }))
+    expect(await connectForError('nowin', platform)).toBe(`agent has no ${mux} window`)
+
+    vi.mocked(tmux.tmuxAvailable).mockReturnValueOnce(false)
+    expect(await connectForError('worker', platform)).toBe(`${mux} is not available on this host`)
+
+    vi.mocked(tmux.targetExists).mockReturnValueOnce(false)
+    expect(await connectForError('worker', platform)).toBe(`agent window no longer exists (${mux} server may have restarted)`)
+
+    vi.spyOn(tmux, 'execTmux').mockImplementationOnce(() => { throw new Error('attach failed') })
+    expect(await connectForError('worker', platform)).toBe(`could not open a ${mux} view for this agent`)
   })
 })
 
