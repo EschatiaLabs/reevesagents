@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { buildCommand } from '../src/core/providers.js'
 
 describe('buildCommand: extended providers', () => {
@@ -412,6 +413,13 @@ describe('buildCommand: extended providers', () => {
       expect(buildCommand({ provider: 'auggie', permissions: 'ask', model: '', effort: 'high' })).toEqual(['auggie', '--thinking', 'high'])
       expect(buildCommand({ provider: 'auggie', permissions: 'ask', model: '', effort: 'max' })).toEqual(['auggie', '--thinking', 'max'])
       expect(buildCommand({ provider: 'auggie', permissions: 'skip', model: '', effort: 'default' })).toEqual(['auggie'])
+    })
+
+    it('launches max effort the way the README note says', () => {
+      const [bin, ...effortArgs] = buildCommand({ provider: 'auggie', permissions: 'ask', model: '', effort: 'max' })
+      const note = readFileSync('README.md', 'utf-8').split('\n').find(line => line.includes(`\`${bin}\` launches Auggie CLI`))
+      expect(note).toContain(`\`max\` becomes \`${effortArgs.join(' ')}\``)
+      expect(note).not.toContain('xhigh')
     })
 
     it('leaves tool permissions to Auggie: ask and skip add no launch flag', () => {

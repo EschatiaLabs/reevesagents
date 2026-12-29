@@ -246,7 +246,7 @@ Use the id in a spawn spec such as `codex:tests`. Aliases like `claude` work the
 
 <sub>`rovo` launches Rovo CLI (`rovo run`), which replaces Rovo Dev CLI (`acli rovodev run`). A machine with only `acli` shows `rovo` as not installed; install Rovo CLI and sign in to it.</sub>
 
-<sub>`amp` launches Amp (`amp`) interactively and forwards `--model` (a `provider/name` id) and `--effort`. `auggie` launches Auggie CLI (`auggie`) interactively and forwards `--model` and `--thinking` (effort; `max` maps to `xhigh`). Amp runs tools without approval prompts in its default setup, and Auggie has no single skip-permissions flag (tool permissions come from its own settings or per-tool `--permission` rules), so `ask` and `skip` add no launch flag for either.</sub>
+<sub>`amp` launches Amp (`amp`) interactively and forwards `--model` (a `provider/name` id) and `--effort`. `auggie` launches Auggie CLI (`auggie`) interactively and forwards `--model` and `--thinking` (effort; `max` becomes `--thinking max`). Amp runs tools without approval prompts in its default setup, and Auggie has no single skip-permissions flag (tool permissions come from its own settings or per-tool `--permission` rules), so `ask` and `skip` add no launch flag for either.</sub>
 
 <sub>The binary on your PATH matches the id, except `claude` (cc), `kiro-cli` (kiro), `qodercli` (qoder) and `cursor-agent` (cursor). `reevesagents providers` shows which of them it finds, with their aliases and suggested models.</sub>
 
