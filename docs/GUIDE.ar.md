@@ -43,7 +43,7 @@ reevesagents spawn claude-code:lead codex:worker \
   --prompt "Say hello and list the files in this folder."
 ```
 
-- `claude-code:lead` هو القائد، و`codex:worker` عامل. وإن لم يُسمَّ أي وكيل، كان الافتراضي `codex`.
+- `claude-code:lead` هو القائد، و`codex:worker` عامل. وإن لم يُسمَّ أي وكيل، شُغّل أول مزوّد مثبّت بحسب ترتيب السجل، وهو الترتيب الذي يعرضه `reevesagents providers`، وتفشل العملية إن لم يكن أي مزوّد مثبّتًا.
 - يسمّي `--name` التشغيلة، ويحدّد `--cwd` مجلد العمل (الافتراضي مكانك الحالي)، ويُلصق `--prompt` في كل وكيل.
 
 أتفضّل بداية مرئية؟ شغّل `reevesagents` لواجهة TUI أو `reevesagents web` لواجهة Web UI المحلية وأنشئ التشغيلة من هناك.

@@ -43,7 +43,7 @@ reevesagents spawn claude-code:lead codex:worker \
   --prompt "Say hello and list the files in this folder."
 ```
 
-- `claude-code:lead` 是主控，`codex:worker` 是工作者。不指定任何智能体时，运行默认使用 `codex`。
+- `claude-code:lead` 是主控，`codex:worker` 是工作者。不指定任何智能体时，运行会按注册表顺序（即 `reevesagents providers` 列出的顺序）启动第一个已安装的提供方；如果一个都没有安装，则会失败。
 - `--name` 给运行起名，`--cwd` 指定工作目录（默认就是你所在的位置），`--prompt` 会被粘贴进每个智能体。
 
 想要可视化的入口？运行 `reevesagents` 打开 TUI，或者 `reevesagents web` 打开本地 Web UI，在那里把运行建出来。

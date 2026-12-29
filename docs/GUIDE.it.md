@@ -43,7 +43,7 @@ reevesagents spawn claude-code:lead codex:worker \
   --prompt "Say hello and list the files in this folder."
 ```
 
-- `claude-code:lead` è il lead, `codex:worker` è un worker. Senza agenti nominati, il run usa `codex` come default.
+- `claude-code:lead` è il lead, `codex:worker` è un worker. Senza agenti nominati, il run avvia il primo provider installato nell'ordine del registro, lo stesso in cui li elenca `reevesagents providers`, e fallisce se non ne è installato nessuno.
 - `--name` etichetta il run, `--cwd` imposta la cartella di lavoro (di default quella in cui ti trovi) e `--prompt` viene incollato in ogni agente.
 
 Preferisci partire da un'interfaccia? Lancia `reevesagents` per la TUI, oppure `reevesagents web` per la Web UI locale, e crea il run da lì.

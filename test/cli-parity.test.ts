@@ -318,6 +318,30 @@ describe('cli parity', () => {
       expect(listRuns()).toHaveLength(0)
     })
 
+    it('starts the only installed provider when no agent is named, without trying codex', async () => {
+      const { PROVIDER_DEFS } = await import('../src/core/provider-registry.js')
+      wireTmuxWithMissing(PROVIDER_DEFS.filter(def => def.id !== 'kimi').map(def => def.bin))
+      const { listAgents, listRuns } = await import('../src/core/runs.js')
+
+      await runCli(['spawn', '--name', 'solo'])
+
+      expect(listAgents(listRuns()[0]!.id).map(agent => agent.provider)).toEqual(['kimi'])
+      const launches = execFileSync.mock.calls.filter(call => tmuxCmdName(call) === 'new-window')
+      expect(launches).toHaveLength(1)
+      expect(JSON.stringify(launches)).toContain('kimi')
+      expect(JSON.stringify(launches)).not.toContain('codex')
+    })
+
+    it('fails without starting a run when no agent is named and no provider is installed', async () => {
+      const { PROVIDER_DEFS } = await import('../src/core/provider-registry.js')
+      wireTmuxWithMissing(PROVIDER_DEFS.map(def => def.bin))
+      const { listRuns } = await import('../src/core/runs.js')
+      await expect(runCli(['spawn'])).rejects.toMatchObject({
+        message: 'process.exit(1)', cliErr: expect.stringContaining('provider CLI not installed'),
+      })
+      expect(listRuns()).toHaveLength(0)
+    })
+
     it('spawns amp and auggie with their documented model and effort flags', async () => {
       wireTmux()
       await runCli(['spawn', 'amp:lead:anthropic/claude-opus-5-5', 'auggie:w:sonnet4.6', '--effort', 'high', '--json'])

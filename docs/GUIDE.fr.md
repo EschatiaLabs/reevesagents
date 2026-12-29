@@ -78,7 +78,8 @@ reevesagents spawn claude-code:lead codex:worker \
 ```
 
 - `claude-code:lead` est le pilote, `codex:worker` un worker. Sans agent nommé,
-  l'exécution part par défaut sur `codex`.
+  l'exécution lance le premier fournisseur installé dans l'ordre du registre, celui
+  dans lequel `reevesagents providers` les liste, et échoue si aucun n'est installé.
 - `--name` étiquette l'exécution, `--cwd` fixe le dossier de travail (par défaut
   là où vous êtes), et `--prompt` est collé dans chaque agent.
 

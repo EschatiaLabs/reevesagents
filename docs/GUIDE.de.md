@@ -76,7 +76,9 @@ reevesagents spawn claude-code:lead codex:worker \
 ```
 
 - `claude-code:lead` ist der Lead, `codex:worker` ein Worker. Ohne benannten Agenten
-  fällt der Durchlauf auf `codex` zurück.
+  startet der Durchlauf den ersten installierten Provider in der Reihenfolge der
+  Registry, also so, wie `reevesagents providers` sie auflistet, und schlägt fehl,
+  wenn keiner installiert ist.
 - `--name` benennt den Durchlauf, `--cwd` setzt den Arbeitsordner (Standard: dort, wo du
   gerade bist), und `--prompt` wird in jeden Agenten eingefügt.
 

@@ -76,7 +76,9 @@ reevesagents spawn claude-code:lead codex:worker \
 ```
 
 - `claude-code:lead` es el principal, `codex:worker` es un trabajador. Si no
-  nombras ningún agente, el run usa `codex` por defecto.
+  nombras ningún agente, el run inicia el primer proveedor instalado según el orden
+  del registro, el mismo en que los lista `reevesagents providers`, y falla si no hay
+  ninguno instalado.
 - `--name` etiqueta el run, `--cwd` establece la carpeta de trabajo (por defecto
   donde estás), y `--prompt` se pega en cada agente.
 

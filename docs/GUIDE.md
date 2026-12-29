@@ -71,7 +71,8 @@ reevesagents spawn claude-code:lead codex:worker \
 ```
 
 - `claude-code:lead` is the lead, `codex:worker` is a worker. With no agent
-  named, the run defaults to `codex`.
+  named, the run starts the first installed provider in registry order, the order
+  `reevesagents providers` lists them in, and fails when none is installed.
 - `--name` labels the run, `--cwd` sets the working folder (defaults to where you
   are), and `--prompt` is pasted into each agent.
 

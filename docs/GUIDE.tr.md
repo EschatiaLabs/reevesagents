@@ -43,7 +43,7 @@ reevesagents spawn claude-code:lead codex:worker \
   --prompt "Say hello and list the files in this folder."
 ```
 
-- `claude-code:lead` burada lead, `codex:worker` ise worker. Hiç agent yazmazsanız run varsayılan olarak `codex` ile açılır.
+- `claude-code:lead` burada lead, `codex:worker` ise worker. Hiç agent yazmazsanız run, kayıt sırasındaki ilk kurulu sağlayıcıyı başlatır (`reevesagents providers` da onları bu sırayla listeler) ve hiçbiri kurulu değilse hata verir.
 - `--name` run'a etiketini verir, `--cwd` çalışma klasörünü seçer (varsayılanı o an bulunduğunuz yer), `--prompt` ise her agent'a yapıştırılır.
 
 Görsel başlamayı tercih ederseniz TUI için `reevesagents`, yerel Web UI için `reevesagents web` çalıştırın ve run'ı oradan oluşturun.
