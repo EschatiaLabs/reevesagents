@@ -57,8 +57,8 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
-`send_text`, `send_key`, `list`, `kill` and `stop` (4,514 characters of
-definitions instead of 20,916). The default is the full list, so nothing changes
+`send_text`, `send_key`, `list`, `kill` and `stop` (4,522 characters of
+definitions instead of 20,934). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
@@ -179,7 +179,7 @@ A flow attaches the dev -> review -> fix pipeline to one run: the dev commits, a
 reviewer answers with a verdict, the engine sends the findings back or queues the
 next block.
 
-### `flow_start { run_id, dev, review, repo?, max_rounds?, review_timeout_sec?, review_prompt_template?, replace? }`
+### `flow_start { run_id, dev, review, repo?, max_rounds?, review_timeout_sec?, review_prompt_template?, dev_timeout_sec?, dev_stall_max_attempts?, replace? }`
 
 Attaches a pipeline to a run that already exists. This is the only way to create a
 flow: `flow_status` and `flow_add_spec` both need a flow file, and neither of them
@@ -201,6 +201,10 @@ creates one.
   review prompt, so the verdict, evidence and notes-file instructions always follow.
   Status answers carry only `review_prompt_template: { length, has_head, has_commits }`
   (or `null`), never the text.
+- `dev_timeout_sec`: seconds an idle dev may hold a plan item before the engine re-nudges it
+  (default `900`).
+- `dev_stall_max_attempts`: how many re-nudges an idle plan item gets before it escalates to a
+  human (default `2`).
 - Writes one file and sends nothing. Nothing in this server ticks a flow.
 
 ### `flow_status { run_id }`
@@ -214,8 +218,12 @@ What the fields mean when you are deciding whether to wait or to act:
 - `state`: `idle` (waiting for the dev's next commit), `reviewing` (a review was
   requested), `fixing` (a fix round was handed to the dev), `escalated` (the round
   budget is spent — a human has to decide), `done` (accepted, nothing queued).
-- `rounds` / `max_rounds`: the fix budget, cumulative for the whole flow and not
-  reset by a new commit.
+- `rounds` / `max_rounds`: the fix budget. Without a plan, `max_rounds` is
+  cumulative for the whole flow and is not reset by a new commit. With a plan
+  imported (`flow_plan_import`), `max_rounds` applies **per item** and resets
+  for each new item, while `max_total_rounds` is the separate flow-wide fuse
+  (by default four times `max_rounds`, capped at 100); spending it escalates
+  the whole flow.
 - `claim.head`: the commit the current review or fix is about. A verdict always
   belongs to this commit; a newer HEAD means the flow will re-request a review
   instead of applying an older answer.
