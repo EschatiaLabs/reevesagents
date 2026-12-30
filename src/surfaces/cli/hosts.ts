@@ -34,10 +34,11 @@ export function registerAttach(program: Command): void {
     .action(async (cli: string | undefined, opts: { force?: boolean; tools?: ToolSet; json?: boolean }) => {
       try {
         const results = cli ? [attach(cli, opts.force, opts.tools)] : attachAll(opts.force, opts.tools)
+        const hasFailure = results.some(result => !result.ok)
         if (opts.json) {
           const verify = results.some(result => result.ok) ? await verifyServerLaunch(resolveLaunchCmd(undefined, opts.tools)) : null
           console.log(JSON.stringify({ results, verify }, null, 2))
-          if (!verify?.ok) process.exitCode = 1
+          if (hasFailure || !verify?.ok) process.exitCode = 1
           return
         }
         if (results.length === 0) {
@@ -62,6 +63,7 @@ export function registerAttach(program: Command): void {
             console.log('a host CLI will hit the same error. check that reevesagents is installed and re-run attach.')
             process.exitCode = 1
           }
+          if (hasFailure) process.exitCode = 1
         } else {
           process.exitCode = 1
         }
