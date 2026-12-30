@@ -179,7 +179,7 @@ A flow attaches the dev -> review -> fix pipeline to one run: the dev commits, a
 reviewer answers with a verdict, the engine sends the findings back or queues the
 next block.
 
-### `flow_start { run_id, dev, review, repo?, max_rounds?, review_timeout_sec?, review_prompt_template?, replace? }`
+### `flow_start { run_id, dev, review, repo?, max_rounds?, review_timeout_sec?, review_prompt_template?, dev_timeout_sec?, dev_stall_max_attempts?, replace? }`
 
 Attaches a pipeline to a run that already exists. This is the only way to create a
 flow: `flow_status` and `flow_add_spec` both need a flow file, and neither of them
@@ -201,6 +201,11 @@ creates one.
   review prompt, so the verdict, evidence and notes-file instructions always follow.
   Status answers carry only `review_prompt_template: { length, has_head, has_commits }`
   (or `null`), never the text.
+- `dev_timeout_sec` (default 900): how many seconds a plan item may stay with the dev
+  without a new commit. After that, a tick that finds the dev idle and the worktree
+  clean tells the dev to continue the item, and the wait starts again.
+- `dev_stall_max_attempts` (default 2): how many of these retries one plan item gets. If
+  the dev is still idle when the wait after the last retry ends, the flow escalates.
 - Writes one file and sends nothing. Nothing in this server ticks a flow.
 
 ### `flow_status { run_id }`
@@ -214,8 +219,14 @@ What the fields mean when you are deciding whether to wait or to act:
 - `state`: `idle` (waiting for the dev's next commit), `reviewing` (a review was
   requested), `fixing` (a fix round was handed to the dev), `escalated` (the round
   budget is spent — a human has to decide), `done` (accepted, nothing queued).
-- `rounds` / `max_rounds`: the fix budget, cumulative for the whole flow and not
-  reset by a new commit.
+- `rounds` / `max_rounds`: the fix budget. `rounds` always counts the whole flow and is
+  not reset by a new commit; what `max_rounds` limits depends on the plan:
+  - Without a plan, it is the budget of the whole flow, which escalates when another
+    round is needed and none is left.
+  - With a plan, it is the budget of one item. An item that needs more is blocked until
+    a human decides; `flow_plan` shows the rounds of each item. The whole flow is limited
+    by `max_total_rounds` (default `4 × max_rounds`, at most 100) and escalates when that
+    is spent. This answer does not include `max_total_rounds`.
 - `claim.head`: the commit the current review or fix is about. A verdict always
   belongs to this commit; a newer HEAD means the flow will re-request a review
   instead of applying an older answer.
