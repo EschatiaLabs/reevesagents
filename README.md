@@ -17,7 +17,7 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3b82f6?style=flat-square"></a>
   <a href="https://github.com/EschatiaLabs/reevesagents/actions/workflows/test.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/EschatiaLabs/reevesagents/test.yml?branch=master&style=flat-square&label=CI"></a>
   <img alt="Node.js 22.12 or newer and tmux" src="https://img.shields.io/badge/Node.js%2022.12%2B%20and%20tmux-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white">
-  <img alt="27 supported coding CLIs" src="https://img.shields.io/badge/CLIs-27%20supported-1A202C?style=flat-square">
+  <img alt="29 supported coding CLIs" src="https://img.shields.io/badge/CLIs-29%20supported-1A202C?style=flat-square">
   <a href="https://github.com/EschatiaLabs/reevesagents"><img alt="GitHub stars" src="https://img.shields.io/github/stars/EschatiaLabs/reevesagents?style=flat-square&logo=github&color=8A6D3B"></a>
   <a href="https://github.com/EschatiaLabs/reevesagents/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22"><img alt="Good first issues" src="https://img.shields.io/github/issues/EschatiaLabs/reevesagents/good%20first%20issue?style=flat-square&label=good%20first%20issues&color=006D77"></a>
   <a href="https://github.com/EschatiaLabs/reevesagents/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22"><img alt="Help wanted issues" src="https://img.shields.io/github/issues/EschatiaLabs/reevesagents/help%20wanted?style=flat-square&label=help%20wanted&color=1A202C"></a>
