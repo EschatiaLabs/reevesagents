@@ -143,7 +143,7 @@ const CODEX_PROMPT_HINT = /Press enter to confirm or esc to cancel/i
 // The caret follows the selection, so it lands on whichever option the operator is on: keying it
 // to option 1 cleared the badge as soon as somebody pressed Down while still blocked.
 const CODEX_SELECTED_OPTION = /^\s*[›>]\s*\d+\.\s+\S/
-const CODEX_OPTION = /^\s*\d+\.\s+\S/
+const UNSELECTED_OPTION = /^\s*\d+\.\s+\S/
 
 // The index of the last line matching `pattern` before `limit` (exclusive), or -1. A capture keeps
 // the previous, already answered prompt, so "the first question in the tail" is the wrong one.
@@ -167,7 +167,7 @@ export function detectCodexAttention(paneText: string): DetectedAttention | null
   const trimmed = tail.map(line => line.trim())
 
   const isChoiceList = trimmed.some(line => CODEX_SELECTED_OPTION.test(line))
-    && trimmed.some(line => CODEX_OPTION.test(line))
+    && trimmed.some(line => UNSELECTED_OPTION.test(line))
     && CODEX_PROMPT_HINT.test(text)
   // The choice list is the marker, the question line is not: Codex leaves the question in the
   // scrollback after the prompt is answered, so keying on it kept a badge on an idle pane.
@@ -187,6 +187,32 @@ export function detectCodexAttention(paneText: string): DetectedAttention | null
   const reason = prompt.find(line => line.startsWith('Reason:'))
   const detail = command ?? reason ?? 'codex is waiting for command approval'
   return { reason: 'approval', detail: sanitizeDetail(detail) }
+}
+
+// Claude Code frames the command with dashed rules below a solid divider. The
+// Esc hint stays at the bottom even when moving the selection hides other hints.
+const CC_COMMAND_RULE = /^╌{3,}$/
+const CC_SELECTED_OPTION = /^❯\s*\d+\.\s+\S/
+
+export function detectClaudeCodeAttention(paneText: string): DetectedAttention | null {
+  const tail = stripAnsi(paneText).trimEnd().split('\n').slice(-SCAN_LINES).map(line => line.trim())
+  if (tail.at(-2) !== '' || !/^Esc\b/.test(tail.at(-1) ?? '')) return null
+
+  // Only the last dialog can still be open. Never borrow a command or selection
+  // from scrollback when the current dialog is incomplete.
+  const divider = lastIndexOfLine(tail, /^─{3,}$/)
+  if (divider === -1) return null
+  const dialog = tail.slice(divider + 1)
+  const end = lastIndexOfLine(dialog, CC_COMMAND_RULE)
+  const start = lastIndexOfLine(dialog, CC_COMMAND_RULE, end)
+  if (start === -1) return null
+
+  const choices = dialog.slice(end + 1)
+  if (!choices.some(line => CC_SELECTED_OPTION.test(line))
+    || !choices.some(line => UNSELECTED_OPTION.test(line))) return null
+
+  const command = dialog.slice(start + 1, end).find(Boolean)
+  return command ? { reason: 'approval', detail: sanitizeDetail(command) } : null
 }
 
 // OpenCode: "△ Permission required" with a kind line and a button row ("Allow once
@@ -228,6 +254,7 @@ export function detectOpencodeAttention(paneText: string): DetectedAttention | n
 const DETECTORS: Partial<Record<Provider, AttentionDetector>> = {
   hermes: detectHermesAttention,
   codex: detectCodexAttention,
+  cc: detectClaudeCodeAttention,
   opencode: detectOpencodeAttention,
 }
 
