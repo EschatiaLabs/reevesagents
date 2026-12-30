@@ -73,6 +73,11 @@ describe('i18n language catalog', () => {
     expect(translatePhrase('fr', 'custom-run-name')).toBe('custom-run-name')
   })
 
+  it('inserts placeholder values literally, without $-pattern expansion', () => {
+    expect(translate('en', 'history.movedToast', { name: '$&' })).toContain('$&')
+    expect(translate('en', 'history.movedToast', { name: 'a$$b' })).toContain('a$$b')
+  })
+
   it('translates new web lifecycle labels', () => {
     expect(translate('tr', 'web.statusEnded')).toBe('bitti')
     expect(translate('de', 'web.useProvider', { name: 'Codex' })).toBe('Codex verwenden')
