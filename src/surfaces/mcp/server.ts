@@ -11,7 +11,8 @@
 // together.
 //
 // The flow tools are deliberate and explicit: `flow_start` attaches a pipeline to a run,
-// `flow_status` describes it, `flow_add_spec` queues a block, `flow_control` pauses, resumes, stops, queues
+// `flow_status` describes it, `flow_notes` reads a review round, `flow_add_spec` queues a block,
+// `flow_control` pauses, resumes, stops, queues
 // or drops a block the engine never sent, and `flow_step` runs **one** engine step when the host asks for it. Nothing here starts
 // a timer or a loop of its own, so the server keeps its "no implicit loops" contract: the flow
 // engine owns the loop, and a step is a call the host makes. `flow_step` sends at most one guarded
@@ -51,6 +52,7 @@ import { queueSpecFile } from '../../core/flow-queue.js'
 import { startFlow } from '../../core/flow-start.js'
 import { addFlowSpecs, dropFlowSpec, pauseFlow, releaseRound, resumeFlow, stopFlow } from '../../core/flow-control.js'
 import { stepFlow } from '../../core/flow-runner.js'
+import { findingsText, newestNotesHead, readNotesRound, validateNotesText } from '../../core/flow-notes.js'
 import { ackFlowIncident, claimFlowIncident, flowIncidentAgeMs, listFlowIncidents, resolveFlowIncident } from '../../core/flow-incidents.js'
 import {
   createPlan, ensurePlanSummary, importInto, mutatePlan, planExists, planItemView, planPath, readPlan,
@@ -869,7 +871,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'flow_status',
-    description: 'Read the dev -> review -> fix pipeline attached to one run: its state, the round budget, the commit under review, the last verdict, the review deadline and the last decision. Read-only: it does not tick the flow and sends nothing to an agent.',
+    description: 'Read flow state, round budget, commit, verdict, deadline and last decision without ticking or sending.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -883,8 +885,47 @@ const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: 'flow_notes',
+    description: 'Read a published review verdict, counts and redacted findings. Defaults to the latest notes. Read-only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        run_id: { type: 'string', description: 'Run id, or a unique prefix.' },
+        head: { type: 'string', description: 'Commit id with notes.' },
+        round: { type: 'integer', minimum: 1, description: 'Round on that commit.' },
+      },
+      required: ['run_id'],
+    },
+    handler: (a) => {
+      const runId = resolveFlowRunId(asString(a.run_id))
+      const round = asPositiveIntField(a.round, 'round')
+      const head = a.head === undefined ? newestNotesHead(runId) : asString(a.head).trim()
+      if (head === null) throw new Error(`no notes for ${runId} yet`)
+      if (!head) throw new Error('head must be a commit id')
+      const found = readNotesRound(runId, { head, round })
+      if (!found.ok) {
+        if (found.rounds?.length) {
+          throw new Error(`no notes for round ${found.round} of ${head} (rounds: ${found.rounds.join(', ')})`)
+        }
+        const heads = found.heads?.length ? ` (heads with notes: ${found.heads.join(', ')})` : ''
+        throw new Error(`no notes for ${runId} at ${head}${heads}`)
+      }
+      const notes = found.round
+      const { verdict } = validateNotesText(notes.text)
+      return ok({
+        run_id: runId,
+        head: notes.head,
+        round: notes.round,
+        ref: notes.ref,
+        verdict,
+        counts: notes.counts,
+        findings: findingsText(notes.text),
+      })
+    },
+  },
+  {
     name: 'flow_incidents',
-    description: 'List and route durable flow incidents. `claim` assigns responsibility to the orchestrator, `ack` records that the orchestrator has taken responsibility without resolving the incident, and `resolve` requires a note. No action sends text or keys to an agent pane.',
+    description: 'List durable incidents, claim for the orchestrator, acknowledge without resolving, or resolve with a note. Sends nothing to panes.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -912,7 +953,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'flow_add_spec',
-    description: 'Queue a block spec file on the flow of one run: the next block the dev will receive. The file must already exist; a relative path resolves inside the flow project directory and may not leave it, an absolute path is taken as written. Refuses an unreadable or empty file, a spec without requirements or checks, and a block id already queued or dispatched. Queueing dispatches nothing.',
+    description: 'Queue a spec without dispatch. Relative paths stay inside the project, absolute paths are literal. Rejects unreadable or empty files, missing requirements or checks, and queued or dispatched ids.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -945,7 +986,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'flow_plan',
-    description: 'Read the plan imported from the project document: progress, the items that wait for a human, the next item, and — with `item_id` — one item with the commit that closed it, its rounds and its brief. Read-only: it imports nothing and ticks nothing. Answers `{error}` when no plan was imported for the run.',
+    description: 'Read imported plan progress and items awaiting a human. Include `item_id` for its closing commit, rounds and brief. No import or tick. Errors if no plan exists.',
     inputSchema: {
       type: 'object',
       properties: {
