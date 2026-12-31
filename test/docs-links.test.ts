@@ -66,4 +66,29 @@ describe('README supported CLI count', () => {
     const rows = section!.split('\n').filter(line => /^\|[^|]+\| `[^`]+` \|/.test(line))
     expect(rows).toHaveLength(PROVIDERS.length)
   })
+
+  it('tagline provider count matches the registry across English and translated READMEs', () => {
+    const namedClis = ['Claude Code', 'Codex', 'Kimi', 'OpenCode', 'Hermes']
+    const expectedOther = PROVIDERS.length - namedClis.length
+    const files = [
+      'README.md',
+      'docs/i18n/README.ar.md',
+      'docs/i18n/README.de.md',
+      'docs/i18n/README.es.md',
+      'docs/i18n/README.fr.md',
+      'docs/i18n/README.it.md',
+      'docs/i18n/README.pt.md',
+      'docs/i18n/README.ru.md',
+      'docs/i18n/README.tr.md',
+      'docs/i18n/README.zh-Hans.md',
+    ]
+    for (const file of files) {
+      const content = readFileSync(file, 'utf-8')
+      const line = content.split('\n').find(l => namedClis.every(name => l.includes(name)) && /MCP/.test(l))
+      expect(line, `${file} should contain the provider tagline`).toBeDefined()
+      const match = line!.match(/\b(\d+)\b/)
+      expect(match, `${file} tagline should include the remaining-provider count`).not.toBeNull()
+      expect(Number(match![1]), `${file} tagline count`).toBe(expectedOther)
+    }
+  })
 })

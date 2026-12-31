@@ -8,7 +8,7 @@
 <h1 align="center">#1 Free and open source project to run AI from other AI</h1>
 
 <p align="center">
-  Run Claude Code, Codex, Kimi, OpenCode, Hermes and 22 other coding agents from each other from MCP.<br>
+  Run Claude Code, Codex, Kimi, OpenCode, Hermes and 24 other coding agents from each other from MCP.<br>
   <b>Or side by side, from the CLI, TUI, Web UI or MCP.</b>
 </p>
 

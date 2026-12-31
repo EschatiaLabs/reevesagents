@@ -3,7 +3,7 @@
 <h1 align="center">Bir yapay zekâdan diğerini çalıştıran #1 ücretsiz ve açık kaynak proje</h1>
 
 <p align="center">
-  Claude Code, Codex, Kimi, OpenCode, Hermes ve 22 kodlama agent'ı daha MCP ile birbirini çalıştırabilir.<br>
+  Claude Code, Codex, Kimi, OpenCode, Hermes ve 24 kodlama agent'ı daha MCP ile birbirini çalıştırabilir.<br>
   <b>İsterseniz hepsini CLI, TUI, Web UI veya MCP üzerinden yan yana çalıştırın.</b>
 </p>
 

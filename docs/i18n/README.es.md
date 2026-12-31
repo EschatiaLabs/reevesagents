@@ -3,7 +3,7 @@
 <h1 align="center">El proyecto #1 gratuito y de código abierto para ejecutar una IA desde otra</h1>
 
 <p align="center">
-  Haz que Claude Code, Codex, Kimi, OpenCode, Hermes y otros 22 agentes de programación se ejecuten unos a otros mediante MCP.<br>
+  Haz que Claude Code, Codex, Kimi, OpenCode, Hermes y otros 24 agentes de programación se ejecuten unos a otros mediante MCP.<br>
   <b>O ejecútalos en paralelo desde la CLI, la TUI, la Web UI o MCP.</b>
 </p>
 

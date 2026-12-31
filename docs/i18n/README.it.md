@@ -3,7 +3,7 @@
 <h1 align="center">Il progetto #1 gratuito e open source per eseguire un'AI tramite un'altra AI</h1>
 
 <p align="center">
-  Claude Code, Codex, Kimi, OpenCode, Hermes e altri 22 agent di coding possono avviarsi a vicenda tramite MCP.<br>
+  Claude Code, Codex, Kimi, OpenCode, Hermes e altri 24 agent di coding possono avviarsi a vicenda tramite MCP.<br>
   <b>Oppure eseguili fianco a fianco da CLI, TUI, Web UI o MCP.</b>
 </p>
 
