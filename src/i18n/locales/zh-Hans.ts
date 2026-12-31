@@ -538,6 +538,7 @@ export const zhHans = {
     'Ink TUI, Web UI, and agent run CLI': 'Ink TUI、Web UI 和智能体运行 CLI',
     'Install at least one supported provider CLI and make sure it is on PATH.': '至少安装一个受支持的服务商 CLI，并确保它在 PATH 中。',
     'Install tmux and make sure it is on PATH.': '安装 tmux 并确保它在 PATH 中。',
+    'Reinstall reevesagents so the optional @lydell/node-pty and @xterm/headless packages install.': '重新安装 reevesagents，以便同时安装可选包 @lydell/node-pty 和 @xterm/headless。',
     'Interface': '界面',
     'Last seen': '最后活跃',
     'License': '许可证',

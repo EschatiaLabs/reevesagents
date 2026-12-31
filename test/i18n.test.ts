@@ -39,6 +39,22 @@ describe('i18n language catalog', () => {
     }
   })
 
+  it('translates every Doctor fix hint in every non-English locale', () => {
+    const hints = [
+      'Install tmux and make sure it is on PATH.',
+      'Reinstall reevesagents so the optional @lydell/node-pty and @xterm/headless packages install.',
+      'Install at least one supported provider CLI and make sure it is on PATH.',
+      'Fix directory permissions or set REEVES_REGISTRY to a writable path.',
+    ]
+    for (const { code } of LANGUAGE_OPTIONS.filter(option => option.code !== 'en')) {
+      for (const hint of hints) {
+        const translated = translatePhrase(code, hint)
+        expect(translated, `${code} is missing "${hint}"`).toBeTruthy()
+        expect(translated, `${code} still shows "${hint}" in English`).not.toBe(hint)
+      }
+    }
+  })
+
   it('includes the requested languages in first-run order', () => {
     expect(LANGUAGE_OPTIONS.map(option => option.code)).toEqual([
       'en',
