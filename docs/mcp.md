@@ -58,7 +58,7 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
 `send_text`, `send_key`, `list`, `kill` and `stop` (4,544 characters of
-definitions instead of 20,946). The default is the full list, so nothing changes
+definitions instead of 21,111). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
@@ -181,7 +181,7 @@ A flow attaches the dev -> review -> fix pipeline to one run: the dev commits, a
 reviewer answers with a verdict, the engine sends the findings back or queues the
 next block.
 
-### `flow_start { run_id, dev, review, repo?, max_rounds?, review_timeout_sec?, review_prompt_template?, dev_timeout_sec?, dev_stall_max_attempts?, replace? }`
+### `flow_start { run_id, dev, review, repo?, max_rounds?, review_timeout_sec?, review_prompt_template?, dev_timeout_sec?, dev_stall_max_attempts?, specs?, replace? }`
 
 Attaches a pipeline to a run that already exists. This is the only way to create a
 flow: `flow_status` and `flow_add_spec` both need a flow file, and neither of them
@@ -208,6 +208,9 @@ creates one.
   clean tells the dev to continue the item, and the wait starts again.
 - `dev_stall_max_attempts` (default 2): how many of these retries one plan item gets. If
   the dev is still idle when the wait after the last retry ends, the flow escalates.
+- `specs`: an array of block spec file paths queued on the new flow in the same call, like
+  `flow start --spec`. The whole batch is read before anything is written, so one bad file
+  (or a non-string entry) is refused and no flow file is created.
 - Writes one file and sends nothing. Nothing in this server ticks a flow.
 
 ### `flow_status { run_id }`
