@@ -2,7 +2,7 @@
 
 > Want to support us? For sponsorship inquiries: **[founders@eschatialabs.com](mailto:founders@eschatialabs.com?subject=Sponsorship%20inquiry%3A%20ReevesAgents)**.
 
-MCP-only, ConPTY-driven agent control for **native Windows**. It lets one AI CLI (Claude Code, Codex CLI, Kimi Code, Qwen Code, Antigravity CLI, Hermes, Grok Build, or OpenCode CLI) spawn and drive other AI CLIs over MCP, with no tmux and no WSL.
+MCP-only, ConPTY-driven agent control for **native Windows**. It lets one AI CLI (Claude Code, Codex CLI, Kimi Code, Qwen Code, Antigravity CLI, Hermes, Gemini CLI, Kiro CLI, GitHub Copilot CLI, Grok Build, or OpenCode CLI) spawn and drive other AI CLIs over MCP, with no tmux and no WSL.
 
 It is the native-Windows sibling of [`reevesagents`](https://www.npmjs.com/package/reevesagents), the tmux-based manager for macOS, Linux, and WSL. Same idea, Windows-native runtime: each agent runs as a provider CLI in its own ConPTY pseudo-console, hosted by the MCP server for the session.
 
@@ -20,7 +20,7 @@ Connect it to a host CLI (or attach every detected host at once with bare `attac
 
 ```
 reevesagents-win attach       # attach all detected hosts
-reevesagents-win attach cc    # or codex, kimi, qwen, agy, hermes, grok, opencode
+reevesagents-win attach cc    # or codex, kimi, qwen, agy, hermes, gemini, kiro, copilot, grok, opencode
 ```
 
 For `opencode` (OpenCode CLI), `reevesagents-win` probes the installed binary and uses OpenCode's non-interactive `mcp add`, `mcp list`, and `mcp remove` commands automatically when supported (both with `reevesagents-win attach opencode` and bare `reevesagents-win attach`). On older OpenCode versions where `mcp add` only prompts interactively, configure it manually in OpenCode by adding a stdio MCP server named `reevesagents-win` that runs `reevesagents-win mcp`. On OpenCode builds without `mcp remove`, remove the `reevesagents-win` entry from OpenCode's MCP configuration manually when detaching.
