@@ -71,6 +71,34 @@ const CODEX_APPROVAL_PROMPT = `
   Press enter to confirm or esc to cancel
 `
 
+// Verbatim tmux capture-pane -p -S -40 from Claude Code in default permission mode.
+// A local test endpoint supplied the Bash tool request. Claude Code rendered the dialog.
+const CC_APPROVAL_PROMPT = ` ▐▛███▛█   Claude Code v2.1.296
+▝▜██████▀  Opus 5.5 · API Usage Billing
+ ▝▝   ▝▝   /tmp/reeves-804.FfF52EGW/probe
+
+
+❯ Create the approval probe file with touch reeves-approval-probe.
+
+● Creating the approval probe file
+  ⎿  $ touch reeves-approval-probe
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Tip: auto mode handles these prompts for you — choose "switch to auto mode" below
+ Create the approval probe file
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ touch reeves-approval-probe
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to /tmp/reeves-804.FfF52EGW/probe from this project
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+
+ Esc to cancel · Tab to amend
+`
+
 const HERMES_IDLE_QUESTION = `
 ● Готово: обновил home.php и снял замеры.
 
@@ -489,5 +517,36 @@ describe('OpenCode attention detection', () => {
 
   it('is wired into the provider registry', () => {
     expect(detectAgentAttention({ provider: 'opencode' }, OPENCODE_PERMISSION_PROMPT)?.reason).toBe('approval')
+  })
+})
+
+describe('Claude Code attention detection', () => {
+  const detect = (pane: string) => detectAgentAttention({ provider: 'cc' }, pane)
+
+  it('reads the command inside the last permission dialog', () => {
+    const earlier = CC_APPROVAL_PROMPT.replaceAll('touch reeves-approval-probe', 'touch old')
+    expect(detect(earlier + CC_APPROVAL_PROMPT)).toEqual({
+      reason: 'approval', detail: 'touch reeves-approval-probe',
+    })
+  })
+
+  it('keeps detecting when the selection moves and the Tab hint disappears', () => {
+    const moved = CC_APPROVAL_PROMPT.replace('❯ 1.', '  1.').replace('  2.', '❯ 2.')
+      .replace(' · Tab to amend', '').replace('Do you want to proceed?', 'Continuer ?')
+    expect(detect(moved)?.detail).toBe('touch reeves-approval-probe')
+  })
+
+  it('ignores answered prompts and incomplete dialogs even after an earlier selection', () => {
+    expect(detect(CC_APPROVAL_PROMPT + '● Done\n❯ ')).toBeNull()
+    expect(detect(CC_APPROVAL_PROMPT + '● Working\nEsc to interrupt')).toBeNull()
+    expect(detect(CC_APPROVAL_PROMPT + CC_APPROVAL_PROMPT.replace('❯ 1.', '  1.'))).toBeNull()
+    expect(detect(CC_APPROVAL_PROMPT.replaceAll('╌', ' '))).toBeNull()
+  })
+
+  it('redacts the command before truncation', () => {
+    const token = ['ghp', 'A'.repeat(36)].join('_')
+    const command = `echo ${'x'.repeat(110)} ${token}`
+    const pane = CC_APPROVAL_PROMPT.replaceAll('touch reeves-approval-probe', command)
+    expect(detect(pane)?.detail).toContain('[REDACTED]')
   })
 })

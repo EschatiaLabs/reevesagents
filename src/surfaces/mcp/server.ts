@@ -155,6 +155,15 @@ function asPositiveIntField(value: unknown, field: string): number | undefined {
   return parsed
 }
 
+// `flow_start` specs: an optional array of file paths, each checked by the same reader as `flow start --spec`.
+function asSpecPaths(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || value.some(entry => typeof entry !== 'string')) {
+    throw new Error(`specs must be an array of file paths, got ${JSON.stringify(value ?? null)}`)
+  }
+  return value as string[]
+}
+
 function parseProvider(value: unknown): Provider {
   const provider = normalizeProvider(value)
   if (provider) return provider
@@ -496,9 +505,15 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'list_providers',
-    description: 'List the CLI providers this machine can launch: id, display name, whether it is installed, aliases, and known models. Pass an id as the provider for spawn.',
-    inputSchema: { type: 'object', properties: {} },
-    handler: async () => ok(await loadProviderCatalog()),
+    description: 'List CLI providers: id, display name, whether installed (available_only keeps just those), aliases, and known models. Pass an id as provider to spawn.',
+    inputSchema: { type: 'object', properties: { available_only: { type: 'boolean' } } },
+    handler: async (a) => {
+      if (a.available_only !== undefined && typeof a.available_only !== 'boolean') {
+        return fail('available_only must be a boolean')
+      }
+      const catalog = await loadProviderCatalog()
+      return ok(a.available_only ? catalog.filter(provider => provider.available) : catalog)
+    },
   },
   {
     name: 'list_tools',
@@ -878,6 +893,7 @@ const TOOLS: ToolDef[] = [
         review_prompt_template: { type: 'string', description: 'Review instructions for this flow, rendered in front of the fixed review prompt; must contain {{HEAD}} and {{COMMITS}}. Status answers summarise it, never echo it.' },
         dev_timeout_sec: { type: 'number', description: 'Seconds an idle dev may hold a plan item before a retry (default 900).' },
         dev_stall_max_attempts: { type: 'number', description: 'Re-nudges before an idle plan item escalates (default 2).' },
+        specs: { type: 'array', items: { type: 'string' }, description: 'Spec files to queue on the new flow, in order. One bad file refuses the call and creates no flow.' },
         replace: { type: 'boolean', description: 'Start over on a run whose flow is closed (escalated or done). An active flow is never replaced.' },
       },
       required: ['run_id', 'dev', 'review'],
@@ -894,6 +910,7 @@ const TOOLS: ToolDef[] = [
         review_prompt_template: a.review_prompt_template == null ? undefined : asString(a.review_prompt_template),
         dev_timeout_sec: asPositiveIntField(a.dev_timeout_sec, 'dev_timeout_sec'),
         dev_stall_max_attempts: asPositiveIntField(a.dev_stall_max_attempts, 'dev_stall_max_attempts'),
+        specs: asSpecPaths(a.specs),
         replace: a.replace === true,
       })
       return ok(flowStatusPayload(started.state, started.path))

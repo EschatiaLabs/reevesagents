@@ -520,6 +520,7 @@ function appendUnlocked(input: NotificationInput, root: string): AppendResult {
   const cached = cacheByPath.get(paths.log)
   let count: number
   let sizeBefore: number
+  let tornTail = false
   let dedupe = readDedupe(root)
 
   if (before === null) {
@@ -535,6 +536,7 @@ function appendUnlocked(input: NotificationInput, root: string): AppendResult {
       // A foreign write or a rotation: recompute the truth, and reconcile the key index with it in the same pass.
       const scan = scanFileKeys(paths.log)
       count = scan.count
+      tornTail = scan.tornTail
       dedupe = mergeKeys(dedupe, scan.keys)
     }
   }
@@ -569,7 +571,8 @@ function appendUnlocked(input: NotificationInput, root: string): AppendResult {
   }
   if (input.dedupe_key) event.dedupe_key = input.dedupe_key
 
-  const line = `${JSON.stringify(event)}\n`
+  // A writer that died mid-line left no newline. End its line first, or this event would become part of the fragment.
+  const line = `${tornTail ? '\n' : ''}${JSON.stringify(event)}\n`
   const bytes = Buffer.byteLength(line, 'utf8')
   const fd = openSync(paths.log, 'a', 0o600)
   try {
@@ -650,12 +653,12 @@ function rotateUnlocked(root: string): void {
   })
 }
 
-function scanFileKeys(path: string): { count: number, keys: string[] } {
+function scanFileKeys(path: string): { count: number, keys: string[], tornTail: boolean } {
   let text: string
   try {
     text = readFileSync(path, 'utf-8')
   } catch {
-    return { count: 0, keys: [] }
+    return { count: 0, keys: [], tornTail: false }
   }
   const lines = text.split('\n').filter(line => line.trim() !== '')
   const keys: string[] = []
@@ -663,7 +666,7 @@ function scanFileKeys(path: string): { count: number, keys: string[] } {
     const parsed = parseLine(line)
     if (parsed?.dedupe_key) keys.push(parsed.dedupe_key)
   }
-  return { count: lines.length, keys }
+  return { count: lines.length, keys, tornTail: text !== '' && !text.endsWith('\n') }
 }
 
 interface DedupeEntry { key: string, seq: number }

@@ -12,7 +12,7 @@ Option brauchst: Das steht im [Online-Handbuch](https://reevesagents.com/de/docs
   (Claude Code, Codex, Hermes, Oh My Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush,
   Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-  Rovo CLI und weitere) Seite an Seite auf deiner Maschine arbeiten.
+  Rovo CLI, Amp, Auggie CLI und weitere) Seite an Seite auf deiner Maschine arbeiten.
 - Ein Agent kann die anderen per MCP erstellen und steuern. Eine
   Claude-Code-Sitzung kann zum Beispiel Codex- und Claude-Code-Agenten an
   getrennten Aufgaben betreiben.
@@ -36,7 +36,7 @@ Option brauchst: Das steht im [Online-Handbuch](https://reevesagents.com/de/docs
   OpenCode, Hermes, Oh My Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI oder
-  Rovo CLI.
+  Rovo CLI, Amp oder Auggie CLI.
 
 ## Tools
 
@@ -76,7 +76,9 @@ reevesagents spawn claude-code:lead codex:worker \
 ```
 
 - `claude-code:lead` ist der Lead, `codex:worker` ein Worker. Ohne benannten Agenten
-  fällt der Durchlauf auf `codex` zurück.
+  startet der Durchlauf den ersten installierten Provider in der Reihenfolge der
+  Registry, also so, wie `reevesagents providers` sie auflistet, und schlägt fehl,
+  wenn keiner installiert ist.
 - `--name` benennt den Durchlauf, `--cwd` setzt den Arbeitsordner (Standard: dort, wo du
   gerade bist), und `--prompt` wird in jeden Agenten eingefügt.
 

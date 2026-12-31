@@ -41,7 +41,8 @@ for (const lang of Object.keys(LOCALES) as LanguageCode[]) {
 export function translate(language: LanguageCode, key: TranslationKey, values: Record<string, string | number> = {}): string {
   let text = catalogs[language]?.[key] ?? en[key] ?? key
   for (const [name, value] of Object.entries(values)) {
-    text = text.replaceAll(`{{${name}}}`, String(value))
+    // Replacer function: a string replacement would expand `$&`, `$$` etc. in user values (e.g. run names).
+    text = text.replaceAll(`{{${name}}}`, () => String(value))
   }
   return text
 }

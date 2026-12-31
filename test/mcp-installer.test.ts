@@ -23,6 +23,9 @@ async function loadInstaller() {
 interface FakeEnv {
   installed: Set<string>
   listOutput: Record<string, string>
+  // Optional stderr / exit status for `mcp list` probes using spawnSync (Gemini).
+  listStderr?: Record<string, string>
+  listStatus?: Record<string, number>
   // Help text keyed by "<bin> <args joined by space>", for capability probes.
   helpOutput?: Record<string, string>
   // Bins whose add/remove should throw, with the error to throw.
@@ -61,12 +64,22 @@ function wireEnv(env: FakeEnv): void {
     return ''
   })
   // Capability probes ask a host's help; OpenCode writes it to stderr with an
-  // empty stdout, so the fake answers on stderr the same way.
-  spawnSync.mockImplementation((file: string, args: string[]) => ({
-    stdout: '',
-    stderr: env.helpOutput?.[`${file} ${args.join(' ')}`] ?? '',
-    status: 0,
-  }))
+  // empty stdout, so the fake answers on stderr the same way. Gemini's `mcp list`
+  // also uses spawnSync so stderr-only listings and exit status can be tested.
+  spawnSync.mockImplementation((file: string, args: string[]) => {
+    if (args[0] === 'mcp' && args[1] === 'list') {
+      return {
+        stdout: env.listOutput[file] ?? '',
+        stderr: env.listStderr?.[file] ?? '',
+        status: env.listStatus?.[file] ?? 0,
+      }
+    }
+    return {
+      stdout: '',
+      stderr: env.helpOutput?.[`${file} ${args.join(' ')}`] ?? '',
+      status: 0,
+    }
+  })
 }
 
 beforeEach(() => {
@@ -451,7 +464,101 @@ describe('mcp installer', () => {
       wireEnv({ installed: new Set(), listOutput: {} })
       const { attach } = await loadInstaller()
 
-      expect(() => attach('nope')).toThrow('Unknown CLI: nope (expected one of grok, cc, codex, kimi, qwen, agy, hermes, opencode)')
+      expect(() => attach('nope')).toThrow('Unknown CLI: nope (expected one of grok, cc, codex, kimi, qwen, agy, hermes, gemini, kiro, copilot, opencode)')
+    })
+
+    it('attaches, detects status, and detaches gemini, kiro, and copilot with exact CLI arguments', async () => {
+      wireEnv({
+        installed: new Set(['gemini', 'kiro-cli', 'copilot']),
+        listOutput: {
+          gemini: '',
+          'kiro-cli': 'reevesagents: connected',
+          copilot: '',
+        },
+      })
+      const { attach, detach, hostStatus, resolveLaunchCmd } = await loadInstaller()
+      const cmd = resolveLaunchCmd()
+
+      const before = hostStatus()
+      expect(before.find(h => h.key === 'gemini')).toMatchObject({ installed: true, attached: false, manual: false })
+      expect(before.find(h => h.key === 'kiro')).toMatchObject({ installed: true, attached: true, manual: false })
+      expect(before.find(h => h.key === 'copilot')).toMatchObject({ installed: true, attached: false, manual: false })
+
+      expect(attach('gemini')).toMatchObject({ key: 'gemini', ok: true, message: 'attached' })
+      expect(detach('gemini')).toMatchObject({ key: 'gemini', ok: true, message: 'detached' })
+      expect(attach('copilot')).toMatchObject({ key: 'copilot', ok: true, message: 'attached' })
+      expect(detach('copilot')).toMatchObject({ key: 'copilot', ok: true, message: 'detached' })
+      expect(detach('kiro')).toMatchObject({ key: 'kiro', ok: true, message: 'detached' })
+      expect(attach('kiro', true)).toMatchObject({ key: 'kiro', ok: true, message: 'reattached' })
+
+      const callsFor = (bin: string, sub: string) =>
+        execFileSync.mock.calls.filter(c => c[0] === bin && c[1]?.[0] === 'mcp' && c[1]?.[1] === sub).map(c => c[1])
+
+      expect(callsFor('gemini', 'add')).toEqual([
+        ['mcp', 'add', '--scope', 'user', 'reevesagents', cmd.command, ...cmd.args],
+      ])
+      expect(callsFor('gemini', 'remove')).toEqual([
+        ['mcp', 'remove', '--scope', 'user', 'reevesagents'],
+      ])
+      expect(callsFor('copilot', 'add')).toEqual([
+        ['mcp', 'add', 'reevesagents', '--', cmd.command, ...cmd.args],
+      ])
+      expect(callsFor('copilot', 'remove')).toEqual([
+        ['mcp', 'remove', 'reevesagents'],
+      ])
+      expect(callsFor('kiro-cli', 'add')).toEqual([
+        ['mcp', 'add', '--name', 'reevesagents', '--scope', 'global', '--command', cmd.command, ...cmd.args.flatMap(arg => ['--args', arg])],
+      ])
+      expect(callsFor('kiro-cli', 'remove')).toEqual([
+        ['mcp', 'remove', '--name', 'reevesagents', '--scope', 'global'],
+        ['mcp', 'remove', '--name', 'reevesagents', '--scope', 'global'],
+      ])
+    })
+
+    it('detects gemini as attached from stderr-only mcp list and skips duplicate add', async () => {
+      wireEnv({
+        installed: new Set(['gemini']),
+        listOutput: { gemini: '' },
+        listStderr: {
+          gemini: 'Configured MCP servers:\n\n✓ reevesagents: node /app/cli.js mcp (stdio) - Connected\n',
+        },
+      })
+      const { attach, detach, hostStatus } = await loadInstaller()
+
+      expect(hostStatus().find(h => h.key === 'gemini')).toMatchObject({
+        installed: true,
+        attached: true,
+        manual: false,
+      })
+      expect(attach('gemini')).toEqual({
+        key: 'gemini',
+        label: 'Gemini CLI',
+        ok: true,
+        message: 'already attached',
+      })
+      expect(execFileSync.mock.calls.some(c => c[0] === 'gemini' && c[1]?.[1] === 'add')).toBe(false)
+      expect(detach('gemini')).toEqual({
+        key: 'gemini',
+        label: 'Gemini CLI',
+        ok: true,
+        message: 'detached',
+      })
+    })
+
+    it('does not treat gemini as attached when mcp list exits non-zero with reevesagents on stderr', async () => {
+      wireEnv({
+        installed: new Set(['gemini']),
+        listOutput: { gemini: '' },
+        listStderr: { gemini: 'Error: failed while inspecting reevesagents\n' },
+        listStatus: { gemini: 1 },
+      })
+      const { hostStatus } = await loadInstaller()
+
+      expect(hostStatus().find(h => h.key === 'gemini')).toMatchObject({
+        installed: true,
+        attached: false,
+        manual: false,
+      })
     })
 
     it('accepts a provider alias and reports the canonical key', async () => {

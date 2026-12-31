@@ -95,24 +95,32 @@ describe('OMH guidance in the translated READMEs', () => {
     ])
   })
 
-  it.each(pages)('%s names OMH and its manual task delivery', page => {
+  it.each(pages)('%s names OMH, Amp, Auggie, and OMH manual task delivery', page => {
     const text = readFileSync(join(dir, page), 'utf-8')
     expect(text).toContain('Oh My Hermes')
     expect(text).toContain('`omh`')
+    expect(text).toContain(PROVIDER_REGISTRY.amp.displayName)
+    expect(text).toContain(PROVIDER_REGISTRY.auggie.displayName)
     expect(text).toContain('`reevesagents send <agent-id> "text"`')
     expect(text).toContain('`reevesagents key <agent-id> enter`')
   })
 })
 
-describe('OMH in the user guide provider inventories', () => {
+describe('OMH, Amp, and Auggie in the user guide provider inventories', () => {
   const guides = ['', '.ar', '.de', '.es', '.fr', '.it', '.pt', '.ru', '.tr', '.zh-Hans'].map(suffix => `GUIDE${suffix}.md`)
-  const name = PROVIDER_REGISTRY.omh.displayName
+  const requiredNames = [
+    PROVIDER_REGISTRY.omh.displayName,
+    PROVIDER_REGISTRY.amp.displayName,
+    PROVIDER_REGISTRY.auggie.displayName,
+  ]
 
-  it.each(guides)('%s lists OMH in its overview and prerequisite inventories', file => {
+  it.each(guides)('%s lists OMH, Amp, and Auggie in its overview and prerequisite inventories', file => {
     const text = readFileSync(join(process.cwd(), 'docs', file), 'utf-8')
     // A list item keeps its wrapped lines, which start with two spaces.
     const inventories = text.split(/\n(?! {2})/).filter(item => item.includes('Hermes') && item.includes('Rovo CLI'))
     expect(inventories).toHaveLength(2)
-    for (const inventory of inventories) expect(inventory).toContain(name)
+    for (const inventory of inventories) {
+      for (const name of requiredNames) expect(inventory).toContain(name)
+    }
   })
 })

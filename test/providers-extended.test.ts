@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { buildCommand } from '../src/core/providers.js'
 
 describe('buildCommand: extended providers', () => {
@@ -385,11 +386,19 @@ describe('buildCommand: extended providers', () => {
         .toEqual(['amp', '--model', 'anthropic/claude-opus-5-5'])
     })
 
-    it('forwards documented effort via --effort only when a model is set', () => {
-      expect(buildCommand({ provider: 'amp', permissions: 'ask', model: '', effort: 'xhigh' })).toEqual(['amp'])
+    it('forwards documented effort via --effort when a model is set', () => {
+      expect(buildCommand({ provider: 'amp', permissions: 'ask', model: 'anthropic/claude-opus-5-5', effort: 'high' }))
+        .toEqual(['amp', '--model', 'anthropic/claude-opus-5-5', '--effort', 'high'])
       expect(buildCommand({ provider: 'amp', permissions: 'ask', model: 'anthropic/claude-opus-5-5', effort: 'xhigh' }))
         .toEqual(['amp', '--model', 'anthropic/claude-opus-5-5', '--effort', 'xhigh'])
       expect(buildCommand({ provider: 'amp', permissions: 'skip', model: '', effort: 'default' })).toEqual(['amp'])
+    })
+
+    it('rejects every non-default effort when no model is set', () => {
+      for (const effort of ['low', 'medium', 'high', 'xhigh', 'max'] as const) {
+        expect(() => buildCommand({ provider: 'amp', permissions: 'ask', model: '', effort }))
+          .toThrow('Amp requires a model when effort is set')
+      }
     })
 
     it('adds no permission flag because Amp runs tools without approval prompts', () => {
@@ -412,6 +421,13 @@ describe('buildCommand: extended providers', () => {
       expect(buildCommand({ provider: 'auggie', permissions: 'ask', model: '', effort: 'high' })).toEqual(['auggie', '--thinking', 'high'])
       expect(buildCommand({ provider: 'auggie', permissions: 'ask', model: '', effort: 'max' })).toEqual(['auggie', '--thinking', 'max'])
       expect(buildCommand({ provider: 'auggie', permissions: 'skip', model: '', effort: 'default' })).toEqual(['auggie'])
+    })
+
+    it('launches max effort the way the README note says', () => {
+      const [bin, ...effortArgs] = buildCommand({ provider: 'auggie', permissions: 'ask', model: '', effort: 'max' })
+      const note = readFileSync('README.md', 'utf-8').split('\n').find(line => line.includes(`\`${bin}\` launches Auggie CLI`))
+      expect(note).toContain(`\`max\` becomes \`${effortArgs.join(' ')}\``)
+      expect(note).not.toContain('xhigh')
     })
 
     it('leaves tool permissions to Auggie: ask and skip add no launch flag', () => {

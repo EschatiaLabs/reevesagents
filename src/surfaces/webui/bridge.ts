@@ -13,6 +13,7 @@ import pty from '@lydell/node-pty'
 import { execTmux, killSession, targetExists, tmuxAvailable, tmuxCommand, viewerSessionName } from '../../core/tmux.js'
 import { archivedTarget } from '../../core/history-terminal.js'
 import { findAgent, readRun, listRunHistory } from '../../core/runs.js'
+import { multiplexerText } from '../../utils/display.js'
 import { isAllowedHostHeader, isAllowedOrigin } from './guards.js'
 
 type Pty = ReturnType<typeof pty.spawn>
@@ -33,7 +34,7 @@ export type ClientFrame = { t: 'i'; d: string } | { t: 'r'; c: number; r: number
 
 // Resolves an agent id to its tmux target using only the registry record.
 // Throws a user-facing message when the agent cannot be bridged.
-export function resolveTerminalTarget(id: string): TerminalTarget {
+export function resolveTerminalTarget(id: string, platform: typeof process.platform = process.platform): TerminalTarget {
   if (!id) throw new Error('missing agent id')
   if (id.startsWith('history:')) {
     const [, runId, agentId, extra] = id.split(':')
@@ -44,7 +45,7 @@ export function resolveTerminalTarget(id: string): TerminalTarget {
   const agent = findAgent(id)
   readRun(agent.run_id)
   if (agent.ended_at) throw new Error('agent has ended')
-  if (agent.headless || !agent.tmux_window_id) throw new Error('agent has no tmux window')
+  if (agent.headless || !agent.tmux_window_id) throw new Error(multiplexerText('agent has no tmux window', platform))
   return { session: agent.tmux_session, windowId: agent.tmux_window_id, nickname: agent.nickname }
 }
 
@@ -81,10 +82,10 @@ function disposeBridge(bridge: Bridge): void {
   try { if (bridge.ws.readyState === bridge.ws.OPEN) bridge.ws.close() } catch { /* already closing */ }
 }
 
-function openBridge(ws: WebSocket, id: string, bridges: Set<Bridge>): void {
+function openBridge(ws: WebSocket, id: string, bridges: Set<Bridge>, platform: typeof process.platform): void {
   let target: TerminalTarget
   try {
-    target = resolveTerminalTarget(id)
+    target = resolveTerminalTarget(id, platform)
   } catch (err) {
     send(ws, { t: 'e', m: err instanceof Error ? err.message : 'agent not found' })
     ws.close()
@@ -92,7 +93,7 @@ function openBridge(ws: WebSocket, id: string, bridges: Set<Bridge>): void {
   }
 
   if (!tmuxAvailable()) {
-    send(ws, { t: 'e', m: 'tmux is not available on this host' })
+    send(ws, { t: 'e', m: multiplexerText('tmux is not available on this host', platform) })
     ws.close()
     return
   }
@@ -101,7 +102,7 @@ function openBridge(ws: WebSocket, id: string, bridges: Set<Bridge>): void {
   // unrelated window's terminal into the browser and accept keystrokes into it.
   // Only bridge ids verified to still live inside the recorded session.
   if (!targetExists(target.windowId, target.session)) {
-    send(ws, { t: 'e', m: 'agent window no longer exists (tmux server may have restarted)' })
+    send(ws, { t: 'e', m: multiplexerText('agent window no longer exists (tmux server may have restarted)', platform) })
     ws.close()
     return
   }
@@ -115,12 +116,12 @@ function openBridge(ws: WebSocket, id: string, bridges: Set<Bridge>): void {
   try {
     // node-pty strips TMUX to avoid nested clients. Ask the server creating
     // the viewer for its socket so attach cannot fall back to another server.
-    const printSocket = process.platform === 'win32' ? [] : ['-P', '-F', '#{socket_path}']
+    const printSocket = platform === 'win32' ? [] : ['-P', '-F', '#{socket_path}']
     const socket = execTmux(['new-session', '-d', '-s', viewer, '-t', `=${target.session}`, ...printSocket]).trimEnd()
     created = true
     execTmux(['select-window', '-t', `${viewer}:${target.windowId}`])
 
-    if (id.startsWith('history:')) resolveTerminalTarget(id)
+    if (id.startsWith('history:')) resolveTerminalTarget(id, platform)
     const cmd = tmuxCommand()
     const socketArgs = socket ? ['-S', socket] : []
     term = pty.spawn(cmd.file, [...cmd.prefix, ...socketArgs, 'attach-session', '-t', viewer], {
@@ -131,7 +132,7 @@ function openBridge(ws: WebSocket, id: string, bridges: Set<Bridge>): void {
     })
   } catch {
     if (created) killSession(viewer)
-    send(ws, { t: 'e', m: 'could not open a tmux view for this agent' })
+    send(ws, { t: 'e', m: multiplexerText('could not open a tmux view for this agent', platform) })
     ws.close()
     return
   }
@@ -170,9 +171,18 @@ export interface BridgeHandle {
   close: () => Promise<void>
 }
 
+export interface TerminalBridgeOptions {
+  platform?: typeof process.platform
+}
+
 // Attaches the websocket terminal bridge to an existing HTTP server. No separate
 // network port is opened. getPort returns the bound port for the origin check.
-export function attachTerminalBridge(server: Server, getPort: () => number): BridgeHandle {
+export function attachTerminalBridge(
+  server: Server,
+  getPort: () => number,
+  options: TerminalBridgeOptions = {},
+): BridgeHandle {
+  const platform = options.platform ?? process.platform
   const wss = new WebSocketServer({ noServer: true })
   const bridges = new Set<Bridge>()
 
@@ -196,7 +206,7 @@ export function attachTerminalBridge(server: Server, getPort: () => number): Bri
       socket.destroy()
       return
     }
-    wss.handleUpgrade(req, socket, head, ws => openBridge(ws, id, bridges))
+    wss.handleUpgrade(req, socket, head, ws => openBridge(ws, id, bridges, platform))
   })
 
   return {

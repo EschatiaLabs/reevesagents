@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { Window } from 'happy-dom'
 import { LANGUAGE_OPTIONS, type LanguageCode } from '../src/i18n/languages.js'
-import { translate, translatePhrase, type TranslationKey } from '../src/i18n/catalog.js'
+import { localeCatalog, translate, translatePhrase, type TranslationKey } from '../src/i18n/catalog.js'
 import { en } from '../src/i18n/locales/en.js'
 import { de } from '../src/i18n/locales/de.js'
 import { fr } from '../src/i18n/locales/fr.js'
@@ -39,6 +40,22 @@ describe('i18n language catalog', () => {
     }
   })
 
+  it('translates every Doctor fix hint in every non-English locale', () => {
+    const hints = [
+      'Install tmux and make sure it is on PATH.',
+      'Reinstall reevesagents so the optional @lydell/node-pty and @xterm/headless packages install.',
+      'Install at least one supported provider CLI and make sure it is on PATH.',
+      'Fix directory permissions or set REEVES_REGISTRY to a writable path.',
+    ]
+    for (const { code } of LANGUAGE_OPTIONS.filter(option => option.code !== 'en')) {
+      for (const hint of hints) {
+        const translated = translatePhrase(code, hint)
+        expect(translated, `${code} is missing "${hint}"`).toBeTruthy()
+        expect(translated, `${code} still shows "${hint}" in English`).not.toBe(hint)
+      }
+    }
+  })
+
   it('includes the requested languages in first-run order', () => {
     expect(LANGUAGE_OPTIONS.map(option => option.code)).toEqual([
       'en',
@@ -71,6 +88,11 @@ describe('i18n language catalog', () => {
     expect(translatePhrase('de', 'Back')).toBe('Zurück')
     expect(translatePhrase('ar', 'Actions')).toBe('إجراءات')
     expect(translatePhrase('fr', 'custom-run-name')).toBe('custom-run-name')
+  })
+
+  it('inserts placeholder values literally, without $-pattern expansion', () => {
+    expect(translate('en', 'history.movedToast', { name: '$&' })).toContain('$&')
+    expect(translate('en', 'history.movedToast', { name: 'a$$b' })).toContain('a$$b')
   })
 
   it('translates new web lifecycle labels', () => {
@@ -375,6 +397,76 @@ describe('TUI phrase parity', () => {
       }
     }
     expect(translatePhrase('en', multiplexerText('Planned Tmux Windows', 'win32'))).toBe('Planned Winmux Windows')
+  })
+
+  it('keeps localized web disabled reasons translated after winmux substitution', async () => {
+    const keys = ['web.noLiveTmuxTarget', 'web.noAgentWindow', 'web.unavailableBody'] as const
+    for (const { code } of LANGUAGE_OPTIONS.filter(option => option.code !== 'en')) {
+      for (const key of keys) {
+        const translated = translate(code, key)
+        expect(translated, `${code}.${key}`).toContain('tmux')
+        expect(translated, `${code}.${key}`).not.toBe(en[key])
+        const winText = multiplexerText(translated, 'win32')
+        expect(winText).toBe(translated.replaceAll('tmux', 'winmux'))
+        expect(winText).not.toContain('tmux')
+      }
+    }
+
+    const clientRoot = join(process.cwd(), 'src/surfaces/webui/client')
+    const read = (file: string) => readFileSync(join(clientRoot, file), 'utf8')
+    const window = new Window({ url: 'http://localhost' })
+    try {
+      const { document } = window
+      document.body.innerHTML = read('index.html').split('<body>')[1]!.split('</body>')[0]!
+        .replace(/<script[^>]*><\/script>/g, '')
+      window.localStorage.setItem('reeves.welcomed', '1')
+
+      const state = {
+        providers: [],
+        language: { current: 'tr', languages: LANGUAGE_OPTIONS, translations: localeCatalog('tr') },
+        runs: [{
+          id: 'r1',
+          name: 'run-r1',
+          status: 'stale',
+          working_dir: '/tmp',
+          canStop: false,
+          canDelete: false,
+          flow: null,
+          terminals: [
+            {
+              id: 'a1', nickname: 'stale-agent', provider: 'cc', provider_label: 'Claude Code', model: '',
+              role: 'root', auth_mode: 'default', effort: 'default', status: 'working', attention: null,
+              headless: false, hasWindow: true, canAttach: false, canKill: false, canDelete: false,
+              disabledReason: 'run winmux session is unavailable', monogram: 'ST', color: '#888', task: '',
+            },
+            {
+              id: 'a2', nickname: 'nowin-agent', provider: 'cc', provider_label: 'Claude Code', model: '',
+              role: 'worker', auth_mode: 'default', effort: 'default', status: 'queued', attention: null,
+              headless: false, hasWindow: false, canAttach: false, canKill: false, canDelete: false,
+              disabledReason: 'agent has no winmux window', monogram: 'NW', color: '#888', task: '',
+            },
+          ],
+        }],
+      }
+
+      const fetch = vi.fn(async (url: string) => ({
+        ok: true,
+        text: async () => JSON.stringify(url === '/api/state' ? state : null),
+      }))
+      class Events {}
+      for (const file of ['tick-line.js', 'insights-core.js', 'plan-controller.js', 'plan-error.js', 'app.js']) {
+        new Function('window', 'document', 'fetch', 'EventSource', 'globalThis', read(file))(
+          window, document, fetch, Events, { setInterval: vi.fn() },
+        )
+      }
+
+      await vi.waitFor(() => {
+        const hints = [...document.querySelectorAll('.card-open-hint')].map(el => el.textContent)
+        expect(hints).toEqual(['run winmux oturumu kullanılamıyor', "agent'ın winmux penceresi yok"])
+      })
+    } finally {
+      window.close()
+    }
   })
 
   it('defines every Config field label, theme value and hint in every translated locale', () => {

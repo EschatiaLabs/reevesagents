@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { PROVIDER_REGISTRY, PROVIDER_DEFS } from '../src/core/provider-registry.js'
+import { PROVIDER_REGISTRY, PROVIDER_DEFS, type BuildArgsOptions } from '../src/core/provider-registry.js'
 import { PROVIDERS, BIN, buildCommand, helpCommand, normalizeProvider, providerSupportsAuthMode, providerSupportsEffort } from '../src/core/providers.js'
 import { providerColor, providerDisplayName, PROVIDER_DISPLAY_NAMES } from '../src/utils/display.js'
 import { MODEL_CATALOG } from '../src/core/model-catalog.js'
@@ -54,8 +54,16 @@ describe('provider registry', () => {
       const authAffectsArgs = JSON.stringify(def.buildArgs({ ...base, auth_mode: 'api-key' })) !== baseArgs
       const withModel = { ...base, model: def.models[0] ?? '' }
       const withModelArgs = JSON.stringify(def.buildArgs(withModel))
+      const changesArgsOrRejects = (opts: BuildArgsOptions): boolean => {
+        try {
+          return JSON.stringify(def.buildArgs(opts)) !== baseArgs
+        } catch {
+          // Rejecting an invalid combination is observable effort behavior too.
+          return true
+        }
+      }
       const effortAffectsArgs =
-        JSON.stringify(def.buildArgs({ ...base, effort: 'high' })) !== baseArgs ||
+        changesArgsOrRejects({ ...base, effort: 'high' }) ||
         (withModel.model !== '' && JSON.stringify(def.buildArgs({ ...withModel, effort: 'high' })) !== withModelArgs)
       expect(providerSupportsAuthMode(provider), `${provider} supportsAuthMode`).toBe(authAffectsArgs)
       expect(providerSupportsEffort(provider), `${provider} supportsEffort`).toBe(effortAffectsArgs)

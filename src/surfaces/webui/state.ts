@@ -13,7 +13,7 @@ import {
 import { PROVIDERS, detectAvailable, providerSupportsAuthMode, providerSupportsEffort } from '../../core/providers.js'
 import { PROVIDER_REGISTRY } from '../../core/provider-registry.js'
 import { modelValuesForProvider } from '../../core/model-catalog.js'
-import { providerColor, providerDisplayName } from '../../utils/display.js'
+import { multiplexerText, providerColor, providerDisplayName } from '../../utils/display.js'
 import { listRunApprovals, type ApprovalRisk } from '../../core/approvals.js'
 import type { FlowAttention, FlowBadge } from '../../core/flow-view.js'
 import { readFlowBadge } from '../../core/flow-view.js'
@@ -34,6 +34,8 @@ export interface WebStateOptions {
   now?: number
   // How long a badge counts as news (`agent_pulse_ms`); 0 turns the pulse off.
   agent_pulse_ms?: number
+  // Platform whose multiplexer wording is emitted (`winmux` on win32, `tmux` elsewhere).
+  platform?: typeof process.platform
 }
 
 // The flow badge as a surface shows it. `label` and `attention_label` arrive pre-rendered from
@@ -192,6 +194,7 @@ function webFlow(
 
 export function buildWebState(options: WebStateOptions = {}): WebState {
   const language = options.language ?? loadConfig().global.language
+  const platform = options.platform ?? process.platform
   const t: FlowTranslate = (key, values) => translate(language, key, values)
   const now = options.now ?? Date.now()
   const agentIndex = new Map<string, { nickname: string; provider: Provider }>()
@@ -259,10 +262,10 @@ export function buildWebState(options: WebStateOptions = {}): WebState {
         disabledReason: canAttach
           ? null
           : status === 'ended'
-          ? 'agent has ended'
+          ? translate(language, 'web.agentEnded')
           : !live
-          ? 'run tmux session is unavailable'
-          : 'agent has no tmux window',
+          ? multiplexerText(translate(language, 'web.noLiveTmuxTarget'), platform)
+          : multiplexerText(translate(language, 'web.noAgentWindow'), platform),
         monogram: monogram(agent.nickname, agent.provider),
         color: providerColor(agent.provider),
         task: agent.task,

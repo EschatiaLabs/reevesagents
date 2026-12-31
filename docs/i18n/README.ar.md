@@ -69,7 +69,7 @@ ReevesAgents مساحة عمل محلية لأدوات CLI للبرمجة بال
 Claude Code وCodex وOpenCode وHermes وOh My Hermes (`omh`) وKimi وDeepSeek وQwen وPi وAider
 وGemini CLI وAntigravity CLI وCline CLI وCrush وGoose وKilo Code وLetta Code وMistral Vibe
 وGrok Build وKiro CLI وFactory Droid وQoder CLI وWarp وJunie CLI
-وGitHub Copilot CLI وCursor CLI وRovo CLI وغيرها من أدوات CLI للمزوّدين
+وGitHub Copilot CLI وCursor CLI وRovo CLI وAmp وAuggie CLI وغيرها من أدوات CLI للمزوّدين
 جنبًا إلى جنب داخل tmux. تستطيع استخدامه أداة CLI/TUI/Web UI عادية، أو ربط خادم
 MCP الاختياري الخاص به حتى يتمكن وكيل واحد من إنشاء البقية وقراءة مخرجاتهم
 وتوجيههم وإيقافهم.

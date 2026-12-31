@@ -69,7 +69,7 @@ ReevesAgents es un espacio de trabajo local para CLIs de programación con IA.
 Ejecuta Claude Code, Codex, OpenCode, Hermes, Oh My Hermes (`omh`), Kimi, DeepSeek, Qwen, Pi, Aider,
 Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe,
 Grok Build, Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI,
-GitHub Copilot CLI, Cursor CLI, Rovo CLI y otras CLIs de proveedor lado a
+GitHub Copilot CLI, Cursor CLI, Rovo CLI, Amp, Auggie CLI y otras CLIs de proveedor lado a
 lado en tmux. Puedes usarlo como una CLI, TUI o Web UI normal, o adjuntar su MCP
 opcional para que un agente pueda generar, leer, dirigir y detener al resto.
 

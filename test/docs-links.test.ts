@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { PROVIDERS } from '../src/core/providers.js'
 
 // The targets of a page's Markdown links that name a missing local file. Links in code, external URLs and
 // same-page anchors are not checked.
@@ -44,5 +45,25 @@ describe('contributor documentation links', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('README supported CLI count', () => {
+  const readme = readFileSync('README.md', 'utf-8')
+
+  it('badge number matches the provider registry', () => {
+    const alt = readme.match(/alt="(\d+) supported coding CLIs"/)
+    const badge = readme.match(/badge\/CLIs-(\d+)%20supported/)
+    expect(alt).not.toBeNull()
+    expect(badge).not.toBeNull()
+    expect(Number(alt![1])).toBe(PROVIDERS.length)
+    expect(Number(badge![1])).toBe(PROVIDERS.length)
+  })
+
+  it('Supported CLIs table row count matches the provider registry', () => {
+    const section = readme.split(/^## Supported CLIs$/m)[1]?.split(/^## /m)[0]
+    expect(section).toBeDefined()
+    const rows = section!.split('\n').filter(line => /^\|[^|]+\| `[^`]+` \|/.test(line))
+    expect(rows).toHaveLength(PROVIDERS.length)
   })
 })

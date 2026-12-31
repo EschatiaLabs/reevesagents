@@ -693,7 +693,7 @@
     } else {
       const found = findAgent(selectedId)
       if (found && !found.terminal.canAttach) {
-        setOverlayCopy(disabledReasonLabel(found.terminal), t('web.unavailableBody'))
+        setOverlayCopy(disabledReasonLabel(found.terminal), withMultiplexer(t('web.unavailableBody'), found.terminal.disabledReason))
         setStageStatus('closed', disabledReasonLabel(found.terminal))
       }
     }
@@ -2198,12 +2198,27 @@
     return card
   }
 
+  function withMultiplexer(text, reason) {
+    if (typeof reason === 'string' && /winmux/i.test(reason)) {
+      return text.replaceAll('tmux', 'winmux').replaceAll('Tmux', 'Winmux')
+    }
+    return text
+  }
+
   function disabledReasonLabel(agent) {
     if (!agent) return t('web.unavailable')
     if (agent.status === 'ended' || agent.disabledReason === 'agent has ended') return t('web.agentEnded')
-    if (agent.disabledReason === 'run tmux session is unavailable') return t('web.noLiveTmuxTarget')
-    if (agent.disabledReason === 'agent has no tmux window' || agent.headless || !agent.hasWindow) return t('web.noAgentWindow')
-    return agent.disabledReason || t('web.unavailable')
+    if (
+      agent.disabledReason === 'run tmux session is unavailable' ||
+      agent.disabledReason === 'run winmux session is unavailable'
+    ) return withMultiplexer(t('web.noLiveTmuxTarget'), agent.disabledReason)
+    if (
+      agent.disabledReason === 'agent has no tmux window' ||
+      agent.disabledReason === 'agent has no winmux window'
+    ) return withMultiplexer(t('web.noAgentWindow'), agent.disabledReason)
+    if (agent.disabledReason) return agent.disabledReason
+    if (agent.headless || !agent.hasWindow) return t('web.noAgentWindow')
+    return t('web.unavailable')
   }
 
   function setStageStatus(kind, text) {
@@ -2326,7 +2341,7 @@
     el.stageTitle.textContent = found.terminal.nickname
     el.stageSub.textContent = `${found.terminal.provider_label || found.terminal.provider} · ${found.run.name}`
     el.termWrap.style.setProperty('--agent-color', found.terminal.color)
-    setOverlayCopy(disabledReasonLabel(found.terminal), t('web.unavailableBody'))
+    setOverlayCopy(disabledReasonLabel(found.terminal), withMultiplexer(t('web.unavailableBody'), found.terminal.disabledReason))
     setStageStatus('closed', disabledReasonLabel(found.terminal))
     updateStageActions()
   }

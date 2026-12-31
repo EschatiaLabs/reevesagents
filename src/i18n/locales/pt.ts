@@ -536,6 +536,7 @@ export const pt = {
     'Ink TUI, Web UI, and agent run CLI': 'TUI Ink, Web UI e CLI de execução de agentes',
     'Install at least one supported provider CLI and make sure it is on PATH.': 'Instale pelo menos uma CLI de fornecedor compatível e garanta que está no PATH.',
     'Install tmux and make sure it is on PATH.': 'Instale o tmux e garanta que está no PATH.',
+    'Reinstall reevesagents so the optional @lydell/node-pty and @xterm/headless packages install.': 'Reinstale o reevesagents para que os pacotes opcionais @lydell/node-pty e @xterm/headless sejam instalados.',
     'Last seen': 'Visto pela última vez',
     'License': 'Licença',
     'Lifecycle': 'Ciclo',

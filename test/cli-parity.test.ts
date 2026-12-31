@@ -318,6 +318,30 @@ describe('cli parity', () => {
       expect(listRuns()).toHaveLength(0)
     })
 
+    it('starts the only installed provider when no agent is named, without trying codex', async () => {
+      const { PROVIDER_DEFS } = await import('../src/core/provider-registry.js')
+      wireTmuxWithMissing(PROVIDER_DEFS.filter(def => def.id !== 'kimi').map(def => def.bin))
+      const { listAgents, listRuns } = await import('../src/core/runs.js')
+
+      await runCli(['spawn', '--name', 'solo'])
+
+      expect(listAgents(listRuns()[0]!.id).map(agent => agent.provider)).toEqual(['kimi'])
+      const launches = execFileSync.mock.calls.filter(call => tmuxCmdName(call) === 'new-window')
+      expect(launches).toHaveLength(1)
+      expect(JSON.stringify(launches)).toContain('kimi')
+      expect(JSON.stringify(launches)).not.toContain('codex')
+    })
+
+    it('fails without starting a run when no agent is named and no provider is installed', async () => {
+      const { PROVIDER_DEFS } = await import('../src/core/provider-registry.js')
+      wireTmuxWithMissing(PROVIDER_DEFS.map(def => def.bin))
+      const { listRuns } = await import('../src/core/runs.js')
+      await expect(runCli(['spawn'])).rejects.toMatchObject({
+        message: 'process.exit(1)', cliErr: expect.stringContaining('provider CLI not installed'),
+      })
+      expect(listRuns()).toHaveLength(0)
+    })
+
     it('spawns amp and auggie with their documented model and effort flags', async () => {
       wireTmux()
       await runCli(['spawn', 'amp:lead:anthropic/claude-opus-5-5', 'auggie:w:sonnet4.6', '--effort', 'high', '--json'])
@@ -536,6 +560,7 @@ describe('cli parity', () => {
       { args: ['deny', ''], error: 'an approval id is required' },
       { args: ['add', 'codex', '--run', ''], error: 'a run id is required' },
       { args: ['spawn', 'codex', '--run', ''], error: 'a run id is required' },
+      { args: ['agents', ''], error: 'a run id is required' },
     ])('refuses $args and leaves the only run, agent and approval alone', async ({ args, error }) => {
       wireTmux()
       const { writeRun, writeAgent, listRuns, listAgents } = await import('../src/core/runs.js')
@@ -1369,6 +1394,122 @@ describe('cli parity', () => {
         const { out: failed } = await runCli(['detach', 'codex', '--json'])
         expect(JSON.parse(failed)).toMatchObject({ key: 'codex', ok: false })
         expect(process.exitCode).toBe(1)
+      })
+    })
+
+    describe('attach exit status', () => {
+      const verifyOk = { ok: true, detail: 'server started, 8 tools', toolCount: 8 }
+      const verifySpy = vi.fn(async () => verifyOk)
+
+      beforeEach(() => {
+        process.exitCode = undefined
+        verifySpy.mockClear()
+        verifySpy.mockResolvedValue(verifyOk)
+        vi.doMock('../src/surfaces/mcp/installer.js', async importOriginal => ({
+          ...await importOriginal<typeof import('../src/surfaces/mcp/installer.js')>(),
+          verifyServerLaunch: verifySpy,
+        }))
+      })
+
+      afterEach(() => {
+        process.exitCode = undefined
+        vi.doUnmock('../src/surfaces/mcp/installer.js')
+      })
+
+      function wireHosts(failingBins: string[]) {
+        const installed = new Set(['claude', 'codex'])
+        execFileSync.mockImplementation((file: string, args: string[]) => {
+          if (file === 'which' || file === 'where') {
+            const bin = args[0] as string
+            if (installed.has(bin)) return Buffer.from(`/usr/bin/${bin}\n`)
+            throw new Error(`absent: ${bin}`)
+          }
+          if (installed.has(file) && args[1] === 'list') return ''
+          if (installed.has(file) && args[1] === 'add') {
+            if (failingBins.includes(file)) throw new Error(`${file} attach failed`)
+            return ''
+          }
+          throw new Error(`absent: ${file}`)
+        })
+      }
+
+      it('exits 1 in text mode when one host attaches, another fails, and verification succeeds', async () => {
+        wireHosts(['codex'])
+
+        const { out } = await runCli(['attach'])
+        expect(process.exitCode).toBe(1)
+        expect(verifySpy).toHaveBeenCalledTimes(1)
+        expect(out).toMatch(/ok\s+cc\s+attached/)
+        expect(out).toMatch(/--\s+codex\s+.*codex attach failed/)
+        expect(out).toContain('verified: server started, 8 tools.')
+        expect(out).toContain('restart cc (start a new session) to load the tools,')
+      })
+
+      it('exits 1 in JSON mode when one host attaches, another fails, and verification succeeds', async () => {
+        wireHosts(['codex'])
+
+        const { out } = await runCli(['attach', '--json'])
+        expect(process.exitCode).toBe(1)
+        expect(verifySpy).toHaveBeenCalledTimes(1)
+        expect(JSON.parse(out)).toEqual({
+          results: [
+            { key: 'cc', label: 'Claude Code', ok: true, message: 'attached' },
+            { key: 'codex', label: 'Codex CLI', ok: false, message: expect.stringContaining('codex attach failed') },
+          ],
+          verify: verifyOk,
+        })
+      })
+
+      it('exits 1 without running verification in text mode when all hosts fail', async () => {
+        wireHosts(['claude', 'codex'])
+
+        const { out } = await runCli(['attach'])
+        expect(process.exitCode).toBe(1)
+        expect(verifySpy).not.toHaveBeenCalled()
+        expect(out).toMatch(/--\s+cc\s+.*claude attach failed/)
+        expect(out).toMatch(/--\s+codex\s+.*codex attach failed/)
+        expect(out).not.toContain('verified:')
+      })
+
+      it('exits 1 without running verification in JSON mode when all hosts fail', async () => {
+        wireHosts(['claude', 'codex'])
+
+        const { out } = await runCli(['attach', '--json'])
+        expect(process.exitCode).toBe(1)
+        expect(verifySpy).not.toHaveBeenCalled()
+        expect(JSON.parse(out)).toEqual({
+          results: [
+            { key: 'cc', label: 'Claude Code', ok: false, message: expect.stringContaining('claude attach failed') },
+            { key: 'codex', label: 'Codex CLI', ok: false, message: expect.stringContaining('codex attach failed') },
+          ],
+          verify: null,
+        })
+      })
+
+      it('keeps exit code unset and existing output when all hosts attach and verification succeeds', async () => {
+        wireHosts([])
+
+        const { out: textOut } = await runCli(['attach'])
+        expect(process.exitCode).toBeUndefined()
+        expect(verifySpy).toHaveBeenCalledTimes(1)
+        expect(textOut).toMatch(/ok\s+cc\s+attached/)
+        expect(textOut).toMatch(/ok\s+codex\s+attached/)
+        expect(textOut).toContain('verified: server started, 8 tools.')
+        expect(textOut).toContain('restart cc, codex (start a new session) to load the tools,')
+
+        process.exitCode = undefined
+        verifySpy.mockClear()
+
+        const { out: jsonOut } = await runCli(['attach', '--json'])
+        expect(process.exitCode).toBeUndefined()
+        expect(verifySpy).toHaveBeenCalledTimes(1)
+        expect(JSON.parse(jsonOut)).toEqual({
+          results: [
+            { key: 'cc', label: 'Claude Code', ok: true, message: 'attached' },
+            { key: 'codex', label: 'Codex CLI', ok: true, message: 'attached' },
+          ],
+          verify: verifyOk,
+        })
       })
     })
   })
