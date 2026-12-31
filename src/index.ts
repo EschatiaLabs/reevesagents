@@ -14,9 +14,11 @@ export {
   sendText,
   sendKey,
   interrupt,
+  waitForAgentIdle,
+  waitForRunIdle,
   ALLOWED_KEYS,
 } from './core/runtime.js'
-export type { AllowedKey } from './core/runtime.js'
+export type { AllowedKey, WaitState, WaitResult, RunWaitResult } from './core/runtime.js'
 export { runDoctor } from './core/doctor.js'
 export { detectAvailable, buildCommand, BIN, PROVIDERS, isProvider, normalizeProvider } from './core/providers.js'
 export {

@@ -131,11 +131,12 @@ agent on another, then watch and steer both.
 ## Scripting from Node
 
 The package root exports a small programmatic API. With it, a script can add an
-agent to a run, type into it, press a key and read the result, and print only the
-lines it cares about, so intermediate output stays out of a model's context.
+agent to a run, type into it, press a key, wait for it to finish and read the
+result, printing only the lines it cares about, so intermediate output stays
+out of a model's context.
 
 ```js
-import { listRuns, spawnWorker, sendText, sendKey, peekAgent } from 'reevesagents'
+import { listRuns, spawnWorker, sendText, sendKey, waitForAgentIdle } from 'reevesagents'
 
 const run = listRuns()[0]                       // an existing, live run
 const agent = spawnWorker({
@@ -147,9 +148,15 @@ const agent = spawnWorker({
 
 sendText(agent.id, 'Also run the full test suite when you are done.')
 sendKey(agent.id, 'enter')                      // keys come from ALLOWED_KEYS
-console.log(peekAgent(agent.id, 20))
+const result = waitForAgentIdle(agent.id, { timeoutSeconds: 60 })
+console.log(result.state, result.output)
 ```
 
+`waitForAgentIdle` blocks until the pane is idle and returns the last lines
+with a `state` of `idle`, `timeout`, `no_detector` or `gone`.
+`waitForRunIdle(run.id, { timeoutSeconds: 60 })` does the same for every agent
+in a run under one deadline. The `WaitState`, `WaitResult` and
+`RunWaitResult` types are exported for typed callers.
 `interrupt(agent.id)` stops what an agent is doing, and `killAgent` ends it.
 `ALLOWED_KEYS` lists the keys `sendKey` accepts, and the `AllowedKey` type is
 exported for typed callers.
