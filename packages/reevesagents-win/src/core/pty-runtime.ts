@@ -382,8 +382,11 @@ async function injectStartupTask(agentId: string, runId: string, task: string, p
 export function startRun(request: StartRunRequest): { run: PtyRunRecord; agents: PtyAgentRecord[] } {
   const runId = randomUUID()
   const workingDir = resolveWorkingDir(request.working_dir, process.cwd())
-  const root = createAgent(runId, 'root', request.root, workingDir)
+  // Resolve session ownership before spawning ConPTY: on Windows the first probe
+  // blocks in PowerShell for up to 5s, which starves node-pty's 5s output-worker
+  // connection timeout if the PTY has already been started.
   const owner = reg.currentSessionOwner()
+  const root = createAgent(runId, 'root', request.root, workingDir)
   const run: PtyRunRecord = {
     id: runId,
     name: request.name.trim() || root.nickname,
