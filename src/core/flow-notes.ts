@@ -668,6 +668,8 @@ export function notesExist(runId: string, root?: string): boolean {
 // The file a `flow notes` caller should show for a run without an explicit head: the newest durable
 // file, whatever its head.
 export function newestNotesHead(runId: string, root?: string): string | null {
-  const files = listNotesFiles(runId, root).sort((a, b) => b.mtimeMs - a.mtimeMs)
+  const files = listNotesFiles(runId, root)
+    .filter(file => file.name.endsWith('.md'))
+    .sort((a, b) => b.mtimeMs - a.mtimeMs)
   return files[0]?.head ?? null
 }

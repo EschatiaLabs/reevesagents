@@ -40,7 +40,7 @@ name `reevesagents-win`. Both packages require Grok's `mcp list --json` support
 
 ## Core Tool Set
 
-Every attached host loads all 40 tool definitions when it starts. A session that
+Every attached host loads all 41 tool definitions when it starts. A session that
 only spawns agents and reads their output needs eight of them, so the server can
 advertise just those:
 
@@ -58,7 +58,7 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
 `send_text`, `send_key`, `list`, `kill` and `stop` (4,514 characters of
-definitions instead of 20,916). The default is the full list, so nothing changes
+definitions instead of 20,737). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
@@ -160,6 +160,7 @@ own CLI only if you explicitly want that worker to spawn more agents.
 - `install_skills`: install the ReevesAgents skill for skill-aware CLIs.
 - `flow_start`: attach a dev -> review -> fix flow to an existing run.
 - `flow_status`: read the dev -> review -> fix pipeline attached to one run.
+- `flow_notes`: read the verdict and findings from a published review round.
 - `flow_add_spec`: queue a block spec file on that pipeline.
 - `flow_incidents`: list and route durable flow incidents with an explicit `action`: `list`, `claim`, `ack` or `resolve` (`resolve` needs a note). It never sends text or keys to an agent pane.
 - `list_notifications`: list recent notification events (newest first, read-only) with optional `run`, `since`, `unread`, `kind`, `severity`, and `limit` filters (`kind` and `severity` take arrays and match any listed value), an exclusive `before` seq cursor for older pages, plus the unread summary.
@@ -234,6 +235,28 @@ What the fields mean when you are deciding whether to wait or to act:
 - `last_decision` / `log`: the most recent events, which is where
   `dispatch_unconfirmed` shows up when a paste landed but the submit was not
   confirmed.
+
+### `flow_notes { run_id, head?, round? }`
+
+Use this read-only tool to inspect the review behind a decision without a shell.
+Pass a run id or unique prefix. With only `run_id`, it selects the commit with
+the most recently published notes, even when the flow has moved on. It reads
+the latest round with notes for that commit. Pass the stored `head` to select
+a commit and a positive `round` to read a particular review. For example:
+
+```json
+{ "run_id": "run-flow-1", "head": "abc1234", "round": 2 }
+```
+
+The result includes `run_id`, `head`, `round`, a relative `ref`, `verdict` and
+`counts` for `blocker`, `major` and `minor`. The `findings` string contains just
+the finding lines with shortened paths and redacted secrets. An acceptance can
+have an empty findings string. A file with no recognizable verdict yields `null`
+for `verdict`.
+
+Only published notes are eligible. Pane captures and drafts stay out of the
+response. A missing review returns an error listing available heads or rounds
+when present. The call never advances the flow or sends anything to an agent.
 
 ### `flow_add_spec { run_id, path }`
 

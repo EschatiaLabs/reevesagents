@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createFlowState } from '../src/core/flow.js'
 import type { FlowDecision, FlowObservations } from '../src/core/flow.js'
 import { flowExists, readFlow, saveFlow } from '../src/core/flow-store.js'
+import { findingsText, notesDir, publishNotes, writePaneCapture } from '../src/core/flow-notes.js'
 import { listFlowIncidents, reconcileFlowIncidents } from '../src/core/flow-incidents.js'
 import { writeAgent, writeRun } from '../src/core/runs.js'
 import { shortHomePath } from '../src/utils/paths.js'
 
-// The two flow tools through the real MCP dispatch. `flow_status` must be read-only and
+// The flow tools through the real MCP dispatch. `flow_status` must be read-only and
 // `flow_add_spec` must validate before it touches the flow file.
 
 const execFileSync = vi.hoisted(() => vi.fn((file: string) => {
@@ -103,6 +104,89 @@ describe('flow_status', () => {
     expect(result.isError).toBe(true)
     expect(payload(result).error).not.toContain('Unknown tool')
     expect(payload(result).error).toContain('run id is required')
+  })
+})
+
+describe('flow_notes', () => {
+  const run = 'run-flow-1'
+  const head = 'abc1234'
+  const older = 'def5678'
+
+  it('reads the latest published findings without sending or modifying the flow or notes', async () => {
+    seedFlow()
+    publishNotes(run, head, 1, 'VERDICT: ACCEPT')
+    const key = ['sk', 'ant', 'abcdefghijklmnopqrstuvwxyz'].join('-')
+    const raw = [
+      '## Review',
+      '  MAJOR /private/project/a.ts:8 handle the missing value',
+      'MINOR b.ts:2 remove ' + key,
+      'VERDICT: CHANGES_REQUESTED',
+    ].join('\n')
+    const file = publishNotes(run, head, 3, raw)
+    // An older client may have left an unsanitised record behind.
+    writeFileSync(file.path, raw)
+    const pane = writePaneCapture(run, older, 9, 'VERDICT: ACCEPT')
+    const later = new Date(Date.now() + 10_000)
+    utimesSync(pane.path, later, later)
+    const before = readFlow(run)
+    const result = await call('flow_notes', { run_id: 'run-fl' })
+
+    expect(result.isError).toBeUndefined()
+    expect(payload(result)).toEqual({
+      run_id: run, head, round: 3, ref: file.ref, verdict: 'CHANGES_REQUESTED',
+      counts: { blocker: 0, major: 1, minor: 1 }, findings: findingsText(raw),
+    })
+    expect(payload(result).findings).toContain('[REDACTED]')
+    expect(result.content[0]!.text).not.toMatch(/VERDICT:|## Review|\/private\/project/)
+    expect(result.content[0]!.text).not.toContain(key)
+    expect(readFlow(run)).toEqual(before)
+    expect(readFileSync(file.path, 'utf8')).toBe(raw)
+  })
+
+  it('selects a specific historical round including an acceptance with no findings', async () => {
+    seedFlow()
+    const first = publishNotes(run, head, 1, 'VERDICT: ACCEPT')
+    utimesSync(first.path, 1, 1)
+    publishNotes(run, older, 1, 'VERDICT: ACCEPT')
+    publishNotes(run, older, 2, 'VERDICT: CHANGES_REQUESTED\nBLOCKER check the result')
+    const past = payload(await call('flow_notes', { run_id: run, head: older, round: 1 }))
+    expect(past).toMatchObject({ head: older, round: 1, verdict: 'ACCEPT', findings: '' })
+    const latest = payload(await call('flow_notes', { run_id: run }))
+    expect(latest).toMatchObject({ head: older, round: 2, findings: 'BLOCKER check the result' })
+  })
+
+  it('reads a legacy record without inventing a verdict or exposing the rest of the file', async () => {
+    seedFlow()
+    const file = publishNotes(run, head, 1, 'VERDICT: ACCEPT')
+    writeFileSync(file.path, '## Internal context\nMINOR clarify the label')
+    const result = await call('flow_notes', { run_id: run, round: 1 })
+    expect(payload(result)).toMatchObject({ verdict: null, findings: 'MINOR clarify the label' })
+  })
+
+  it('reports the available heads and rounds rather than substituting another answer', async () => {
+    seedFlow()
+    publishNotes(run, head, 1, 'VERDICT: ACCEPT')
+    publishNotes(run, head, 3, 'VERDICT: ACCEPT')
+    const missing = await call('flow_notes', { run_id: run, head, round: 2 })
+    expect(missing.isError).toBe(true)
+    expect(payload(missing).error).toContain('rounds: 1, 3')
+    const unknown = await call('flow_notes', { run_id: run, head: older })
+    expect(unknown.isError).toBe(true)
+    expect(payload(unknown).error).toContain('heads with notes: abc1234')
+  })
+
+  it('leaves an empty run untouched and rejects invalid selectors', async () => {
+    seedFlow()
+    const empty = await call('flow_notes', { run_id: run })
+    expect(empty.isError).toBe(true)
+    expect(payload(empty).error).toContain('no notes for run-flow-1')
+    expect(existsSync(notesDir(run))).toBe(false)
+    publishNotes(run, head, 1, 'VERDICT: ACCEPT')
+    for (const args of [{ round: 0 }, { round: 1.5 }, { head: 1 }, { head: '' }, { head: '../other' }]) {
+      expect((await call('flow_notes', { run_id: run, ...args })).isError).toBe(true)
+    }
+    const unknown = await call('flow_notes', { run_id: 'ghost' })
+    expect(payload(unknown).error).toContain('no flow for run ghost')
   })
 })
 
