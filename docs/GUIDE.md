@@ -157,6 +157,7 @@ with a `state` of `idle`, `timeout`, `no_detector` or `gone`.
 `waitForRunIdle(run.id, { timeoutSeconds: 60 })` does the same for every agent
 in a run under one deadline. The `WaitState`, `WaitResult` and
 `RunWaitResult` types are exported for typed callers.
+`peekAgent(agent.id, 20)` reads the last lines without waiting.
 `interrupt(agent.id)` stops what an agent is doing, and `killAgent` ends it.
 `ALLOWED_KEYS` lists the keys `sendKey` accepts, and the `AllowedKey` type is
 exported for typed callers.
