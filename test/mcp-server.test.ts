@@ -293,6 +293,177 @@ describe('handleAgentMcpTool', () => {
     })
   })
 
+  describe('wait', () => {
+    const CODEX_BUSY = '◦ Working (8s • esc to interrupt)\n\n› Ask Codex to do anything\n  GPT-6-Luna high · ~/projects/app'
+    const CODEX_IDLE = 'the answer\n\n› Ask Codex to do anything\n\n  GPT-6-Luna high · ~/projects/app\n  ← for agents · ? for shortcuts'
+    // What the mocked tmux shows: pane id -> screen. A pane that is not here has left its session.
+    let panes: Record<string, string>
+    // Unlike call(), this takes the first look before it returns, so a test can change the screen after it.
+    let start: (_args: Record<string, unknown>) => Promise<ToolResult>
+
+    beforeEach(async () => {
+      panes = {}
+      const { resetPaneObservations } = await import('../src/core/runtime.js')
+      resetPaneObservations()
+      const { handleAgentMcpTool } = await import('../src/surfaces/mcp/server.js')
+      start = args => handleAgentMcpTool('wait', args) as Promise<ToolResult>
+      execFileSync.mockImplementation(((file: string, args: string[] = []) => {
+        if (file === 'which') throw new Error('not found')
+        if (args.includes('list-panes')) return Object.keys(panes).join('\n')
+        if (args.includes('capture-pane')) return panes[args[args.indexOf('-t') + 1]!] ?? ''
+        return ''
+      }) as typeof execFileSync extends { mockImplementation(_fn: infer F): unknown } ? F : never)
+    })
+
+    afterEach(() => {
+      execFileSync.mockReset()
+      execFileSync.mockImplementation((file: string) => {
+        if (file === 'which') throw new Error('not found')
+        return ''
+      })
+    })
+
+    async function seed(agents: Array<Partial<AgentRecord> & { id: string }>, runId = 'run-w') {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      writeRun(makeRun(runId))
+      for (const agent of agents) writeAgent(makeAgent(agent.id, runId, { provider: 'codex', ...agent }))
+    }
+
+    it('answers no_detector with the reason for a provider without a busy signal', async () => {
+      await seed([{ id: 'a1', provider: 'qwen' }])
+      const result = await call('wait', { agent_id: 'a1' })
+      expect(result.isError).toBeUndefined()
+      expect(payload(result)).toEqual({
+        agent_id: 'a1',
+        state: 'no_detector',
+        reason: expect.stringContaining('no verified busy signal'),
+        lines: [],
+      })
+    })
+
+    it('answers gone for an unknown agent id and an unknown run id', async () => {
+      const agent = await call('wait', { agent_id: 'nope' })
+      expect(agent.isError).toBeUndefined()
+      expect(payload(agent)).toEqual({ agent_id: 'nope', state: 'gone', reason: 'agent not found: nope', lines: [] })
+
+      const run = await call('wait', { run_id: 'nope' })
+      expect(run.isError).toBeUndefined()
+      expect(payload(run)).toEqual({ run_id: 'nope', state: 'gone', reason: 'Run not found: nope', agents: [] })
+    })
+
+    it.each([
+      [{}, 'agent_id or run_id'],
+      [{ agent_id: ' ' }, 'agent_id or run_id'],
+      [{ agent_id: 'a1', run_id: 'r1' }, 'not both'],
+      [{ agent_id: 'a1', timeout_seconds: -1 }, 'timeout_seconds'],
+      [{ agent_id: 'a1', timeout_seconds: 1.5 }, 'timeout_seconds'],
+      [{ agent_id: 'a1', timeout_seconds: '5' }, 'timeout_seconds'],
+      [{ agent_id: 'a1', timeout_seconds: 601 }, 'timeout_seconds'],
+      [{ agent_id: 'a1', lines: 0 }, 'lines must be a positive integer'],
+    ])('rejects %j', async (args, message) => {
+      const result = await call('wait', args)
+      expect(result.isError).toBe(true)
+      expect(payload(result).error).toContain(message)
+    })
+
+    it('keeps the default timeout well under a 60 second host limit', async () => {
+      const { MCP_TOOLS, WAIT_TOOL_TIMEOUT_SECONDS } = await import('../src/surfaces/mcp/server.js')
+      expect(WAIT_TOOL_TIMEOUT_SECONDS).toBeLessThanOrEqual(45)
+      const timeout = MCP_TOOLS.find(tool => tool.name === 'wait')!.inputSchema.properties.timeout_seconds as { description: string }
+      expect(timeout.description).toContain(`Default ${WAIT_TOOL_TIMEOUT_SECONDS}`)
+    })
+
+    it('returns at once with the last lines of an agent that is already idle', async () => {
+      await seed([{ id: 'a1' }])
+      panes['%1'] = CODEX_IDLE
+      const result = payload(await call('wait', { agent_id: 'a1', timeout_seconds: 0, lines: 1 }))
+      expect(result).toEqual({ agent_id: 'a1', state: 'idle', lines: ['  ← for agents · ? for shortcuts'] })
+    })
+
+    it('times out after about a second and returns the tail it saw', async () => {
+      await seed([{ id: 'a1' }])
+      panes['%1'] = CODEX_BUSY
+      const started = Date.now()
+      const result = payload(await call('wait', { agent_id: 'a1', timeout_seconds: 1 }))
+      const elapsed = Date.now() - started
+      expect(result.state).toBe('timeout')
+      expect(result.reason).toBe('timed out after 1s waiting for a1 to go idle')
+      expect(result.lines.join('\n')).toContain('esc to interrupt')
+      expect(elapsed).toBeGreaterThanOrEqual(950)
+      expect(elapsed).toBeLessThan(2500)
+    })
+
+    it('answers other calls and other waits while one wait is blocked', async () => {
+      await seed([{ id: 'a1', tmux_pane_id: '%1' }, { id: 'a2', tmux_pane_id: '%2' }])
+      panes = { '%1': CODEX_BUSY, '%2': CODEX_BUSY }
+      const first = start({ agent_id: 'a1', timeout_seconds: 20 })
+      const second = start({ agent_id: 'a2', timeout_seconds: 20 })
+      expect(payload(await call('read', { agent_id: 'a1' }))).toContain('esc to interrupt')
+      panes['%2'] = CODEX_IDLE
+      expect(payload(await second).state).toBe('idle')
+      panes['%1'] = CODEX_IDLE
+      expect(payload(await first).state).toBe('idle')
+    })
+
+    it('answers gone when the pane closes or the record is removed during the wait', async () => {
+      const { deleteAgent, updateAgent } = await import('../src/core/runs.js')
+      await seed([{ id: 'a1', tmux_pane_id: '%1' }, { id: 'a2', tmux_pane_id: '%2' }])
+      panes = { '%1': CODEX_BUSY, '%2': CODEX_BUSY }
+      const closed = start({ agent_id: 'a1', timeout_seconds: 20 })
+      const removed = start({ agent_id: 'a2', timeout_seconds: 20 })
+      delete panes['%1']
+      updateAgent('run-w', 'a2', { ended_at: '2026-01-01T00:01:00.000Z' })
+      deleteAgent('a2')
+      expect(payload(await closed)).toMatchObject({ state: 'gone', reason: expect.stringContaining('no longer exists') })
+      expect(payload(await removed)).toMatchObject({ state: 'gone', reason: 'agent not found: a2' })
+    })
+
+    it('stops looking at the pane once the call is cancelled', async () => {
+      const { handleAgentMcpTool } = await import('../src/surfaces/mcp/server.js')
+      await seed([{ id: 'a1' }])
+      panes['%1'] = CODEX_BUSY
+      const abort = new AbortController()
+      const pending = handleAgentMcpTool('wait', { agent_id: 'a1', timeout_seconds: 20 }, 'full', abort.signal)
+      abort.abort()
+      const result = await pending as ToolResult
+      expect(payload(result).error).toBe('wait cancelled')
+      const calls = execFileSync.mock.calls.length
+      await new Promise(resolve => setTimeout(resolve, 700))
+      expect(execFileSync.mock.calls.length).toBe(calls)
+    })
+
+    it('waits for every live agent of a run and answers the worst state', async () => {
+      await seed([
+        { id: 'a1', tmux_pane_id: '%1' },
+        { id: 'a2', tmux_pane_id: '%2' },
+        { id: 'a3', tmux_pane_id: '%3', ended_at: '2026-01-01T00:01:00.000Z' },
+      ])
+      panes = { '%1': CODEX_IDLE, '%2': CODEX_BUSY }
+      const timedOut = payload(await call('wait', { run_id: 'run-w', timeout_seconds: 0 }))
+      expect(timedOut.state).toBe('timeout')
+      expect(timedOut.agents.map((agent: any) => [agent.agent_id, agent.state]).sort()).toEqual([['a1', 'idle'], ['a2', 'timeout']])
+
+      // An agent that has gone idle stays settled even if it starts another turn, as with the CLI.
+      const pending = start({ run_id: 'run-w', timeout_seconds: 20 })
+      panes = { '%1': CODEX_BUSY, '%2': CODEX_IDLE }
+      const idle = payload(await pending)
+      expect(idle).toMatchObject({ run_id: 'run-w', state: 'idle' })
+      expect(idle.agents).toHaveLength(2)
+      for (const agent of idle.agents) expect(agent.lines.join('\n')).toContain('the answer')
+
+      delete panes['%2']
+      expect(payload(await call('wait', { run_id: 'run-w', timeout_seconds: 0 })).state).toBe('gone')
+    })
+
+    it('does not count the headless host at the head of the run', async () => {
+      await seed([{ id: 'host', provider: 'cc', headless: true, tmux_pane_id: '' }, { id: 'a1' }])
+      panes['%1'] = CODEX_IDLE
+      const result = payload(await call('wait', { run_id: 'run-w', timeout_seconds: 0 }))
+      expect(result.state).toBe('idle')
+      expect(result.agents.map((agent: any) => agent.agent_id)).toEqual(['a1'])
+    })
+  })
+
   describe('tool registry', () => {
     it('advertises unique tool names that each resolve to a handler', async () => {
       const { MCP_TOOLS } = await import('../src/surfaces/mcp/server.js')
@@ -423,7 +594,7 @@ describe('handleAgentMcpTool', () => {
     })
   })
 
-  const TOOL_DESCRIPTION_BUDGET = 20934
+  const TOOL_DESCRIPTION_BUDGET = 21590
 
   describe('multiplexer wording', () => {
     const originalPlatform = process.platform
@@ -447,7 +618,8 @@ describe('handleAgentMcpTool', () => {
   })
 
   describe('tool description size', () => {
-    // 20934 characters over 40 tools on Windows, 20916 elsewhere, measured on this tree. It is up from 20884 because
+    // 21590 characters over 41 tools on Windows, 21572 elsewhere, measured on this tree. It is up from 20934 because
+    // #825 added the wait tool, from 20884 because
     // #662 made the run_id description of spawn say when the session run is used, from 20851 because #695 added
     // the status and limit filters to list_history, from 20818 because #686 added
     // the kind and severity filters to list_notifications, and from 20789 because #685 added
