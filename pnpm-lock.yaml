@@ -12,7 +12,7 @@ overrides:
   esbuild: 0.28.2
   fast-uri: 3.1.9
   hono: 4.13.27
-  ip-address: 10.7.7
+  ip-address: 10.7.8
   minimatch: 11.0.21
   qs: 6.16.1
   source-map-js: 1.2.4
@@ -1238,8 +1238,8 @@ packages:
       react-devtools-core:
         optional: true
 
-  ip-address@10.7.7:
-    resolution: {integrity: sha512-He15rAs4jip5AEAz7XM9L+S6Y8LBMIDj6YewbYuJfmDnOCKWb+3TLOGnHFBTAIW7wpm5ohtZ+Xyo5PEaG+O2vQ==}
+  ip-address@10.7.8:
+    resolution: {integrity: sha512-+8FnKCMojco38ZaIPeXH3tuGvPugGeu9qn3047/yst8m7wfd4B9H4rXTi9rD3hRTIQqYEj8EAea0MpBHR0m6Lg==}
     engines: {node: '>= 12'}
 
   ipaddr.js@1.9.1:
@@ -2686,7 +2686,7 @@ snapshots:
     dependencies:
       debug: 4.4.3
       express: 5.3.0
-      ip-address: 10.7.7
+      ip-address: 10.7.8
     transitivePeerDependencies:
       - supports-color
 
@@ -2886,7 +2886,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  ip-address@10.7.7: {}
+  ip-address@10.7.8: {}
 
   ipaddr.js@1.9.1: {}
 
