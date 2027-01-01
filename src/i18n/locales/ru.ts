@@ -536,6 +536,7 @@ export const ru = {
     'Ink TUI, Web UI, and agent run CLI': 'Ink TUI, Web UI и CLI для run агентов',
     'Install at least one supported provider CLI and make sure it is on PATH.': 'Установите хотя бы один поддерживаемый CLI провайдера и убедитесь, что он доступен в PATH.',
     'Install tmux and make sure it is on PATH.': 'Установите tmux и убедитесь, что он доступен в PATH.',
+    'Reinstall reevesagents so the optional @lydell/node-pty and @xterm/headless packages install.': 'Переустановите reevesagents, чтобы установить необязательные пакеты @lydell/node-pty и @xterm/headless.',
     'Interface': 'Интерфейс',
     'Last seen': 'Последняя активность',
     'License': 'Лицензия',

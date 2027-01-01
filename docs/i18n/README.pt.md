@@ -70,7 +70,7 @@ Põe o Claude Code, o Codex, o OpenCode, o Hermes, o Oh My Hermes (`omh`), o Kim
 Pi, o Aider, o Gemini CLI, o Antigravity CLI, o Cline CLI, o Crush, o Goose, o Kilo Code, o
 Letta Code, o Mistral Vibe, o Grok Build, o Kiro CLI, o Factory Droid, o
 Qoder CLI, o Warp, o Junie CLI, o GitHub Copilot CLI, o Cursor CLI, o
-Rovo CLI e outras CLIs de fornecedor a correr lado a lado no tmux. Pode
+Rovo CLI, Amp, Auggie CLI e outras CLIs de fornecedor a correr lado a lado no tmux. Pode
 usá-lo como uma CLI/TUI/Web UI normal, ou associar o seu MCP opcional para que
 um agente possa criar, ler, orientar e parar os restantes.
 

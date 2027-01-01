@@ -12,7 +12,7 @@ commande et chaque option, tout est recensé dans le [guide en ligne](https://re
   (Claude Code, Codex, Hermes, Oh My Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush,
   Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-  Rovo CLI et d'autres) travaillent côte à côte sur votre machine.
+  Rovo CLI, Amp, Auggie CLI et d'autres) travaillent côte à côte sur votre machine.
 - Un agent peut créer et piloter les autres via MCP. Par exemple, une session
   Claude Code peut faire travailler des agents Codex et Claude Code sur des
   tâches distinctes.
@@ -36,7 +36,7 @@ commande et chaque option, tout est recensé dans le [guide en ligne](https://re
   Codex, OpenCode, Hermes, Oh My Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI,
   Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build,
   Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI,
-  Cursor CLI ou Rovo CLI.
+  Cursor CLI, Rovo CLI, Amp ou Auggie CLI.
 
 ## Outils
 
@@ -78,7 +78,8 @@ reevesagents spawn claude-code:lead codex:worker \
 ```
 
 - `claude-code:lead` est le pilote, `codex:worker` un worker. Sans agent nommé,
-  l'exécution part par défaut sur `codex`.
+  l'exécution lance le premier fournisseur installé dans l'ordre du registre, celui
+  dans lequel `reevesagents providers` les liste, et échoue si aucun n'est installé.
 - `--name` étiquette l'exécution, `--cwd` fixe le dossier de travail (par défaut
   là où vous êtes), et `--prompt` est collé dans chaque agent.
 

@@ -69,7 +69,7 @@ ReevesAgents: локальное рабочее пространство для 
 запускает Claude Code, Codex, OpenCode, Hermes, Oh My Hermes (`omh`), Kimi, DeepSeek, Qwen, Pi, Aider,
 Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe,
 Grok Build, Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI,
-GitHub Copilot CLI, Cursor CLI, Rovo CLI и CLI других провайдеров бок о бок
+GitHub Copilot CLI, Cursor CLI, Rovo CLI, Amp, Auggie CLI и CLI других провайдеров бок о бок
 в tmux. Им можно пользоваться как обычным CLI, TUI или Web UI, а можно
 подключить опциональный MCP, и тогда один агент сможет запускать остальных,
 читать их вывод, направлять их и останавливать.

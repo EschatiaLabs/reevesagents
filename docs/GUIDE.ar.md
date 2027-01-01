@@ -6,7 +6,7 @@
 
 ## ما هو ReevesAgents
 
-- مساحة عمل محلية مجانية يعمل فيها وكلاء البرمجة لديك (Claude Code وCodex وHermes وOh My Hermes وDeepSeek وKimi وGemini CLI وAntigravity CLI وCline CLI وCrush وGoose وKilo Code وLetta Code وMistral Vibe وGrok Build وKiro CLI وFactory Droid وQoder CLI وWarp وJunie CLI وGitHub Copilot CLI وCursor CLI وRovo CLI وغيرها) جنبًا إلى جنب على جهازك.
+- مساحة عمل محلية مجانية يعمل فيها وكلاء البرمجة لديك (Claude Code وCodex وHermes وOh My Hermes وDeepSeek وKimi وGemini CLI وAntigravity CLI وCline CLI وCrush وGoose وKilo Code وLetta Code وMistral Vibe وGrok Build وKiro CLI وFactory Droid وQoder CLI وWarp وJunie CLI وGitHub Copilot CLI وCursor CLI وRovo CLI وAmp وAuggie CLI وغيرها) جنبًا إلى جنب على جهازك.
 - يمكن لوكيل واحد إنشاء الآخرين وقيادتهم عبر MCP. على سبيل المثال، تستطيع جلسة Claude Code تشغيل وكلاء Codex وClaude Code على مهام منفصلة.
 - ويمكنك استخدام ReevesAgents أيضًا كمساحة عمل عادية: أنشئ الوكلاء الذين تريدهم وواصِل إضافة المزيد بـ `reevesagents add`. يعملون جنبًا إلى جنب، ولا يتحكم أحد في أحد حتى تختار تفعيل الـ MCP.
 - وهو يقوم فوق أدوات CLI الموجودة لديك أصلًا، فيبقى كل تسجيل دخول في مكانه المعهود. لا يحمل ReevesAgents مفتاح API أبدًا، ولا يمسّ حركة النماذج لديك.
@@ -17,7 +17,7 @@
 - macOS أو Linux أو Windows 10 1809+ (نظام Windows الأصلي يعمل عبر بيئة winmux (ConPTY) المدمجة؛ ويعمل WSL أيضًا).
 - Node.js 22.12 أو أحدث.
 - tmux 3.0 أو أحدث (غير مطلوب على Windows الأصلي؛ يأتي winmux مرفقًا مع reevesagents).
-- أداة CLI واحدة على الأقل من مزوّد، مثبّتة وموثّقة: Claude Code أو Codex أو OpenCode أو Hermes أو Oh My Hermes أو Kimi أو DeepSeek أو Pi أو Qwen أو Aider أو Gemini CLI أو Antigravity CLI أو Cline CLI أو Crush أو Goose أو Kilo Code أو Letta Code أو Mistral Vibe أو Grok Build أو Kiro CLI أو Factory Droid أو Qoder CLI أو Warp أو Junie CLI أو GitHub Copilot CLI أو Cursor CLI أو Rovo CLI.
+- أداة CLI واحدة على الأقل من مزوّد، مثبّتة وموثّقة: Claude Code أو Codex أو OpenCode أو Hermes أو Oh My Hermes أو Kimi أو DeepSeek أو Pi أو Qwen أو Aider أو Gemini CLI أو Antigravity CLI أو Cline CLI أو Crush أو Goose أو Kilo Code أو Letta Code أو Mistral Vibe أو Grok Build أو Kiro CLI أو Factory Droid أو Qoder CLI أو Warp أو Junie CLI أو GitHub Copilot CLI أو Cursor CLI أو Rovo CLI أو Amp أو Auggie CLI.
 
 ## الأدوات
 
@@ -43,7 +43,7 @@ reevesagents spawn claude-code:lead codex:worker \
   --prompt "Say hello and list the files in this folder."
 ```
 
-- `claude-code:lead` هو القائد، و`codex:worker` عامل. وإن لم يُسمَّ أي وكيل، كان الافتراضي `codex`.
+- `claude-code:lead` هو القائد، و`codex:worker` عامل. وإن لم يُسمَّ أي وكيل، شُغّل أول مزوّد مثبّت بحسب ترتيب السجل، وهو الترتيب الذي يعرضه `reevesagents providers`، وتفشل العملية إن لم يكن أي مزوّد مثبّتًا.
 - يسمّي `--name` التشغيلة، ويحدّد `--cwd` مجلد العمل (الافتراضي مكانك الحالي)، ويُلصق `--prompt` في كل وكيل.
 
 أتفضّل بداية مرئية؟ شغّل `reevesagents` لواجهة TUI أو `reevesagents web` لواجهة Web UI المحلية وأنشئ التشغيلة من هناك.

@@ -388,6 +388,41 @@ describe('flow_start', () => {
     expect(payload(plain).review_prompt_template).toBeNull()
   })
 
+  it('queues the initial spec files in order in the same call, without sending anything', async () => {
+    seedRun()
+    const first = writeSpec('block_05.json', SPEC_JSON)
+    const second = writeSpec('block_06.json', SPEC_JSON.replace('block_05', 'block_06'))
+
+    const result = await call('flow_start', { run_id: RUN, dev: 'dev', review: 'review', specs: [first, second] })
+
+    expect(result.isError).toBeUndefined()
+    expect(readFlow(RUN, { root: registry }).specs.map(spec => spec.id)).toEqual(['block_05', 'block_06'])
+    expect(execFileSync.mock.calls.some(entry => entry[0] === 'tmux')).toBe(false)
+  })
+
+  it('leaves no flow file when the second spec of the batch is invalid', async () => {
+    seedRun()
+    const first = writeSpec('block_05.json', SPEC_JSON)
+
+    const result = await call('flow_start', { run_id: RUN, dev: 'dev', review: 'review', specs: [first, join(repo, 'ghost.json')] })
+
+    expect(result.isError).toBe(true)
+    expect(payload(result).error).toContain('ghost.json')
+    expect(flowExists(RUN, { root: registry })).toBe(false)
+  })
+
+  it('refuses a specs entry that is not a string and leaves no flow file', async () => {
+    seedRun()
+    const first = writeSpec('block_05.json', SPEC_JSON)
+
+    const result = await call('flow_start', { run_id: RUN, dev: 'dev', review: 'review', specs: [first, 7] })
+    expect(result.isError).toBe(true)
+    expect(payload(result).error).toContain('specs must be an array of file paths')
+    const notArray = await call('flow_start', { run_id: RUN, dev: 'dev', review: 'review', specs: first })
+    expect(payload(notArray).error).toContain('specs must be an array of file paths')
+    expect(flowExists(RUN, { root: registry })).toBe(false)
+  })
+
   it('rejects empty arguments through the handler, not through the unknown-tool path', async () => {
     const empty = await call('flow_start', {})
     expect(empty.isError).toBe(true)

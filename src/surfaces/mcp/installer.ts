@@ -143,19 +143,25 @@ interface OpencodeMcpCommands {
   global: boolean
 }
 
-// OpenCode prints its help on stderr (with an empty stdout), both on success and
-// on error, so read both streams.
-function helpText(bin: string, args: string[]): string {
+// Capture both stdout and stderr for a short-lived host CLI probe. OpenCode
+// prints its help on stderr (with an empty stdout) even on error, while Gemini
+// CLI (0.59+/0.64+) prints `mcp list` to stderr with exit code 0.
+function captureOutput(bin: string, args: string[], requireSuccess = false): string | undefined {
   try {
     const result = spawnSync(bin, args, {
       encoding: 'utf8',
       timeout: STATUS_TIMEOUT_MS,
       stdio: ['ignore', 'pipe', 'pipe'],
     })
+    if (requireSuccess && (result.error || result.status !== 0)) return undefined
     return `${result.stdout ?? ''}\n${result.stderr ?? ''}`
   } catch {
-    return ''
+    return requireSuccess ? undefined : ''
   }
+}
+
+function helpText(bin: string, args: string[]): string {
+  return captureOutput(bin, args) ?? ''
 }
 
 // Match a subcommand only where help lists it as a command line, so prose such as
@@ -361,6 +367,29 @@ const HOSTS: HostCli[] = [
     list: ['mcp', 'list'],
   },
   {
+    provider: 'gemini',
+    // gemini requires `<command> [args...]` before any `--`, and defaults both
+    // `add` and `remove` to `project` scope; pin `user` on both.
+    add: cmd => ['mcp', 'add', '--scope', 'user', SERVER_NAME, cmd.command, ...cmd.args],
+    remove: ['mcp', 'remove', '--scope', 'user', SERVER_NAME],
+    list: ['mcp', 'list'],
+  },
+  {
+    provider: 'kiro',
+    // kiro-cli accepts flags only, calls the user scope `global`, and repeats
+    // `--args` once per command argument.
+    add: cmd => ['mcp', 'add', '--name', SERVER_NAME, '--scope', 'global', '--command', cmd.command, ...cmd.args.flatMap(arg => ['--args', arg])],
+    remove: ['mcp', 'remove', '--name', SERVER_NAME, '--scope', 'global'],
+    list: ['mcp', 'list'],
+  },
+  {
+    provider: 'copilot',
+    // copilot always writes the user config (no `--scope` flag).
+    add: cmd => ['mcp', 'add', SERVER_NAME, '--', cmd.command, ...cmd.args],
+    remove: ['mcp', 'remove', SERVER_NAME],
+    list: ['mcp', 'list'],
+  },
+  {
     // Current OpenCode drives its own config through `mcp add`/`mcp list`/`mcp remove`.
     // Older versions only have an interactive `mcp add`, so hostFileOps falls back to
     // editing its config JSON directly instead.
@@ -478,11 +507,21 @@ function isAttached(host: HostCli, commands?: OpencodeMcpCommands): boolean {
     }
     // Status probe only: cap it at STATUS_TIMEOUT_MS so a slow host does not stall
     // hosts/setup for the full management timeout.
-    const out = execFileSync(hostBin(host), host.list, {
-      encoding: 'utf8',
-      timeout: STATUS_TIMEOUT_MS,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
+    // Gemini CLI (0.59+/0.64+) prints `mcp list` to stderr with empty stdout;
+    // require exit status 0 so unrelated error messages mentioning `reevesagents`
+    // are never miscounted as attached.
+    let out: string
+    if (host.provider === 'gemini') {
+      const captured = captureOutput(hostBin(host), host.list, true)
+      if (captured === undefined) return false
+      out = captured
+    } else {
+      out = execFileSync(hostBin(host), host.list, {
+        encoding: 'utf8',
+        timeout: STATUS_TIMEOUT_MS,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    }
     // Match the reevesagents name as a whole token, so a differently-named
     // sibling (e.g. reevesagents-foo) is never miscounted as attached.
     return /(?:^|[^-\w])reevesagents(?![-\w])/i.test(stripVTControlCharacters(out))

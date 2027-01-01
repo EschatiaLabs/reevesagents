@@ -12,7 +12,7 @@ e de cada opção, está tudo no [guia online](https://reevesagents.com/pt/docs/
   (Claude Code, Codex, Hermes, Oh My Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI, Crush,
   Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-  Rovo CLI e outros) trabalham lado a lado na sua máquina.
+  Rovo CLI, Amp, Auggie CLI e outros) trabalham lado a lado na sua máquina.
 - Um agente pode criar e conduzir os outros através do MCP. Por exemplo, uma
   sessão de Claude Code pode pôr agentes Codex e Claude Code a trabalhar em
   tarefas separadas.
@@ -35,7 +35,7 @@ e de cada opção, está tudo no [guia online](https://reevesagents.com/pt/docs/
   Codex, OpenCode, Hermes, Oh My Hermes, Kimi, DeepSeek, Pi, Qwen, Aider, Gemini CLI, Antigravity CLI,
   Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build,
   Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI,
-  Cursor CLI ou Rovo CLI.
+  Cursor CLI, Rovo CLI, Amp ou Auggie CLI.
 
 ## Ferramentas
 
@@ -77,7 +77,9 @@ reevesagents spawn claude-code:lead codex:worker \
 ```
 
 - `claude-code:lead` é o principal e `codex:worker` é um trabalhador. Se não
-  indicar nenhum agente, a execução assume `codex` por defeito.
+  indicar nenhum agente, a execução inicia o primeiro fornecedor instalado pela ordem
+  do registo, a mesma em que `reevesagents providers` os lista, e falha se nenhum
+  estiver instalado.
 - `--name` dá nome à execução, `--cwd` define a pasta de trabalho (por defeito,
   a pasta onde está) e `--prompt` é colado em cada agente.
 

@@ -225,6 +225,29 @@ describe('the log', () => {
     expect(read.events.map(event => event.title)).toEqual(['complete'])
   })
 
+  it('keeps the first event appended after a partial tail', () => {
+    appendNotification(valid({ title: 'first' }))
+    const path = notificationPaths(root).log
+    writeFileSync(path, `${readFileSync(path, 'utf-8')}{"seq":99,"kind":"run.created","tit`)
+
+    const second = appendNotification(valid({ title: 'second' })).event
+    const third = appendNotification(valid({ title: 'third' })).event
+
+    expect(third.seq).toBe(second.seq + 1)
+    expect(readNotifications().events.map(event => event.title)).toEqual(['third', 'second', 'first'])
+    // Only the fragment got a line of its own; the later append added no blank line.
+    expect(readFileSync(path, 'utf-8').split('\n')).toHaveLength(5)
+  })
+
+  it('keeps an event whose write lost only its newline', () => {
+    appendNotification(valid({ title: 'first' }))
+    const path = notificationPaths(root).log
+    writeFileSync(path, readFileSync(path, 'utf-8').trimEnd())
+
+    appendNotification(valid({ title: 'second' }))
+    expect(readNotifications().events.map(event => event.title)).toEqual(['second', 'first'])
+  })
+
   it('filters by run, by since and by unread, and honours the limit', () => {
     appendNotification(valid({ run_id: 'a', title: 'a1' }))
     appendNotification(valid({ run_id: 'b', title: 'b1' }))

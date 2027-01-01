@@ -12,7 +12,7 @@
   кодом (Claude Code, Codex, Hermes, Oh My Hermes, DeepSeek, Kimi, Gemini CLI, Antigravity CLI, Cline CLI,
   Crush, Goose, Kilo Code, Letta Code, Mistral Vibe, Grok Build, Kiro CLI,
   Factory Droid, Qoder CLI, Warp, Junie CLI, GitHub Copilot CLI, Cursor CLI,
-  Rovo CLI и другие) работают бок о бок на вашей машине.
+  Rovo CLI, Amp, Auggie CLI и другие) работают бок о бок на вашей машине.
 - Один агент может создавать других и управлять ими через MCP. Например, сессия
   Claude Code может вести агентов Codex и Claude Code по отдельным задачам.
 - Можно использовать ReevesAgents и как обычное рабочее пространство. Запустите
@@ -34,7 +34,7 @@
   Claude Code, Codex, OpenCode, Hermes, Oh My Hermes, Kimi, DeepSeek, Pi, Qwen, Aider,
   Gemini CLI, Antigravity CLI, Cline CLI, Crush, Goose, Kilo Code, Letta Code, Mistral Vibe,
   Grok Build, Kiro CLI, Factory Droid, Qoder CLI, Warp, Junie CLI,
-  GitHub Copilot CLI, Cursor CLI или Rovo CLI.
+  GitHub Copilot CLI, Cursor CLI, Rovo CLI, Amp или Auggie CLI.
 
 ## Инструменты
 
@@ -74,7 +74,9 @@ reevesagents spawn claude-code:lead codex:worker \
 ```
 
 - `claude-code:lead` здесь ведущий, `codex:worker` исполнитель. Если агентов не
-  указать, запуск по умолчанию получает `codex`.
+  указать, запускается первый установленный провайдер в порядке реестра, то есть в том
+  порядке, в котором их выводит `reevesagents providers`. Если не установлен ни один,
+  запуск завершается ошибкой.
 - `--name` задаёт имя запуска, `--cwd` рабочую папку (по умолчанию текущую), а
   `--prompt` вставляется в каждого агента.
 
