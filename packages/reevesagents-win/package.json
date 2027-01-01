@@ -22,7 +22,7 @@
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
   },
   "dependencies": {
-    "@lydell/node-pty": "1.2.0-beta.18",
+    "@lydell/node-pty": "1.2.0-beta.19",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@xterm/headless": "6.0.0",
     "commander": "^15.0.0",
