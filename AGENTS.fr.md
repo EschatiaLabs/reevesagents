@@ -204,8 +204,8 @@ La CLI hôte appelle elle-même les outils spawn/read/send. Voir
   `key <agent-id> enter` soumet.
 - Passez `--skip` quand personne ne sera là pour approuver les demandes, sinon
   les workers bloquent dès la première.
-- Utilisez `--json` (sur `spawn`, `runs`, `agents`, `providers`, `doctor`) quand
-  un script ou un agent doit lire des ids et de l'état plutôt que du texte.
+- Utilisez `--json` quand un script ou un agent doit lire des ids et de l'état plutôt que
+  du texte.
 - Nommez les fournisseurs par id ou par n'importe quel alias de
   `reevesagents providers` (`cc` ou `claude`, `codex`, `kimi`, ...).
 
@@ -227,7 +227,12 @@ La CLI hôte appelle elle-même les outils spawn/read/send. Voir
 
 ## Notes pour les scripts
 
-- `spawn`, `runs`, `agents`, `providers` et `doctor` acceptent tous `--json`.
+- Ces commandes acceptent `--json` : `spawn`, `add`, `runs`, `agents`, `reap`, `peek`,
+  `wait`, `stop`, `kill`, `send`, `key`, `interrupt`, `delete`, `delete-run`, `history`,
+  `delete-history`, `approvals`, `approve`, `deny`, `attach`, `detach`, `hosts`,
+  `providers`, `tools`, `skills`, `presets`, `show-preset`, `save-preset`,
+  `delete-preset`, `start-preset`, `config`, `setup`, `doctor` et toutes les
+  sous-commandes de `flow` et `notifications`.
 - `spawn --json` affiche l'id de l'exécution et l'id de chaque agent ;
   capturez-les, ou relisez-les via `runs --json` et `agents <run-id> --json`.
 - Redéfinissez le répertoire d'état avec `REEVES_REGISTRY` et le fichier de config

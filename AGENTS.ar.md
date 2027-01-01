@@ -146,7 +146,7 @@ reevesagents stop <run-id> --yes
 - تعامل مع `spawn` على أنه fire-and-forget. يعيد معرّفات لا إجابات. استعلم دوريًا بـ `runs` و`agents <run-id>` و`peek <agent-id> -n 40` لترى ما يفعله الفريق.
 - قدّم الإدخال على خطوتين: `send <agent-id> "..."` يلصق، و`key <agent-id> enter` يرسل.
 - مرّر `--skip` حين لا يوجد إنسان يجلس ليوافق على المطالبات، وإلا توقف العاملون عند أولها.
-- استخدم `--json` (مع `spawn` و`runs` و`agents` و`providers` و`doctor`) حين يحتاج برنامج نصي أو وكيل إلى قراءة المعرّفات والحالة بدل النص.
+- استخدم `--json` حين يحتاج برنامج نصي أو وكيل إلى قراءة المعرّفات والحالة بدل النص.
 - سمِّ المزوّدين بالمعرّف أو بأي كنية من `reevesagents providers` (`cc` أو `claude`، و`codex`، و`kimi`، ...).
 
 لا تفعل:
@@ -160,7 +160,7 @@ reevesagents stop <run-id> --yes
 
 ## ملاحظات البرمجة النصية
 
-- يقبل كل من `spawn` و`runs` و`agents` و`providers` و`doctor` الخيار `--json`.
+- تقبل الأوامر التالية الخيار `--json`: `spawn` و`add` و`runs` و`agents` و`reap` و`peek` و`wait` و`stop` و`kill` و`send` و`key` و`interrupt` و`delete` و`delete-run` و`history` و`delete-history` و`approvals` و`approve` و`deny` و`attach` و`detach` و`hosts` و`providers` و`tools` و`skills` و`presets` و`show-preset` و`save-preset` و`delete-preset` و`start-preset` و`config` و`setup` و`doctor` وجميع الأوامر الفرعية لكل من `flow` و`notifications`.
 - يطبع `spawn --json` معرّف التشغيلة ومعرّف كل وكيل؛ التقطها، أو اقرأها لاحقًا من `runs --json` و`agents <run-id> --json`.
 - تجاوز دليل الحالة بـ `REEVES_REGISTRY` وملف الإعداد بـ `REEVES_CONFIG` لإبقاء التشغيلة المبرمجة نصيًا معزولة عن `~/.reeves`.
 

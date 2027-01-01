@@ -203,8 +203,7 @@ Fazer:
   `key <agent-id> enter` submete.
 - Passe `--skip` quando não houver um humano para aprovar os pedidos, ou os
   trabalhadores ficam presos logo no primeiro.
-- Use `--json` (em `spawn`, `runs`, `agents`, `providers`, `doctor`) quando um
-  script ou um agente precisar de ler ids e estado em vez de texto.
+- Use `--json` quando um script ou um agente precisar de ler ids e estado em vez de texto.
 - Nomeie fornecedores pelo id ou por qualquer alias de `reevesagents providers`
   (`cc` ou `claude`, `codex`, `kimi`, ...).
 
@@ -226,7 +225,12 @@ Não fazer:
 
 ## Notas de scripting
 
-- `spawn`, `runs`, `agents`, `providers` e `doctor` aceitam todos `--json`.
+- Estes comandos aceitam `--json`: `spawn`, `add`, `runs`, `agents`, `reap`, `peek`,
+  `wait`, `stop`, `kill`, `send`, `key`, `interrupt`, `delete`, `delete-run`, `history`,
+  `delete-history`, `approvals`, `approve`, `deny`, `attach`, `detach`, `hosts`,
+  `providers`, `tools`, `skills`, `presets`, `show-preset`, `save-preset`,
+  `delete-preset`, `start-preset`, `config`, `setup`, `doctor` e todos os subcomandos de
+  `flow` e `notifications`.
 - `spawn --json` imprime o id da execução e o id de cada agente; capture-os, ou
   volte a lê-los com `runs --json` e `agents <run-id> --json`.
 - Substitua o diretório de estado com `REEVES_REGISTRY` e o ficheiro de
