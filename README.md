@@ -105,7 +105,7 @@ You already use these CLIs, and you are already signed in to them. ReevesAgents 
         <img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/readme/agent-control-light.webp" alt="The Agent control dialog listing six host CLIs, with Claude Code, Codex and OpenCode attached">
       </picture>
       <h3>Let one agent drive the rest</h3>
-      Attach the MCP to Claude Code, Codex, Kimi Code, Qwen Code, Hermes, OpenCode, Grok Build or Antigravity CLI, then restart that CLI to load the tools.
+      Attach the MCP to Claude Code, Codex, Kimi Code, Qwen Code, Hermes, OpenCode, Grok Build, Antigravity CLI, Gemini CLI, Kiro CLI or GitHub Copilot CLI, then restart that CLI to load the tools.
     </td>
     <td width="50%" valign="top">
       <picture>
@@ -141,7 +141,7 @@ You already use these CLIs, and you are already signed in to them. ReevesAgents 
 
 **Agent Control (MCP)**
 
-- `reevesagents attach` connects every installed host CLI, or one by its id: `cc`, `codex`, `kimi`, `qwen`, `hermes`, `opencode`, `grok` or `agy`. `hosts` shows the state and `detach <id>` removes it.
+- `reevesagents attach` connects every installed host CLI, or one by its id: `cc`, `codex`, `kimi`, `qwen`, `hermes`, `opencode`, `grok`, `agy`, `gemini`, `kiro` or `copilot`. `hosts` shows the state and `detach <id>` removes it.
 - The host gets tools to spawn agents, read their output, send text and keys, interrupt, stop, and handle approvals and presets. Workers get none of them unless you attach their CLI too.
 - A Claude Code plugin ships in this repository, and the server is listed in the official MCP Registry as io.github.EschatiaLabs/reevesagents.
 

@@ -130,7 +130,7 @@ einer einzigen Claude-Code-Sitzung heraus setzt du einen Codex-Agenten auf ein I
 einen zweiten Claude-Code-Agenten auf ein anderes. Danach schaust du beiden zu und lenkst
 sie.
 
-- CLIs, die das heute hosten können: cc, codex, kimi, qwen, opencode, hermes, agy, grok.
+- CLIs, die das heute hosten können: cc, codex, kimi, qwen, opencode, hermes, agy, grok, gemini, kiro, copilot.
   OpenCode hängst du genauso an, mit `reevesagents attach opencode` oder einem bloßen `reevesagents attach`.
 - Worker bekommen diese Tools standardmäßig nicht, ein Worker kann also keine weiteren
   Agenten starten. Soll ein Worker eigene Sub-Agenten steuern, hänge den MCP auch an
