@@ -36,6 +36,18 @@ describe('verdict scanning', () => {
     expect(countVerdicts('verdict: ACCEPT and VERDICT: ACCEPT')).toBe(2)
   })
 
+  it('does not treat words that only start with a verdict as a verdict', () => {
+    for (const line of [
+      'VERDICT: ACCEPTANCE tests are failing, do not merge',
+      'VERDICT: ACCEPTABLE only after the fix below',
+      'VERDICT: CHANGES_REQUESTEDS',
+    ]) {
+      expect(countVerdicts(line)).toBe(0)
+      expect(lastVerdict(line)).toBeNull()
+      expect(scanVerdict(line)).toMatchObject({ count: 0, last: null })
+    }
+  })
+
   it('collects the findings lines, newest last', () => {
     const pane = [
       'VERDICT: CHANGES_REQUESTED',
