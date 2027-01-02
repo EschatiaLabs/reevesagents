@@ -78,6 +78,7 @@ let sessions: WMSession[] = []
 const panes = new Map<string, Pane>()
 const buffers = new Map<string, string>()
 let clients: AttachClient[] = []
+let nextSessionId = 0
 let nextWindowId = 0
 let nextPaneId = 0
 let anySessionCreated = false
@@ -105,6 +106,7 @@ function fmtContext(session: WMSession | null, window: WMWindow | null, paneId: 
   const groupList = group ? members.map(m => m.name).join(',') : ''
   const pane = panes.get(paneId)
   return {
+    session_id: session?.id ?? '',
     session_name: session?.name ?? '',
     session_attached: session?.attached ?? 0,
     session_group: group,
@@ -113,9 +115,13 @@ function fmtContext(session: WMSession | null, window: WMWindow | null, paneId: 
     window_id: window?.id ?? '',
     window_name: window?.name ?? '',
     window_index: window?.index ?? 0,
+    window_panes: window ? 1 : 0,
     pane_id: paneId,
     pane_pid: pane?.pid ?? 0,
+    pane_dead: !pane || pane.exited ? 1 : 0,
     pane_current_command: pane?.cmd ?? '',
+    pid: process.pid,
+    socket_path: pipeName,
   }
 }
 
@@ -315,7 +321,7 @@ async function handle(argv: string[], req: Request): Promise<Reply | { streamSes
         if (!leader) return { code: 1, stdout: '', stderr: `can't find session: ${strs.t}` }
         group = leader.group || leader.name
       }
-      const sess: WMSession = { name, createdSec: nowSec(), group, windows: [], currentWindowId: '', attached: 0 }
+      const sess: WMSession = { id: `$${nextSessionId++}`, name, createdSec: nowSec(), group, windows: [], currentWindowId: '', attached: 0 }
       if (group) {
         const leaderLive = liveSession(group)
         if (!leaderLive) return { code: 1, stdout: '', stderr: `can't find session: ${strs.t}` }

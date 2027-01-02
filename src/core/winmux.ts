@@ -17,6 +17,7 @@ export interface WMWindow {
 }
 
 export interface WMSession {
+  id: string // '$N'
   name: string
   createdSec: number
   group: string // name of the session this was created from, '' when not grouped
@@ -266,6 +267,7 @@ export function resolveTarget(
 // ---------------------------------------------------------------- formats
 
 export interface FmtCtx {
+  session_id: string
   session_name: string
   session_attached: number
   session_group: string
@@ -274,15 +276,20 @@ export interface FmtCtx {
   window_id: string
   window_name: string
   window_index: number
+  window_panes: number
   pane_id: string
   pane_pid: number
+  pane_dead: number
   pane_current_command: string
+  pid: number
+  socket_path: string
 }
 
 const FORMAT_KEYS = [
-  'session_name', 'session_attached', 'session_group', 'session_group_list',
-  'session_created', 'window_id', 'window_name', 'window_index',
-  'pane_id', 'pane_pid', 'pane_current_command',
+  'session_id', 'session_name', 'session_attached', 'session_group', 'session_group_list',
+  'session_created', 'window_id', 'window_name', 'window_index', 'window_panes',
+  'pane_id', 'pane_pid', 'pane_dead', 'pane_current_command',
+  'pid', 'socket_path',
 ] as const
 
 const SHORT_FORMATS: Record<string, string> = { S: 'session_name', I: 'window_index', W: 'window_name', D: 'pane_id' }

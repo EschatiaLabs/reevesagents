@@ -1,7 +1,13 @@
 import { createHash } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from 'node:child_process'
 import { execTmux } from './tmux.js'
 import type { HistoryTerminal } from './types.js'
+
+type ProcessProbeRunner = (
+  _file: string,
+  _args: readonly string[],
+  _options: ExecFileSyncOptionsWithStringEncoding,
+) => string
 
 // Bind the original server and pane to the process birth time. PID or pane ID alone can be recycled.
 export function terminalIdentity(agent: HistoryTerminal, tmux = execTmux, started = processStart): string | undefined {
@@ -9,7 +15,7 @@ export function terminalIdentity(agent: HistoryTerminal, tmux = execTmux, starte
   if (!pid || !session || !/^@\d+$/.test(window) || !/^%\d+$/.test(pane)) return
   try {
     const format = '#{session_name} #{window_id} #{pane_id} #{pane_pid} #{pane_dead} #{window_panes} #{session_id} #{pid} #{socket_path}'
-    const rows = tmux(['list-panes', '-s', '-t', '=' + session, '-F', format]).trimEnd().split('\n')
+    const rows = tmux(['list-panes', '-s', '-t', '=' + session, '-F', format]).trimEnd().split(/\r?\n/)
     const prefix = [session, window, pane, pid, 0, 1, ''].join(' ')
     const row = rows.find(line => line.startsWith(prefix))
     if (!row || !/^\$\d+ \d+ .+/.test(row.slice(prefix.length))) return
@@ -18,8 +24,26 @@ export function terminalIdentity(agent: HistoryTerminal, tmux = execTmux, starte
   } catch { /* A missing server or process is never a match. */ }
 }
 
-function processStart(pid: number): string {
-  return execFileSync('ps', ['-p', String(pid), '-o', 'lstart='], {
+export function processStart(
+  pid: number,
+  platform = process.platform,
+  run: ProcessProbeRunner = execFileSync,
+): string {
+  if (!Number.isInteger(pid) || pid <= 0) return ''
+  if (platform === 'win32') {
+    return run('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      `(Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o')`,
+    ], {
+      encoding: 'utf8',
+      timeout: 5000,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  }
+  return run('ps', ['-p', String(pid), '-o', 'lstart='], {
     encoding: 'utf8', timeout: 1000, env: { ...process.env, LC_ALL: 'C' }, stdio: ['ignore', 'pipe', 'ignore'],
   }).trim()
 }

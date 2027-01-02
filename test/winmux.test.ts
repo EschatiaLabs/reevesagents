@@ -28,7 +28,7 @@ function state(...groups: WMSession[][]): { sessions: WMSession[] } {
   return { sessions: groups.flat() }
 }
 
-function mkSession(world: { name: string; windows?: Partial<WMSession['windows'][number]>[]; current?: string; group?: string; created?: number; attached?: number }): WMSession {
+function mkSession(world: { id?: string; name: string; windows?: Partial<WMSession['windows'][number]>[]; current?: string; group?: string; created?: number; attached?: number }): WMSession {
   const windows = (world.windows ?? [{}]).map((w, i) => ({
     id: w.id ?? `@${i}`,
     name: w.name ?? `w${i}`,
@@ -36,6 +36,7 @@ function mkSession(world: { name: string; windows?: Partial<WMSession['windows']
     paneId: w.paneId ?? `@${i}`,
   }))
   return {
+    id: world.id ?? '$0',
     name: world.name,
     createdSec: world.created ?? 1,
     group: world.group ?? '',
@@ -131,6 +132,7 @@ describe('targets', () => {
 describe('formats', () => {
   const s1 = mkSession({ name: 'run', windows: [{ id: '@5', name: 'claude', index: 3, paneId: '%7' }], group: 'anchor', created: 42, attached: 1 })
   const ctx = {
+    session_id: '$2',
     session_name: s1.name,
     session_attached: s1.attached,
     session_group: s1.group,
@@ -139,15 +141,23 @@ describe('formats', () => {
     window_id: '@5',
     window_name: 'claude',
     window_index: 3,
+    window_panes: 1,
     pane_id: '%7',
     pane_pid: 1234,
+    pane_dead: 0,
     pane_current_command: 'node',
+    pid: 9876,
+    socket_path: '\\\\.\\pipe\\reeves-winmux-0123456789ab',
   }
   it('expands #{...} and short forms, unknown vars to empty', () => {
     expect(expandFormat('#{session_name}:#{window_index}', ctx)).toBe('run:3')
     expect(expandFormat('#{window_id} #{pane_id} #{pane_pid}', ctx)).toBe('@5 %7 1234')
     expect(expandFormat('#S:#I #W #D #{nope}', ctx)).toBe('run:3 claude %7 ')
     expect(expandFormat('#{session_group_list}', ctx)).toBe('anchor,run')
+  })
+  it('expands the history-terminal identity format tokens', () => {
+    const fmt = '#{session_name} #{window_id} #{pane_id} #{pane_pid} #{pane_dead} #{window_panes} #{session_id} #{pid} #{socket_path}'
+    expect(expandFormat(fmt, ctx)).toBe('run @5 %7 1234 0 1 $2 9876 \\\\.\\pipe\\reeves-winmux-0123456789ab')
   })
 })
 

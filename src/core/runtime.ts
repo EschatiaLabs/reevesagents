@@ -520,7 +520,7 @@ function createAgentWindow(
     const ids = parseTmuxIds(output)
     windowId = ids.windowId
     const agent = newAgentRecord(id, runId, tmuxSession, role, config, workingDir, ids, permissions)
-    if (driver === realDriver && process.platform !== 'win32') agent.terminal_identity = terminalIdentity(agent)
+    if (driver === realDriver) agent.terminal_identity = terminalIdentity(agent)
     writeAgent(agent)
     sendDelayedStartupInput(driver, agent, config, readyDelayMs)
     return agent
