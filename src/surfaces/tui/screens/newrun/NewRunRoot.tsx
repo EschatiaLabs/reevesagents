@@ -13,7 +13,9 @@ import { StepIndicator } from '../../components/StepIndicator.js'
 import { TextField } from '../../components/TextField.js'
 import { useRouter } from '../../router.js'
 import { useWizard } from '../../contexts/WizardContext.js'
+import { useLanguage } from '../../contexts/LanguageContext.js'
 import { PROVIDERS, providerSupportsAuthMode, providerSupportsEffort } from '../../../../core/providers.js'
+import { translatePhrase } from '../../../../i18n/catalog.js'
 import { modelDisplayName } from '../../../../core/model-catalog.js'
 import { modelBadgeLabel, modelColor, providerColor, providerDisplayName } from '../../../../utils/display.js'
 import type { Permissions, Effort, AuthMode, Provider } from '../../../../core/types.js'
@@ -64,6 +66,7 @@ function cycle<T>(values: readonly T[], current: T, dir: 1 | -1): T {
 export function NewRunRoot() {
   const { push, pop } = useRouter()
   const { state, updateRoot, reset } = useWizard()
+  const { language } = useLanguage()
   const { rows: termRows } = useWindowSize()
   const bodyRows = frameBodyRows(termRows, true, false)
   const compactBody = bodyRows <= 9
@@ -88,12 +91,12 @@ export function NewRunRoot() {
         label: 'Permissions',
         current: state.root.permissions,
         values: PERMISSIONS_VALUES,
-        display: permissionDisplay(state.root.permissions),
+        display: translatePhrase(language, permissionDisplay(state.root.permissions)),
         hint: state.root.permissions === 'skip' ? 'trusted workspaces only' : 'provider asks before sensitive actions',
       },
     ]
     if (providerSupportsAuthMode(state.root.provider)) {
-      list.push({ kind: 'picker', id: 'authMode', label: 'Auth', current: state.root.authMode, values: AUTH_MODE_VALUES, display: authModeDisplay(state.root.authMode), hint: 'api-key uses the API key instead of the default login' })
+      list.push({ kind: 'picker', id: 'authMode', label: 'Auth', current: state.root.authMode, values: AUTH_MODE_VALUES, display: translatePhrase(language, authModeDisplay(state.root.authMode)), hint: 'api-key uses the API key instead of the default login' })
     }
     if (providerSupportsEffort(state.root.provider)) {
       list.push({ kind: 'picker', id: 'effort', label: 'Effort', current: state.root.effort, values: EFFORT_VALUES })
