@@ -44,15 +44,46 @@ describe('pty-runtime (real pty, stub CLI)', () => {
     return { run, agentId: agents[0]!.id }
   }
 
+  // On Windows, @lydell/node-pty enforces a 5s CONNECTION_TIMEOUT for its
+  // ConPTY conoutSocketWorker thread to connect. The first cold ConPTY spawn
+  // on a busy runner can exceed 5s, causing WindowsTerminal to emit onExit(-1)
+  // before the stub process starts and dropping the agent from `live`.
+  // Wait for STUB READY and retry once if the cold-start ConPTY connection
+  // drops before the stub comes up (zero overhead on the normal path).
+  async function spawnReadyStub(task = '', maxAttempts = 2) {
+    for (let attempt = 1; ; attempt++) {
+      const spawned = spawnStub(task)
+      let exitedBeforeReady = false
+      await waitUntil(async () => {
+        if (!isAgentLive(spawned.agentId)) {
+          exitedBeforeReady = true
+          return true
+        }
+        try {
+          return (await readAgent(spawned.agentId, 50)).includes('STUB READY')
+        } catch (err) {
+          if (!isAgentLive(spawned.agentId)) {
+            exitedBeforeReady = true
+            return true
+          }
+          throw err
+        }
+      })
+      if (!exitedBeforeReady) return spawned
+      resetRuntimeSeams()
+      if (attempt >= maxAttempts) {
+        throw new Error(`stub CLI exited before printing STUB READY after ${maxAttempts} attempts`)
+      }
+    }
+  }
+
   it('captures stub output through read', async () => {
-    const { agentId } = spawnStub()
-    await waitUntil(async () => (await readAgent(agentId, 50)).includes('STUB READY'))
+    const { agentId } = await spawnReadyStub()
     expect(await readAgent(agentId, 50)).toContain('STUB READY')
   })
 
   it('delivers send_text + send_key enter to the agent', async () => {
-    const { agentId } = spawnStub()
-    await waitUntil(async () => (await readAgent(agentId, 50)).includes('STUB READY'))
+    const { agentId } = await spawnReadyStub()
     sendText(agentId, 'hello world')
     await sendKey(agentId, 'enter')
     await waitUntil(async () => (await readAgent(agentId, 80)).includes('ECHO: hello world'))
@@ -60,8 +91,7 @@ describe('pty-runtime (real pty, stub CLI)', () => {
   })
 
   it('kill terminates the agent, marks it ended, and archives the single-agent run', async () => {
-    const { run, agentId } = spawnStub()
-    await waitUntil(async () => (await readAgent(agentId, 50)).includes('STUB READY'))
+    const { run, agentId } = await spawnReadyStub()
 
     const ended = killAgent(agentId)
     expect(ended.ended_at).not.toBeNull()
@@ -72,8 +102,7 @@ describe('pty-runtime (real pty, stub CLI)', () => {
   })
 
   it('interrupt (ctrl-c) makes the stub exit and drops it from the live map', async () => {
-    const { agentId } = spawnStub()
-    await waitUntil(async () => (await readAgent(agentId, 50)).includes('STUB READY'))
+    const { agentId } = await spawnReadyStub()
     interrupt(agentId)
     await waitUntil(() => !isAgentLive(agentId))
     expect(isAgentLive(agentId)).toBe(false)
