@@ -30,7 +30,7 @@ export const NOTES_LIMIT = 20
 // Both spellings that have been observed in practice: a review prompt may ask for either, and
 // the parser should not care which language the reviewer answered in. Optional separators cover
 // "VERDICT: ACCEPT", "ВЕРДИКТ — CHANGES_REQUESTED" and the bare "verdict ACCEPT".
-const VERDICT_PATTERN = /(?:VERDICT|ВЕРДИКТ)\s*[:\-—]?\s*(ACCEPT|CHANGES_REQUESTED)/gi
+const VERDICT_PATTERN = /(?:VERDICT|ВЕРДИКТ)\s*[:\-—]?\s*(ACCEPT|CHANGES_REQUESTED)\b/gi
 const NOTES_PATTERN = /^(BLOCKER|MAJOR|MINOR)\b/
 
 // Trimmed window of the capture: `tmux capture-pane -S -400` returns history with the pane's
