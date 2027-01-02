@@ -153,6 +153,172 @@ sie.
 - `stop` und `kill` beenden Arbeit, und die `delete`-Befehle räumen beendete Datensätze
   weg. Ohne `--yes` läuft keiner von ihnen.
 
+## Einen dev -> review -> fix Flow ausführen
+
+Ein Flow hängt die dev -> review -> fix Schleife an einen Durchlauf und speichert seinen
+Zustand in `~/.reeves/flows/<run-id>.json`. Die Zeile in der TUI und die Karte in der Web UI
+zeigen ein Badge (etwa `flow: review (2/6)` oder `flow: escalated`); ein Flow, der einen
+Menschen braucht, wird in derselben Warnfarbe hervorgehoben wie ein veralteter Durchlauf.
+
+- `reevesagents flow start --run <run> --dev <agent> --review <agent>` — hängt einen Flow an
+  einen bestehenden Durchlauf. Beide Agenten müssen bereits zu diesem Durchlauf gehören;
+  `--repo` zeigt standardmäßig auf das Arbeitsverzeichnis des Durchlaufs. Mit `--spec <file…>`
+  reihst du Blöcke ein, die der Dev nach dem ersten ACCEPT erhält. `--replace` ersetzt nur
+  einen abgeschlossenen (`escalated` oder `done`) Flow.
+- `reevesagents flow status --run <run>` — Zustand, Rundenbudget, Commit unter Review,
+  letztes Verdict, letzte Entscheidung, aktiver Hold und offene Incidents. Mit `--json` für Skripte.
+- `reevesagents flow tick --run <run> --dry-run` — zeigt, was die Engine als Nächstes tun
+  würde, ohne etwas zu senden oder zu schreiben. Ohne `--dry-run` wird der Schritt über die
+  Idle-Prüfung ausgeführt; ein nicht sicher freier Pane wird abgelehnt.
+- `reevesagents flow add-spec --run <run> --file <spec.json…>` — reiht weitere Arbeit nach
+  dem Start ein. Ein strukturierter Block braucht `requirements` und `checks`; `--markdown <file…>`
+  fügt bewusst einen unstrukturierten Brief mit Warnung hinzu.
+- `reevesagents flow drop-spec --run <run> --id <spec> --yes` — entfernt einen noch nicht
+  gesendeten Block (`--reason <text>` wird protokolliert). Bereits gesendete Blöcke lassen
+  sich nicht entfernen. Bei einem importierten Plan gehört die Warteschlange dem Plan; nutze
+  dort `flow plan set --item <id> --status skipped`.
+- `reevesagents flow pause --run <run>` / `reevesagents flow resume --run <run>` — parkt den
+  Flow und nimmt ihn wieder auf. Ein pausierter Flow wird nie getickt und sendet nichts; bei
+  einem eskalierten Flow vergibt `resume` ein frisches Rundenbudget.
+- `reevesagents flow stop --run <run> --yes` — schließt den Flow endgültig. Die Datei bleibt
+  für `flow status` und `flow logs` erhalten; ohne `--yes` wird der Befehl verweigert.
+- `reevesagents flow notes --run <run> [--head <sha>] [-r <N>] [--json]` — liest die
+  Review-Befunde aus `~/.reeves/flows/<run-id>/notes/<head>-r<N>.md`. Geheimnisse und absolute
+  Pfade werden entfernt.
+- `reevesagents flow logs --run <run> [-n 20] [--json]` — das Flow-Protokoll (Übergänge,
+  Dispatches, Verdicts, Ablehnungen, Eskalationen), niemals mit Prompt-Text.
+- `reevesagents flow incidents list --run <run>` — zeigt offene Incidents mit Eigentümer,
+  Schweregrad, Alter, Anzahl und Belegen. `claim`, `ack` (bestätigt Übernahme, löst aber nicht
+  auf) und `resolve --note <what changed>` verwalten sie. Warnungen gehen an den Orchestrator;
+  Blocker geben ihm zehn Minuten für ein ACK und erzeugen danach eine menschliche Freigabe.
+- **Fragen von Agenten:** `flow status` zeigt `agent question <agent>: <text>`. Antworte
+  direkt im Pane des Agenten; der Flow drückt keine Tasten für dich. Bleibt eine Frage 20
+  Minuten unbeantwortet, eskaliert sie einmal als `question_unanswered`.
+- **Unterbrochene Sendungen:** `submit_retry` und `dispatch_retry_enter` dokumentieren
+  Enter-Wiederholungen, ohne denselben Prompt zweimal einzufügen. Kann Enter nicht bestätigt
+  werden, erscheint `dispatch_unconfirmed`; eine unklare Zustellung wird zu `dispatch_unresolved`.
+- **Externer Treiber:** Im Produkt tickt nichts selbst. Ein Timer (`reeves-flow-tick.timer`)
+  oder Cron-Job führt `reevesagents flow tick --all` aus und sendet höchstens einen Prompt pro
+  Durchlauf. Auch manuelles `flow tick --run <id>` oder MCP `flow_step` bewegen einen Flow.
+- **Typische Stoppgründe in `flow logs`:** `review_unsubstantiated` (Review ohne Befund),
+  `composer_dirty` (fremder Text im Eingabefeld), `target_not_ready` (Pane noch nicht bereit),
+  `dispatch_unconfirmed` (Prompt eingefügt, aber Start nicht bestätigt). Ein Flow ohne
+  lebenden Durchlauf wird als `orphaned` geparkt.
+
+### Was du in der Web UI siehst
+
+Die Schaltfläche **Logs** im Header öffnet das Benachrichtigungsprotokoll mit Filtern für
+Durchlauf, Art und Schweregrad, „Nur ungelesen“ und *Alle als gelesen markieren*. Das
+Plan-Icon auf einer Durchlaufkarte öffnet den Plan (`done/total`, Wartepunkte und Details je
+Eintrag). Eine Karte mit ungelesenen Meldungen pulsiert für `agent_pulse_ms` (`0` schaltet
+das Pulsieren aus).
+
+### Das Benachrichtigungsprotokoll
+
+Ereignisse landen anhängend unter `~/.reeves/notifications.jsonl` (`0600`, rotiert bei 2000
+Ereignissen oder 2 MiB):
+
+- `reevesagents notifications list [--run <id>] [--unread] [--kind <kind>] [--severity <level>] [--limit N] [--before <seq>] [--json]`
+- `reevesagents notifications read [--seq N] [--json]`
+
+`severity` ist `error`, `warn` oder `info`; `kind` beschreibt das Ereignis (etwa
+`flow.escalated`, `flow.review_timeout`, `plan.item_done`, `plan.item_blocked`). Die Flow-
+und Plan-Arten sind dem Produkt vorbehalten; über die Ingest-Route gespeicherte Einträge
+tragen immer `source: external`. Abrufbar auch über `GET /api/notifications` und `GET /api/state`.
+
+### Wenn der Flow eskaliert
+
+Eine Eskalation ist nie still: Der Tick erzeugt **eine Freigabe** (`flow escalated: <reason>`),
+die unter Approvals in der TUI und in der Web UI erscheint.
+
+- **Approve** legt den Eintrag zurück in `queued`, setzt den Rundenzähler auf Null und bringt
+  den Flow zurück auf `idle`.
+- **Deny** schließt den Flow als `done` (`close_reason` enthält Grund und Notiz) und markiert
+  den Eintrag als `skipped`.
+
+Pro Eskalation gibt es genau eine Freigabe; erst nach `flow resume` und einer neuen Eskalation
+entsteht eine neue Entscheidung.
+
+### Maschinentokens werden nicht übersetzt
+
+Prompts sind Englisch. Die Maschinentokens — `VERDICT: ACCEPT|CHANGES_REQUESTED`,
+`BLOCKER|MAJOR|MINOR`, `file:line`, `no findings` — sind Teil des Vertrags und werden in
+keiner Sprache übersetzt. Der Parser akzeptiert zusätzlich das ältere `ВЕРДИКТ:`.
+
+### Zustand und Wiederherstellung
+
+Der Flow-Zustand liegt unter `<registry>/flows/<run-id>.json`, Plan und Notes unter
+`<registry>/flows/<run-id>/`. Standard für `<registry>` ist `~/.reeves`; `REEVES_REGISTRY`
+wählt ein anderes Verzeichnis. Stoppe vor Upgrades oder Wiederherstellungen den externen
+Scheduler und alle manuellen Schritte und sichere Registry und Repository. Ungültiges JSON
+wird als Fehler gemeldet statt still zurückgesetzt. Prüfe bei einem pausierten oder
+blockierten Flow zuerst `flow status`, `flow logs` und `flow incidents list`.
+
+### Plan-Workflow und geplante Ausführung
+
+`reevesagents flow plan …` spiegelt die Checkliste in `docs/implementation-plan.md` nach
+`~/.reeves/flows/<run-id>/plan.json`. Das Dokument bestimmt, welche Einträge existieren; der
+Spiegel bestimmt ihren Zustand. Nur beim **ersten Import** werden bereits gesetzte `[x]` als
+`done` übernommen; später werden Abweichungen als Konflikt gemeldet.
+
+- `reevesagents flow plan import --run <run> --file docs/implementation-plan.md [--dry-run]` —
+  importiert oder re-importiert den Plan (Pfad muss im Repository liegen; Exit-Code 3 bei Konflikten).
+- `reevesagents flow plan --run <run> [--json]` — zeigt Fortschritt (`done/total`), offene
+  Buckets (`needs_brief`, `blocked_owner`, `missing`, Konflikte) und den nächsten Eintrag.
+- `reevesagents flow plan attach --run <run> --item P1.7.1 --spec docs/briefs/P1.7.1.json [--queue]` —
+  hängt einen validierten Brief als Snapshot an (empfohlener Ort: `docs/briefs/`).
+- `reevesagents flow plan status --item P1.7.1 [--run <run>] [--json]` — Status, Commit,
+  Runden, Notes-Verweis und Brief eines Eintrags.
+- `reevesagents flow plan next --run <run> [--json]` — zeigt nur lesend den nächsten Eintrag;
+  der nächste Tick versendet ihn.
+- `reevesagents flow plan set --run <run> --item P1.7.1 --status <status> [--yes] [--note <text>]` —
+  verschiebt einen Eintrag manuell (`done` und `skipped` brauchen `--yes`).
+
+Drei Annahmen über dein Repository: Es muss ein Git-Repo mit mindestens einem Commit sein,
+jeder Commit gilt als Arbeit (Plane und Briefs deshalb vor `flow start` oder bei pausiertem
+Flow committen), und Briefs müssen im Repository liegen. Ein Plan wartet bei fehlendem Brief
+oder blockiertem Eintrag; er eskaliert bei `review_timeout`, `rounds_exhausted`,
+`total_rounds_exhausted` oder `review_unsubstantiated`. `--max-rounds` begrenzt einen
+Eintrag, `--max-total-rounds` den gesamten Flow.
+
+### Wenn ein Eintrag in `in_work` festhängt
+
+Wurde ein Commit nie gereviewed, lässt sich eine verlorene Runde mit fünf Befehlen freigeben:
+
+```bash
+reevesagents flow pause --run <id>
+reevesagents flow plan --run <id>
+reevesagents flow release-round --run <id> --reason "the commit was never reviewed"
+reevesagents flow resume --run <id>
+reevesagents flow tick --run <id>
+```
+
+`flow release-round` funktioniert nur im Zustand `paused`, wenn keine Review-Anfrage aktiv
+ist, und setzt den Eintrag mit Protokolleintrag auf `queued` zurück.
+
+### Plan-Badges auf der Durchlaufkarte lesen
+
+Der Chip selbst ist nicht klickbar; das kleine **Plan**-Icon daneben öffnet den Plan.
+
+- **`flow: plan 1/3`** (bernsteinfarben): der Flow arbeitet seinen Plan ab.
+- **`flow: done 3/3`** (grün): der Plan ist abgeschlossen.
+- **`flow: needs attention`** (rot): etwas wartet auf dich (Eskalation, `review_timeout`,
+  fehlender Brief, blockierter Eintrag oder unbestätigter Dispatch).
+- **`flow: paused (1/3)`** und **`flow: closed`** (neutral): pausiert bzw. geschlossen.
+
+## Gespeichertes Preset prüfen
+
+Vor dem Start eines gespeicherten Teams zeigt dieser Befehl die Konfiguration jedes Agenten:
+
+```sh
+reevesagents show-preset my-team
+reevesagents show-preset my-team --json
+```
+
+Die Textausgabe listet Beschreibung, Lead und Worker mit Nickname, Provider, Modell, Effort,
+Auth-Modus, Berechtigungen und Arbeitsverzeichnis auf; `--json` gibt das gespeicherte
+Preset-Objekt inklusive Prompts zurück.
+
 ## Kosten niedrig halten
 
 - Setz ein günstiges oder kostenloses Modell als Router davor und lass es das teure nur

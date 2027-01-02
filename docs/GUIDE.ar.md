@@ -94,6 +94,102 @@ reevesagents add codex:worker
 - اعرف ما يطلبه الوكلاء: `reevesagents approvals`، ثم `approve <id>` أو `deny <id>`.
 - ينهي `stop` و`kill` العمل، وتزيل أوامر `delete` السجلات المنتهية. وكلها ترفض العمل بدون `--yes`.
 
+## تشغيل تدفّق dev -> review -> fix (flow)
+
+يربط التدفّق حلقة dev -> review -> fix بتشغيلة واحدة ويحفظ حالته في `~/.reeves/flows/<run-id>.json`. يعرض صف التشغيلة في TUI وبطاقتها في Web UI شارة (مثل `flow: review (2/6)` أو `flow: escalated`)؛ ويُبرَز التدفّق الذي يحتاج تدخلًا بشريًا بلون التحذير نفسه المستخدم للتشغيلة القديمة.
+
+- `reevesagents flow start --run <run> --dev <agent> --review <agent>` — يربط تدفّقًا بتشغيلة موجودة. يجب أن ينتمي الوكيلان إلى التشغيلة نفسها، ويشير `--repo` افتراضيًا إلى مجلد عملها. أضف `--spec <file…>` لوضع الكتل التالية في الطابور بعد أول ACCEPT. لا يستبدل `--replace` إلا تدفّقًا مغلقًا (`escalated` أو `done`).
+- `reevesagents flow status --run <run>` — الحالة وميزانية الجولات والـ commit قيد المراجعة وآخر حكم وآخر قرار وسبب الانتظار الحالي (`hold`) والحوادث المفتوحة. أضف `--json` للسكربتات.
+- `reevesagents flow tick --run <run> --dry-run` — يعرض ما سيفعله المحرّك تاليًا دون إرسال أو كتابة أي شيء. وعند إزالة `--dry-run` يتحقق المحرّك من خمول اللوحة قبل اللصق.
+- `reevesagents flow add-spec --run <run> --file <spec.json…>` — يضيف عملًا جديدًا بعد البدء. تشترط الكتلة المهيكلة وجود `requirements` و`checks`؛ أما `--markdown <file…>` فيضيف موجزًا غير مهيكل مع تحذير.
+- `reevesagents flow drop-spec --run <run> --id <spec> --yes` — يحذف كتلة لم تُرسَل بعد (ويُدوَّن `--reason <text>`). لا يمكن حذف كتلة أُرسلت بالفعل. ومع وجود خطة مستوردة استخدم `flow plan set --item <id> --status skipped`.
+- `reevesagents flow pause --run <run>` / `reevesagents flow resume --run <run>` — يوقف التدفّق مؤقتًا ثم يستأنفه. لا يُنفَّذ أي tick ولا يُرسَل شيء أثناء الإيقاف؛ ومع التدفّق المصعَّد يمنح `resume` ميزانية جولات جديدة.
+- `reevesagents flow stop --run <run> --yes` — يغلق التدفّق نهائيًا. يبقى الملف للرجوع إليه عبر `flow status` و`flow logs`؛ ويرفض الأمر العمل بدون `--yes`.
+- `reevesagents flow notes --run <run> [--head <sha>] [-r <N>] [--json]` — يقرأ ملاحظات المراجعة من `~/.reeves/flows/<run-id>/notes/<head>-r<N>.md`. تُزال الأسرار والمسارات المطلقة تلقائيًا.
+- `reevesagents flow logs --run <run> [-n 20] [--json]` — سجل التدفّق (الانتقالات والإرسالات والأحكام والرفض والتصعيد)، دون تضمين نص الموجِّه أبدًا.
+- `reevesagents flow incidents list --run <run>` — يعرض الحوادث المفتوحة مع المالك والخطورة والعمر والعدد والأدلة. تُدار عبر `claim` و`ack` (إقرار بالمسؤولية دون حلّ) و`resolve --note <what changed>`. تُوجَّه التحذيرات إلى المنسِّق؛ أما العوائق فتمنحه عشر دقائق للإقرار ثم تنشئ موافقة بشرية.
+- **حين يطرح وكيل سؤالًا:** يطبع `flow status` السطر `agent question <agent>: <text>`. أجب في لوحة الوكيل؛ لا يضغط التدفّق أي مفاتيح نيابة عنك. وبعد 20 دقيقة دون رد يُصعَّد السؤال مرة واحدة كـ `question_unanswered`.
+- **عند انقطاع الإرسال:** يوثّق `submit_retry` و`dispatch_retry_enter` محاولات إعادة ضغط Enter دون إعادة لصق الموجِّه نفسه. وإذا تعذّر تأكيد Enter يظهر `dispatch_unconfirmed`؛ أما التسليم الغامض فيصبح `dispatch_unresolved`.
+- **مشغِّل خارجي:** لا ينفّذ المنتج tick تلقائيًا. يشغّل مؤقّت (`reeves-flow-tick.timer`) أو مهمة cron الأمر `reevesagents flow tick --all` ويرسل موجِّهًا واحدًا على الأكثر في كل مرور. كما يدفع `flow tick --run <id>` اليدوي أو أداة MCP `flow_step` التدفّق أيضًا.
+- **أسباب التوقف الشائعة في `flow logs`:** `review_unsubstantiated` (مراجعة بلا ملاحظات)، و`composer_dirty` (نص غريب في مربع الإدخال)، و`target_not_ready` (اللوحة غير جاهزة بعد)، و`dispatch_unconfirmed` (لُصق الموجِّه دون تأكيد البدء). التدفّق الذي انتهت تشغيلته يُركن بحالة `orphaned`.
+
+### ما تراه في Web UI
+
+يفتح زر **Logs** في الترويسة سجل الإشعارات مع مرشِّحات للتشغيلة والنوع والخطورة و«غير المقروءة فقط» وخيار *تحديد الكل كمقروء*. تفتح أيقونة الخطة على البطاقة الخطة (`done/total` والعناصر المنتظرة والتفاصيل). تنبض البطاقة التي لديها إشعارات غير مقروءة مدة `agent_pulse_ms` (`0` يوقف النبض).
+
+### سجل الإشعارات
+
+يُضاف كل حدث إلى `~/.reeves/notifications.jsonl` (`0600`، ويُدوَّر عند 2000 حدث أو 2 MiB):
+
+- `reevesagents notifications list [--run <id>] [--unread] [--kind <kind>] [--severity <level>] [--limit N] [--before <seq>] [--json]`
+- `reevesagents notifications read [--seq N] [--json]`
+
+قيمة `severity` هي `error` أو `warn` أو `info`؛ ويحدّد `kind` الحدث (`flow.escalated` و`flow.review_timeout` و`plan.item_done` و`plan.item_blocked` وغيرها). أنواع flow وplan حصرية للمنتج؛ أما الأحداث المُدخَلة خارجيًا فتأخذ دائمًا `source: external`. ويمكن القراءة أيضًا عبر `GET /api/notifications` و`GET /api/state`.
+
+### عند تصعيد التدفّق (`escalated`)
+
+لا يكون التصعيد صامتًا أبدًا: ينشئ الـ tick **موافقة واحدة** (`flow escalated: <reason>`) تظهر في Approvals في TUI وWeb UI.
+
+- **Approve** يعيد العنصر إلى `queued` ويصفّر عدّاد الجولات ويعيد التدفّق إلى `idle`.
+- **Deny** يغلق التدفّق بحالة `done` (مع `close_reason` وملاحظتك) ويعلّم العنصر `skipped`.
+
+كل تصعيد ينشئ موافقة واحدة فقط؛ ولا تظهر موافقة جديدة إلا بعد `flow resume` وتصعيد آخر.
+
+### الرموز الآلية لا تُترجم
+
+تُكتب الموجِّهات بالإنجليزية. الرموز الآلية — `VERDICT: ACCEPT|CHANGES_REQUESTED` و`BLOCKER|MAJOR|MINOR` و`file:line` و`no findings` — جزء من العقد ولا تُترجم في أي لغة. وما زال المحلّل يقبل الصيغة الأقدم `ВЕРДИКТ:`.
+
+### الحالة والاستعادة
+
+تُحفظ حالة التدفّق تحت `<registry>/flows/<run-id>.json`، والخطة والملاحظات تحت `<registry>/flows/<run-id>/`. القيمة الافتراضية لـ `<registry>` هي `~/.reeves`؛ ويحدّد `REEVES_REGISTRY` مجلدًا آخر. أوقف المجدول الخارجي والخطوات اليدوية قبل الترقية أو الاستعادة، ثم خذ نسخة احتياطية للسجل والمستودع. يُبلَّغ عن JSON غير الصالح كخطأ بدل إعادة التعيين بصمت. افحص أولًا `flow status` و`flow logs` و`flow incidents list`.
+
+### سير عمل الخطة والتنفيذ المجدول
+
+يعكس `reevesagents flow plan …` قائمة `docs/implementation-plan.md` إلى `~/.reeves/flows/<run-id>/plan.json`. يحدّد المستند العناصر الموجودة، وتعكس المرآة حالتها. ولا يعتمد إلا **الاستيراد الأول** علامات `[x]` الموجودة مسبقًا كـ `done`؛ وبعد ذلك تُسجَّل الاختلافات كتعارض.
+
+- `reevesagents flow plan import --run <run> --file docs/implementation-plan.md [--dry-run]` — يستورد الخطة أو يعيد استيرادها (يجب أن يكون المسار داخل المستودع؛ رمز الخروج 3 يعني وجود تعارضات).
+- `reevesagents flow plan --run <run> [--json]` — التقدّم (`done/total`) والقوائم المنتظرة (`needs_brief` و`blocked_owner` و`missing` والتعارضات) والعنصر التالي.
+- `reevesagents flow plan attach --run <run> --item P1.7.1 --spec docs/briefs/P1.7.1.json [--queue]` — يرفق موجزًا مُتحقَّقًا منه كلقطة (المكان الموصى به: `docs/briefs/`).
+- `reevesagents flow plan status --item P1.7.1 [--run <run>] [--json]` — حالة العنصر والـ commit والجولات والملاحظات والموجز.
+- `reevesagents flow plan next --run <run> [--json]` — يقرأ العنصر التالي فقط؛ ويرسله الـ tick القادم.
+- `reevesagents flow plan set --run <run> --item P1.7.1 --status <status> [--yes] [--note <text>]` — يحدّث عنصرًا يدويًا (يتطلب `done` و`skipped` تمرير `--yes`).
+
+ثلاثة افتراضات عن مستودعك: يجب أن يكون مستودع git يحتوي على commit واحد على الأقل، وأي commit يُعامل كعمل (لذا التزم بالخطة والموجزات قبل `flow start` أو أثناء الإيقاف المؤقت)، ويجب أن تقيم الموجزات داخل المستودع. تنتظر الخطة عند نقص موجز أو حظر عنصر، وتصعّد عند `review_timeout` أو `rounds_exhausted` أو `total_rounds_exhausted` أو `review_unsubstantiated`. يحدّ `--max-rounds` جولات العنصر الواحد، ويحدّ `--max-total-rounds` التدفّق كله.
+
+### حين يعلق عنصر في `in_work`
+
+إذا لم يُراجَع commit أبدًا، تحرّر خمسة أوامر الجولة المفقودة:
+
+```bash
+reevesagents flow pause --run <id>
+reevesagents flow plan --run <id>
+reevesagents flow release-round --run <id> --reason "the commit was never reviewed"
+reevesagents flow resume --run <id>
+reevesagents flow tick --run <id>
+```
+
+لا يعمل `flow release-round` إلا في حالة `paused` دون مراجعة جارية، ويعيد العنصر إلى `queued` مع تدوين ذلك في السجل.
+
+### قراءة شارات الخطة على بطاقة التشغيلة
+
+الشريحة نفسها غير قابلة للنقر؛ وتفتح أيقونة **Plan** الصغيرة بجانبها الخطة.
+
+- **`flow: plan 1/3`** (كهرماني): التدفّق يسير على خطته.
+- **`flow: done 3/3`** (أخضر): اكتملت الخطة.
+- **`flow: needs attention`** (أحمر): هناك ما ينتظرك (تصعيد أو `review_timeout` أو موجز ناقص أو عنصر محظور أو إرسال غير مؤكَّد).
+- **`flow: paused (1/3)`** و**`flow: closed`** (محايد): متوقف مؤقتًا أو مغلق.
+
+## معاينة إعداد مسبق محفوظ (preset)
+
+قبل تشغيل فريق محفوظ، عاين الإعدادات التي سيتلقاها كل وكيل:
+
+```sh
+reevesagents show-preset my-team
+reevesagents show-preset my-team --json
+```
+
+يعرض الخرج النصي الوصف ثم القائد والعاملين مع اللقب والمزوّد والنموذج ومستوى الجهد ونمط المصادقة والصلاحيات ومجلد العمل؛ ويعيد `--json` كائن الـ preset المحفوظ مع موجِّهاته.
+
 ## الحفاظ على الكلفة منخفضة
 
 - ضع نموذجًا رخيصًا أو مجانيًا في المقدمة موزِّعًا للعمل، ولا تدعه يوقظ النموذج الغالي إلا حين تستحق المهمة ذلك فعلًا.

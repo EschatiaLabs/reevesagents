@@ -93,6 +93,102 @@ reevesagents add codex:worker
 - 查看智能体在请求什么：`reevesagents approvals`，然后 `approve <id>` 或 `deny <id>`。
 - `stop` 和 `kill` 结束工作，各个 `delete` 命令删除已结束的记录。不带 `--yes` 时它们一律拒绝执行。
 
+## 运行 dev -> review -> fix 流程（flow）
+
+flow 将 dev -> review -> fix 循环绑定到单个运行，并把状态保存在 `~/.reeves/flows/<run-id>.json`。TUI 中的运行行和 Web UI 中的运行卡片会显示徽章（例如 `flow: review (2/6)` 或 `flow: escalated`）；需要人工介入的 flow 会使用与过期运行相同的警告颜色高亮。
+
+- `reevesagents flow start --run <run> --dev <agent> --review <agent>` — 为现有运行绑定 flow。两个智能体必须已属于该运行，`--repo` 默认指向运行的工作目录。使用 `--spec <file…>` 在首次 ACCEPT 后排入后续工作块。`--replace` 仅替换已关闭（`escalated` 或 `done`）的 flow。
+- `reevesagents flow status --run <run>` — 查看状态、轮次预算、当前审查提交、上次结论、上次决策、当前等待原因（`hold`）与未决事件。脚本可加 `--json`。
+- `reevesagents flow tick --run <run> --dry-run` — 预览引擎下一步会做什么，不发送内容也不写入状态。去掉 `--dry-run` 会执行空闲检查后发送；窗格不空闲则拒绝。
+- `reevesagents flow add-spec --run <run> --file <spec.json…>` — 启动后继续排入任务块。结构化块必须包含 `requirements` 和 `checks`；`--markdown <file…>` 会带着警告排入非结构化说明。
+- `reevesagents flow drop-spec --run <run> --id <spec> --yes` — 移除尚未发送的工作块（`--reason <text>` 会记入日志）。已发送的块无法移除。使用导入计划时，请改用 `flow plan set --item <id> --status skipped`。
+- `reevesagents flow pause --run <run>` / `reevesagents flow resume --run <run>` — 暂停与恢复 flow。暂停期间不会 tick 也不会发送任何内容；对 `escalated` 的 flow 执行 `resume` 会授予新的轮次预算。
+- `reevesagents flow stop --run <run> --yes` — 永久关闭 flow。文件会保留供 `flow status` 与 `flow logs` 查询；不带 `--yes` 会拒绝执行。
+- `reevesagents flow notes --run <run> [--head <sha>] [-r <N>] [--json]` — 读取 `~/.reeves/flows/<run-id>/notes/<head>-r<N>.md` 中的审查发现。密钥与绝对路径会被移除。
+- `reevesagents flow logs --run <run> [-n 20] [--json]` — flow 自身日志（状态切换、派发、结论、拒绝与升级），不包含提示词正文。
+- `reevesagents flow incidents list --run <run>` — 列出未决事件及其负责人、严重程度、时长、次数和证据。通过 `claim`、`ack`（接手但未解决）和 `resolve --note <what changed>` 管理。警告发给编排器；阻塞事件给编排器十分钟 ACK，之后创建人工审批。
+- **当智能体提问时：** `flow status` 会输出 `agent question <agent>: <text>`。请直接在其窗格中回答；flow 不会替你按键。超过 20 分钟无人回答会作为 `question_unanswered` 升级一次。
+- **发送中断时：** `submit_retry` 和 `dispatch_retry_enter` 会记录重试 Enter，但绝不重复粘贴同一提示词。无法确认 Enter 时会显示 `dispatch_unconfirmed`；投递结果不明确时变为 `dispatch_unresolved`。
+- **外部驱动：** 产品内部不会自动 tick。通过定时器（`reeves-flow-tick.timer`）或 cron 运行 `reevesagents flow tick --all`，每轮最多发送一条提示词。手动 `flow tick --run <id>` 或 MCP `flow_step` 也能推进 flow。
+- **`flow logs` 中常见停止原因：** `review_unsubstantiated`（审查无证据）、`composer_dirty`（输入框有他人文本）、`target_not_ready`（窗格未就绪）、`dispatch_unconfirmed`（已粘贴但未确认开始）。所属运行已不存在的 flow 会标记为 `orphaned`。
+
+### Web UI 中能看到的内容
+
+顶部 **Logs** 按钮打开通知日志，可按运行、类型、严重程度及「仅未读」筛选，并支持 *全部标为已读*。运行卡片上的计划图标可打开计划（`done/total`、等待项与详情）。有未读消息的卡片会在 `agent_pulse_ms` 时长内闪烁（设为 `0` 关闭）。
+
+### 通知日志
+
+所有事件都会追加写入 `~/.reeves/notifications.jsonl`（`0600`，满 2000 条或 2 MiB 时轮转）：
+
+- `reevesagents notifications list [--run <id>] [--unread] [--kind <kind>] [--severity <level>] [--limit N] [--before <seq>] [--json]`
+- `reevesagents notifications read [--seq N] [--json]`
+
+`severity` 为 `error`、`warn` 或 `info`；`kind` 表示事件类型（如 `flow.escalated`、`flow.review_timeout`、`plan.item_done`、`plan.item_blocked`）。flow 与 plan 类型仅供产品自身写入；外部写入事件始终标记为 `source: external`。也可通过 `GET /api/notifications` 和 `GET /api/state` 读取。
+
+### 当 flow 升级（escalate）时
+
+升级绝不会静默发生：tick 会创建**一条审批**（`flow escalated: <reason>`），同时出现在 TUI 的 Approvals 界面与 Web UI 中。
+
+- **Approve** 将该条目放回 `queued`，清零轮次计数并让 flow 回到 `idle`。
+- **Deny** 将 flow 关闭为 `done`（附带 `close_reason` 和你的备注），并把条目标记为 `skipped`。
+
+每次升级只生成一条审批；只有 `flow resume` 后再次升级才会产生新的审批。
+
+### 机器标记不翻译
+
+提示词统一使用英文。`VERDICT: ACCEPT|CHANGES_REQUESTED`、`BLOCKER|MAJOR|MINOR`、`file:line`、`no findings` 等机器标记属于契约的一部分，在任何语言中都不翻译。解析器仍兼容旧写法 `ВЕРДИКТ:`。
+
+### 状态与恢复
+
+flow 状态存放在 `<registry>/flows/<run-id>.json`，计划和笔记在 `<registry>/flows/<run-id>/`。`<registry>` 默认为 `~/.reeves`，可通过 `REEVES_REGISTRY` 切换。升级或恢复前请先停止外部调度器和手动操作，并备份注册表与仓库。无效 JSON 会直接报错而不会静默重置。排查时先查看 `flow status`、`flow logs` 和 `flow incidents list`。
+
+### 计划工作流与定时执行
+
+`reevesagents flow plan …` 将 `docs/implementation-plan.md` 中的清单镜像到 `~/.reeves/flows/<run-id>/plan.json`。文档决定有哪些条目，镜像记录它们的真实状态。仅**首次导入**会把已勾选的 `[x]` 视为 `done`；之后的差异都会记为冲突。
+
+- `reevesagents flow plan import --run <run> --file docs/implementation-plan.md [--dry-run]` — 导入或重新导入计划（路径必须在仓库内；有冲突时退出码为 3）。
+- `reevesagents flow plan --run <run> [--json]` — 查看进度（`done/total`）、等待队列（`needs_brief`、`blocked_owner`、`missing`、冲突）和下一项。
+- `reevesagents flow plan attach --run <run> --item P1.7.1 --spec docs/briefs/P1.7.1.json [--queue]` — 将校验后的说明作为快照附加（推荐位置：`docs/briefs/`）。
+- `reevesagents flow plan status --item P1.7.1 [--run <run>] [--json]` — 查看某项的状态、提交、轮次、笔记和说明。
+- `reevesagents flow plan next --run <run> [--json]` — 只读查看下一项；由下次 tick 派发。
+- `reevesagents flow plan set --run <run> --item P1.7.1 --status <status> [--yes] [--note <text>]` — 手动调整状态（`done` 与 `skipped` 需要 `--yes`）。
+
+对仓库的三项前提：必须是至少有一次提交的 git 仓库；任何提交都会被当作开发工作（因此请在 `flow start` 之前或暂停期间提交计划与说明）；说明文件必须位于仓库内。缺少说明或条目被阻塞时计划会等待；发生 `review_timeout`、`rounds_exhausted`、`total_rounds_exhausted` 或 `review_unsubstantiated` 时会升级。`--max-rounds` 限制单个条目，`--max-total-rounds` 限制整个 flow。
+
+### 当条目卡在 `in_work` 时
+
+如果某个提交从未被审查，五条命令可释放丢失的轮次：
+
+```bash
+reevesagents flow pause --run <id>
+reevesagents flow plan --run <id>
+reevesagents flow release-round --run <id> --reason "the commit was never reviewed"
+reevesagents flow resume --run <id>
+reevesagents flow tick --run <id>
+```
+
+`flow release-round` 仅在 `paused` 状态且没有进行中的审查时可用，会把条目放回 `queued` 并写入日志。
+
+### 解读运行卡片上的计划徽章
+
+徽章本身不可点击，旁边的小 **Plan** 图标用于打开计划。
+
+- **`flow: plan 1/3`**（琥珀色）：flow 正在按计划推进。
+- **`flow: done 3/3`**（绿色）：计划已完成。
+- **`flow: needs attention`**（红色）：需要你处理（升级、`review_timeout`、缺少说明、条目被阻塞或派发未确认）。
+- **`flow: paused (1/3)`** 与 **`flow: closed`**（中性）：已暂停或已关闭。
+
+## 查看已保存的预设
+
+启动已保存团队之前，先检查每个智能体将收到的配置：
+
+```sh
+reevesagents show-preset my-team
+reevesagents show-preset my-team --json
+```
+
+文本输出依次显示描述、主控和工作者的昵称、提供方、模型、effort、认证模式、权限与工作目录；`--json` 返回包含提示词在内的完整预设对象。
+
 ## 控制成本
 
 - 在最前面放一个便宜甚至免费的模型当路由，只有任务真配得上时才叫醒那个贵的。
