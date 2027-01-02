@@ -50,6 +50,14 @@ ReevesAgents is a free, open-source workspace for AI coding agents. It runs Clau
 
 ---
 
+## Sponsors
+
+<a href="https://go.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_092&ref=bcc12d9810be44529e42489f68a9d16e"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/brand/sponsors/opendesign-wordmark-dark-bg.svg"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/brand/sponsors/opendesign-wordmark-light-bg.svg" alt="OpenDesign" height="32"></picture></a>
+
+Sponsored by [OpenDesign](https://go.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_092&ref=bcc12d9810be44529e42489f68a9d16e): open-source AI design and agent platform with one API for 100+ models, including Claude, GPT, Gemini, DeepSeek, GLM and Kimi.
+
+<sub>CI supported by [Offstage Cloud](https://offstage.cloud).</sub>
+
 > Want to support us? For sponsorship inquiries: **[founders@eschatialabs.com](mailto:founders@eschatialabs.com?subject=Sponsorship%20inquiry%3A%20ReevesAgents)**
 
 ## Why ReevesAgents
