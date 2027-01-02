@@ -463,7 +463,7 @@ describe('handleAgentMcpTool', () => {
     })
   })
 
-  const TOOL_DESCRIPTION_BUDGET = 21129
+  const TOOL_DESCRIPTION_BUDGET = 21256
 
   describe('multiplexer wording', () => {
     const originalPlatform = process.platform
@@ -487,7 +487,8 @@ describe('handleAgentMcpTool', () => {
   })
 
   describe('tool description size', () => {
-    // 21129 characters over 40 tools on Windows, 21111 elsewhere, measured on this tree. It is up from 20964 because
+    // 21256 characters over 40 tools on Windows, 21238 elsewhere, measured on this tree. It is up from 21129 because
+    // #788 added max_total_rounds to flow_start, from 20964 because
     // #789 added the specs array to flow_start, from 20934 because
     // #692 added the available_only filter to list_providers, from 20884 because
     // #662 made the run_id description of spawn say when the session run is used, from 20851 because #695 added

@@ -315,6 +315,10 @@ describe('flow_start', () => {
       ['max_rounds', -1],
       ['max_rounds', 1.5],
       ['max_rounds', 'abc'],
+      ['max_total_rounds', 0],
+      ['max_total_rounds', -1],
+      ['max_total_rounds', 1.5],
+      ['max_total_rounds', 'abc'],
       ['review_timeout_sec', 0],
       ['review_timeout_sec', -1],
       ['review_timeout_sec', 1.5],
@@ -337,13 +341,34 @@ describe('flow_start', () => {
     const started = await call('flow_start', { run_id: RUN, dev: 'dev', review: 'review', max_rounds: 4, review_timeout_sec: 120 })
     expect(started.isError).toBeUndefined()
     expect(readFlow(RUN, { root: registry }).max_rounds).toBe(4)
+    expect(readFlow(RUN, { root: registry }).max_total_rounds).toBe(16)
     expect(readFlow(RUN, { root: registry }).review_timeout_sec).toBe(120)
 
     seedRun('run-start-2')
     const defaulted = await call('flow_start', { run_id: 'run-start-2', dev: 'dev', review: 'review' })
     expect(defaulted.isError).toBeUndefined()
     expect(readFlow('run-start-2', { root: registry }).max_rounds).toBe(6)
+    expect(readFlow('run-start-2', { root: registry }).max_total_rounds).toBe(24)
     expect(readFlow('run-start-2', { root: registry }).review_timeout_sec).toBe(900)
+
+    seedRun('run-start-3')
+    const capped = await call('flow_start', { run_id: 'run-start-3', dev: 'dev', review: 'review', max_rounds: 30 })
+    expect(capped.isError).toBeUndefined()
+    expect(readFlow('run-start-3', { root: registry }).max_rounds).toBe(30)
+    expect(readFlow('run-start-3', { root: registry }).max_total_rounds).toBe(100)
+  })
+
+  it('stores both max_rounds and max_total_rounds when both are requested', async () => {
+    const { MCP_TOOLS } = await import('../src/surfaces/mcp/server.js')
+    const schema = MCP_TOOLS.find(tool => tool.name === 'flow_start')?.inputSchema as { properties?: Record<string, { type?: string }> }
+    expect(schema?.properties?.max_total_rounds?.type).toBe('number')
+
+    seedRun()
+    const started = await call('flow_start', { run_id: RUN, dev: 'dev', review: 'review', max_rounds: 4, max_total_rounds: 10 })
+    expect(started.isError).toBeUndefined()
+    const stored = readFlow(RUN, { root: registry })
+    expect(stored.max_rounds).toBe(4)
+    expect(stored.max_total_rounds).toBe(10)
   })
 
   it('refuses a second flow on the same run and an agent of another run', async () => {

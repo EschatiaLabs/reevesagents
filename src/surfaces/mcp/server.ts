@@ -142,7 +142,7 @@ function asString(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback
 }
 
-// The four flow_start budgets must be complete positive integers: a plain
+// The five flow_start budgets must be complete positive integers: a plain
 // positive-number coercion silently mapped a typo like 0 or -1 to the engine
 // default and let a fraction be floored later, so the flow ran with limits
 // nobody asked for (issue #374).
@@ -857,6 +857,7 @@ const TOOLS: ToolDef[] = [
         review: { type: 'string', description: 'Review agent id or nickname inside that run; must differ from dev.' },
         repo: { type: 'string', description: 'Project directory the flow watches; defaults to the run working directory.' },
         max_rounds: { type: 'number', description: 'Fix rounds the flow may spend before it escalates (default 6).' },
+        max_total_rounds: { type: 'number', description: 'Fix-round limit across the whole flow (default min(4 * max_rounds, 100)).' },
         review_timeout_sec: { type: 'number', description: 'Seconds a requested review may stay unanswered before it escalates (default 900).' },
         review_prompt_template: { type: 'string', description: 'Review instructions for this flow, rendered in front of the fixed review prompt; must contain {{HEAD}} and {{COMMITS}}. Status answers summarise it, never echo it.' },
         dev_timeout_sec: { type: 'number', description: 'Seconds an idle dev may hold a plan item before a retry (default 900).' },
@@ -873,6 +874,7 @@ const TOOLS: ToolDef[] = [
         review: asString(a.review),
         repo: asString(a.repo) || undefined,
         max_rounds: asPositiveIntField(a.max_rounds, 'max_rounds'),
+        max_total_rounds: asPositiveIntField(a.max_total_rounds, 'max_total_rounds'),
         review_timeout_sec: asPositiveIntField(a.review_timeout_sec, 'review_timeout_sec'),
         // Passed as given, so an empty or non-string value is refused by the same validator as on the CLI.
         review_prompt_template: a.review_prompt_template == null ? undefined : asString(a.review_prompt_template),
