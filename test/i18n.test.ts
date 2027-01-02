@@ -377,6 +377,20 @@ describe('TUI phrase parity', () => {
     }
   })
 
+  it('defines the agent permission and auth picker phrases in every translated locale', () => {
+    const pickerPhrases = [
+      'Ask first', 'Skip prompts', 'API key', 'Default login',
+      'trusted workspaces only', 'provider asks before sensitive actions', 'Auth',
+    ]
+    for (const phrase of pickerPhrases) {
+      expect(translatePhrase('en', phrase)).toBe(phrase)
+      for (const [code, phrases] of Object.entries(LOCALE_PHRASES)) {
+        expect(phrases[phrase], `${code} is missing "${phrase}"`).toBeTruthy()
+        expect(translatePhrase(code as LanguageCode, phrase)).toBe(phrases[phrase])
+      }
+    }
+  })
+
   it('translates every multiplexer phrase for tmux and for winmux in every translated locale', () => {
     const phrases = [
       'Planned Tmux Windows',

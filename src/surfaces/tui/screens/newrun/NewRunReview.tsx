@@ -10,6 +10,7 @@ import { StepIndicator } from '../../components/StepIndicator.js'
 import { useRouter } from '../../router.js'
 import { useWizard } from '../../contexts/WizardContext.js'
 import { useLanguage } from '../../contexts/LanguageContext.js'
+import { translatePhrase } from '../../../../i18n/catalog.js'
 import { modelBadgeLabel, modelColor, multiplexerText, providerColor, providerDisplayName } from '../../../../utils/display.js'
 import { providerSupportsEffort } from '../../../../core/providers.js'
 import type { Permissions } from '../../../../core/types.js'
@@ -24,7 +25,7 @@ function permissionDisplay(value: Permissions): string {
 export function NewRunReview() {
   const { push, pop } = useRouter()
   const { state, reset } = useWizard()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const { rows: termRows } = useWindowSize()
   const bodyRows = frameBodyRows(termRows, true, false)
   const showStep = bodyRows > 14
@@ -49,9 +50,8 @@ export function NewRunReview() {
     ? state.root.prompt.slice(0, 40) + '...'
     : state.root.prompt
   const showEffort = providerSupportsEffort(state.root.provider)
-  const permissionsSummary = showEffort
-    ? `${permissionDisplay(state.root.permissions)} · ${state.root.effort}`
-    : permissionDisplay(state.root.permissions)
+  const permission = translatePhrase(language, permissionDisplay(state.root.permissions))
+  const permissionsSummary = showEffort ? `${permission} · ${state.root.effort}` : permission
 
   const reviewRows = [
     <Section key="run" label="Run" />,
@@ -62,7 +62,7 @@ export function NewRunReview() {
     <Row key="provider" selected={false} primary="Provider" badge={{ label: providerDisplayName(state.root.provider), color: providerColor(state.root.provider) }} />,
     <Row key="model" selected={false} primary="Model" badge={{ label: modelBadgeLabel(state.root.model), color: modelColor(state.root.model, state.root.provider) }} />,
     <Row key="prompt" selected={false} primary="Prompt" trailing={promptPreview || '(none)'} />,
-    <Row key="permissions" selected={false} primary={showEffort ? 'Permissions / Effort' : 'Permissions'} trailing={permissionsSummary} />,
+    <Row key="permissions" selected={false} primary={showEffort ? 'Permissions / Effort' : 'Permissions'} trailing={permissionsSummary} verbatim="trailing" />,
     ...(state.root.extraArgs.trim() ? [
       <Row key="extra-args" selected={false} primary="Extra Args" trailing={state.root.extraArgs.trim()} />,
     ] : []),
