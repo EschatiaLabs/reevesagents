@@ -18,6 +18,7 @@ import { useWorkerDraft } from '../../contexts/WorkerDraftContext.js'
 import { readRun } from '../../../../core/runs.js'
 import { spawnWorker } from '../../../../core/runtime.js'
 import { PROVIDERS, providerSupportsAuthMode, providerSupportsEffort, coerceExtraArgs } from '../../../../core/providers.js'
+import { translatePhrase } from '../../../../i18n/catalog.js'
 import { modelDisplayName } from '../../../../core/model-catalog.js'
 import { modelBadgeLabel, modelColor, multiplexerText, providerColor, providerDisplayName } from '../../../../utils/display.js'
 import type { Permissions, Provider, AuthMode, Effort } from '../../../../core/types.js'
@@ -53,7 +54,7 @@ function cycle<T>(values: readonly T[], current: T, dir: 1 | -1): T {
 export function AddWorker() {
   const { selectedRunId, pop } = useRouter()
   const { toast } = useToast()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const { draft, update, reset } = useWorkerDraft()
   const { rows: termRows } = useWindowSize()
   const bodyRows = frameBodyRows(termRows, true, false)
@@ -82,12 +83,12 @@ export function AddWorker() {
         label: 'Permissions',
         current: draft.permissions,
         values: PERMISSIONS_VALUES,
-        display: permissionDisplay(draft.permissions),
+        display: translatePhrase(language, permissionDisplay(draft.permissions)),
         hint: draft.permissions === 'skip' ? 'trusted workspaces only' : 'provider asks before sensitive actions',
       },
     ]
     if (providerSupportsAuthMode(draft.provider)) {
-      list.push({ kind: 'picker', id: 'authMode', label: 'Auth', current: draft.authMode, values: AUTH_MODE_VALUES, display: authModeDisplay(draft.authMode), hint: 'api-key uses the API key instead of the default login' })
+      list.push({ kind: 'picker', id: 'authMode', label: 'Auth', current: draft.authMode, values: AUTH_MODE_VALUES, display: translatePhrase(language, authModeDisplay(draft.authMode)), hint: 'api-key uses the API key instead of the default login' })
     }
     if (providerSupportsEffort(draft.provider)) {
       list.push({ kind: 'picker', id: 'effort', label: 'Effort', current: draft.effort, values: EFFORT_VALUES })
