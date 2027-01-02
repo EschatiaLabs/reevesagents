@@ -9,10 +9,12 @@ import { ModelOptionList } from '../../components/ModelOptionList.js'
 import { useModelOptions } from '../../components/useModelOptions.js'
 import { Section, SectionEnd } from '../../components/Section.js'
 import { StepIndicator } from '../../components/StepIndicator.js'
-import { TextField } from '../../components/TextField.js'
+import { TextField, textFieldRowCount } from '../../components/TextField.js'
 import { useRouter } from '../../router.js'
+import { useLanguage } from '../../contexts/LanguageContext.js'
 import { useWizard } from '../../contexts/WizardContext.js'
 import type { WorkerConfig } from '../../contexts/WizardContext.js'
+import { space } from '../../utils/tokens.js'
 import { PROVIDERS, providerSupportsAuthMode, providerSupportsEffort } from '../../../../core/providers.js'
 import { modelDisplayName } from '../../../../core/model-catalog.js'
 import { modelBadgeLabel, modelColor, multiplexerText, providerColor, providerDisplayName } from '../../../../utils/display.js'
@@ -49,9 +51,12 @@ function cycle<T>(values: readonly T[], current: T, dir: 1 | -1): T {
 export function NewRunWorker() {
   const { pop, selectedWorkerIdx } = useRouter()
   const { state, updateWorker, removeWorker } = useWizard()
-  const { rows: termRows } = useWindowSize()
+  const { language } = useLanguage()
+  const { columns: termCols, rows: termRows } = useWindowSize()
   const bodyRows = frameBodyRows(termRows, true, false)
+  const bodyColumns = Math.max(1, Math.max(1, termCols - 2) - space.sm * 2)
   const compactBody = bodyRows <= 9
+  const maxFieldRows = Math.max(1, bodyRows - 2)
   const idx = selectedWorkerIdx ?? -1
   const worker: WorkerConfig | undefined = idx >= 0 ? state.workers[idx] : undefined
 
@@ -99,23 +104,75 @@ export function NewRunWorker() {
   ]
 
   const totalRows = fields.length + actions.length
-  const visibleFormCount = Math.max(1, bodyRows - 3)
   const [selectedIdx, setSelectedIdx] = useState(0)
   const [editingFieldId, setEditingFieldId] = useState<FieldId | null>(null)
   const [modelPickerOpen, setModelPickerOpen] = useState(false)
   const [modelPickerIdx, setModelPickerIdx] = useState(0)
-  const firstVisible = Math.min(
-    Math.max(0, selectedIdx - visibleFormCount + 1),
-    Math.max(0, totalRows - visibleFormCount),
-  )
-  const visibleRows = Array.from(
-    { length: Math.min(visibleFormCount, totalRows - firstVisible) },
-    (_, rowIdx) => firstVisible + rowIdx,
-  )
 
   if (selectedIdx >= totalRows && totalRows > 0) {
     setSelectedIdx(totalRows - 1)
   }
+
+  const activeIdx = totalRows > 0 ? Math.min(selectedIdx, totalRows - 1) : 0
+  const itemHeights = [
+    ...fields.map((field, fIdx) => {
+      if (field.kind === 'picker') return 1
+      return textFieldRowCount({
+        columns: bodyColumns,
+        language,
+        label: field.label,
+        value: field.value,
+        helpText: field.helpText,
+        required: field.required,
+        selected: activeIdx === fIdx,
+        editing: editingFieldId === field.id,
+        multiline: field.id === 'prompt',
+        maxRows: maxFieldRows,
+      })
+    }),
+    ...actions.map(() => 1),
+  ]
+
+  function renderedFormHeight(start: number, end: number): number {
+    const stepRows = compactBody ? 0 : 1
+    const borderRows = compactBody ? 2 : (end >= fields.length ? 2 : 1)
+    let rows = stepRows + borderRows
+    for (let i = start; i <= end; i++) {
+      rows += itemHeights[i] ?? 1
+    }
+    return rows
+  }
+
+  const visibleRows: number[] = (() => {
+    if (totalRows === 0) return []
+    let start = activeIdx
+    for (let candidate = 0; candidate <= activeIdx; candidate++) {
+      if (renderedFormHeight(candidate, activeIdx) <= bodyRows) {
+        start = candidate
+        break
+      }
+    }
+    let end = activeIdx
+    for (let candidate = activeIdx + 1; candidate < totalRows; candidate++) {
+      if (renderedFormHeight(start, candidate) <= bodyRows) {
+        end = candidate
+      } else {
+        break
+      }
+    }
+    return Array.from({ length: end - start + 1 }, (_, offset) => start + offset)
+  })()
+
+  const visibleFieldRows = visibleRows.filter(rowIdx => rowIdx < fields.length)
+  const visibleActionRows = visibleRows.filter(rowIdx => rowIdx >= fields.length)
+  const fullModelPickerRows = 2 + options.values.length
+  const unpagedFormRows = totalRows > 0 ? renderedFormHeight(0, totalRows - 1) : 0
+  const inlineModelPicker = !compactBody && unpagedFormRows + fullModelPickerRows <= bodyRows
+  const standaloneModelPicker = modelPickerOpen && !inlineModelPicker
+  const pickerBudget = bodyRows - (compactBody ? 0 : 1)
+  const standalonePickerCount = options.values.length + 2 <= pickerBudget
+    ? Math.max(1, options.values.length)
+    : Math.max(1, pickerBudget - 3)
 
   function moveUp(): void { setSelectedIdx(i => Math.max(0, i - 1)) }
   function moveDown(): void { setSelectedIdx(i => Math.min(totalRows - 1, i + 1)) }
@@ -210,19 +267,19 @@ export function NewRunWorker() {
     >
       {!compactBody && <StepIndicator step={3} total={4} name="Agent" />}
 
-      {compactBody && modelPickerOpen ? (
+      {standaloneModelPicker ? (
         <ModelOptionList
           provider={worker.provider}
           values={options.values}
           labels={options.labels}
           current={worker.model}
           selectedIdx={modelPickerIdx}
-          visibleCount={Math.max(1, bodyRows - 3)}
+          visibleCount={standalonePickerCount}
         />
       ) : (
         <>
-          {compactBody && <Section label={selectedIdx < fields.length ? 'Agent' : 'Actions'} />}
-          {(compactBody ? visibleRows.filter(rowIdx => rowIdx < fields.length) : fields.map((_field, rowIdx) => rowIdx)).map((fIdx) => {
+          {compactBody && <Section label={activeIdx < fields.length ? 'Agent' : 'Actions'} />}
+          {visibleFieldRows.map((fIdx) => {
             const field = fields[fIdx]!
             if (field.kind === 'text') {
               return (
@@ -232,9 +289,10 @@ export function NewRunWorker() {
                   value={field.value}
                   helpText={field.helpText}
                   required={field.required}
-                  selected={selectedIdx === fIdx}
+                  selected={activeIdx === fIdx}
                   editing={editingFieldId === field.id}
                   multiline={field.id === 'prompt'}
+                  maxRows={maxFieldRows}
                   onChange={(v) => commitText(field.id, v)}
                   onCommit={() => setEditingFieldId(null)}
                   onCancel={() => setEditingFieldId(null)}
@@ -245,16 +303,16 @@ export function NewRunWorker() {
             return (
               <Row
                 key={field.id}
-                selected={selectedIdx === fIdx}
+                selected={activeIdx === fIdx}
                 primary={field.label}
                 badge={badge}
                 trailing={`‹ ${field.display ?? field.current} ›`}
-                hint={selectedIdx === fIdx ? field.hint ?? '← → cycle' : undefined}
+                hint={activeIdx === fIdx ? field.hint ?? '← → cycle' : undefined}
               />
             )
           })}
 
-          {modelPickerOpen && !compactBody && (
+          {modelPickerOpen && inlineModelPicker && (
             <ModelOptionList
               provider={worker.provider}
               values={options.values}
@@ -264,28 +322,20 @@ export function NewRunWorker() {
             />
           )}
 
-          {!compactBody && <Section label="Actions" />}
+          {!compactBody && visibleActionRows.length > 0 && <Section label="Actions" />}
 
-          {compactBody ? visibleRows.filter(rowIdx => rowIdx >= fields.length).map(rowIdx => {
+          {visibleActionRows.map(rowIdx => {
             const action = actions[rowIdx - fields.length]!
             return (
               <Row
                 key={action.id}
-                selected={selectedIdx === rowIdx}
+                selected={activeIdx === rowIdx}
                 primary={action.label}
                 primaryWidth={ACTION_LABEL_WIDTH}
                 hint={action.hint}
               />
             )
-          }) : actions.map((action, aIdx) => (
-            <Row
-              key={action.id}
-              selected={selectedIdx === fields.length + aIdx}
-              primary={action.label}
-              primaryWidth={ACTION_LABEL_WIDTH}
-              hint={action.hint}
-            />
-          ))}
+          })}
           <SectionEnd />
         </>
       )}
