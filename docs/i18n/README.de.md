@@ -3,7 +3,7 @@
 <h1 align="center">Lass KI-Coding-Assistenten nebeneinander laufen und einen von ihnen die anderen leiten.</h1>
 
 <p align="center">
-  Lass Claude Code, Codex, Kimi, OpenCode, Hermes und 22 weitere Coding-Agents sich über MCP gegenseitig starten.<br>
+  Lass Claude Code, Codex, Kimi, OpenCode, Hermes und 24 weitere Coding-Agents sich über MCP gegenseitig starten.<br>
   <b>Oder lass sie über CLI, TUI, Web UI oder MCP nebeneinander laufen.</b>
 </p>
 

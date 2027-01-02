@@ -3,7 +3,7 @@
 <h1 align="center">Ejecuta asistentes de programación con IA en paralelo y deja que uno de ellos dirija a los demás.</h1>
 
 <p align="center">
-  Haz que Claude Code, Codex, Kimi, OpenCode, Hermes y otros 22 agentes de programación se ejecuten unos a otros mediante MCP.<br>
+  Haz que Claude Code, Codex, Kimi, OpenCode, Hermes y otros 24 agentes de programación se ejecuten unos a otros mediante MCP.<br>
   <b>O ejecútalos en paralelo desde la CLI, la TUI, la Web UI o MCP.</b>
 </p>
 

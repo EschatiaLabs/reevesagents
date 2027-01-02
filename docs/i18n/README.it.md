@@ -3,7 +3,7 @@
 <h1 align="center">Esegui gli assistenti di coding AI fianco a fianco e lascia che uno di loro guidi gli altri.</h1>
 
 <p align="center">
-  Claude Code, Codex, Kimi, OpenCode, Hermes e altri 22 agent di coding possono avviarsi a vicenda tramite MCP.<br>
+  Claude Code, Codex, Kimi, OpenCode, Hermes e altri 24 agent di coding possono avviarsi a vicenda tramite MCP.<br>
   <b>Oppure eseguili fianco a fianco da CLI, TUI, Web UI o MCP.</b>
 </p>
 

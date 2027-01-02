@@ -3,7 +3,7 @@
 <h1 align="center">Execute assistentes de programação com IA lado a lado e deixe um deles liderar os outros.</h1>
 
 <p align="center">
-  O Claude Code, o Codex, o Kimi, o OpenCode, o Hermes e mais 22 agentes de programação podem iniciar-se uns aos outros via MCP.<br>
+  O Claude Code, o Codex, o Kimi, o OpenCode, o Hermes e mais 24 agentes de programação podem iniciar-se uns aos outros via MCP.<br>
   <b>Ou execute-os lado a lado a partir da CLI, da TUI, da Web UI ou do MCP.</b>
 </p>
 

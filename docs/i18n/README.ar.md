@@ -3,7 +3,7 @@
 <h1 align="center">شغّل مساعدي البرمجة بالذكاء الاصطناعي جنبًا إلى جنب، ودع أحدها يقود البقية.</h1>
 
 <p align="center">
-  يمكن لـ Claude Code وCodex وKimi وOpenCode وHermes و22 وكيل برمجة آخر أن يشغّل بعضها بعضًا عبر MCP.<br>
+  يمكن لـ Claude Code وCodex وKimi وOpenCode وHermes و24 وكيل برمجة آخر أن يشغّل بعضها بعضًا عبر MCP.<br>
   <b>أو شغّلها جنبًا إلى جنب من خلال CLI أو TUI أو Web UI أو MCP.</b>
 </p>
 

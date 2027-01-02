@@ -8,7 +8,7 @@
 <h1 align="center">Run AI coding assistants side by side, and let one of them lead the rest.</h1>
 
 <p align="center">
-  Run Claude Code, Codex, Kimi, OpenCode, Hermes and 22 other coding agents from each other from MCP.<br>
+  Run Claude Code, Codex, Kimi, OpenCode, Hermes and 24 other coding CLIs from each other from MCP.<br>
   <b>Or side by side, from the CLI, TUI, Web UI or MCP.</b>
 </p>
 

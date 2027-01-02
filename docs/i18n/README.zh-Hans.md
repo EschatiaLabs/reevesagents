@@ -3,7 +3,7 @@
 <h1 align="center">并排运行多个 AI 编程助手，让其中一个带领其余助手。</h1>
 
 <p align="center">
-  通过 MCP，让 Claude Code、Codex、Kimi、OpenCode、Hermes 以及另外 22 个编程 agent 互相启动。<br>
+  通过 MCP，让 Claude Code、Codex、Kimi、OpenCode、Hermes 以及另外 24 个编程 agent 互相启动。<br>
   <b>也可以在 CLI、TUI、Web UI 或 MCP 中并排运行它们。</b>
 </p>
 
