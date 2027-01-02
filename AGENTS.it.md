@@ -190,8 +190,7 @@ Fai:
 - Invia l'input in due passaggi: `send <agent-id> "..."` incolla, `key <agent-id> enter` invia.
 - Passa `--skip` quando nessun umano sarà lì ad approvare i prompt, altrimenti i worker si
   bloccano al primo.
-- Usa `--json` (su `spawn`, `runs`, `agents`, `providers`, `doctor`) quando uno script o un
-  agente deve leggere id e stato invece di testo.
+- Usa `--json` quando uno script o un agente deve leggere id e stato invece di testo.
 - Nomina i provider per id o con qualsiasi alias di `reevesagents providers` (`cc` o `claude`,
   `codex`, `kimi`, ...).
 
@@ -210,7 +209,12 @@ Non fare:
 
 ## Note di scripting
 
-- `spawn`, `runs`, `agents`, `providers` e `doctor` accettano tutti `--json`.
+- Questi comandi accettano `--json`: `spawn`, `add`, `runs`, `agents`, `reap`, `peek`,
+  `wait`, `stop`, `kill`, `send`, `key`, `interrupt`, `delete`, `delete-run`, `history`,
+  `delete-history`, `approvals`, `approve`, `deny`, `attach`, `detach`, `hosts`,
+  `providers`, `tools`, `skills`, `presets`, `show-preset`, `save-preset`,
+  `delete-preset`, `start-preset`, `config`, `setup`, `doctor` e tutti i sottocomandi di
+  `flow` e `notifications`.
 - `spawn --json` stampa l'id del run e ogni id di agente; catturali, oppure rileggili da
   `runs --json` e `agents <run-id> --json`.
 - Sovrascrivi la cartella dello stato con `REEVES_REGISTRY` e il file di configurazione con

@@ -192,8 +192,7 @@ Dos:
   `agents <run-id>` und `peek <agent-id> -n 40` nach, was ein Team gerade tut.
 - Übermittle Eingaben in zwei Schritten: `send <agent-id> "..."` fügt ein, `key <agent-id> enter` schickt ab.
 - Übergib `--skip`, wenn niemand daneben sitzt und Abfragen genehmigt, sonst bleiben Worker an der ersten hängen.
-- Nutze `--json` (bei `spawn`, `runs`, `agents`, `providers`, `doctor`), wenn ein Skript oder
-  ein Agent ids und State statt Text lesen soll.
+- Nutze `--json`, wenn ein Skript oder ein Agent ids und State statt Text lesen soll.
 - Benenne Provider über die id oder einen beliebigen Alias aus `reevesagents providers` (`cc` oder `claude`, `codex`, `kimi`, ...).
 
 Don'ts:
@@ -209,7 +208,12 @@ Don'ts:
 
 ## Scripting-Notizen
 
-- `spawn`, `runs`, `agents`, `providers` und `doctor` akzeptieren alle `--json`.
+- Diese Befehle akzeptieren `--json`: `spawn`, `add`, `runs`, `agents`, `reap`, `peek`,
+  `wait`, `stop`, `kill`, `send`, `key`, `interrupt`, `delete`, `delete-run`, `history`,
+  `delete-history`, `approvals`, `approve`, `deny`, `attach`, `detach`, `hosts`,
+  `providers`, `tools`, `skills`, `presets`, `show-preset`, `save-preset`,
+  `delete-preset`, `start-preset`, `config`, `setup`, `doctor` und alle Unterbefehle von
+  `flow` und `notifications`.
 - `spawn --json` gibt die Run-id und jede Agenten-id aus; greif sie dort ab oder lies sie
   später über `runs --json` und `agents <run-id> --json` nach.
 - Überschreibe das State-Verzeichnis mit `REEVES_REGISTRY` und die Konfigurationsdatei mit

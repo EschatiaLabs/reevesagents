@@ -146,7 +146,7 @@ reevesagents stop <run-id> --yes
 - 把 `spawn` 当成只管启动、不等结果的命令。它返回的是 id，不是答案。用 `runs`、`agents <run-id>` 和 `peek <agent-id> -n 40` 轮询，看团队在做什么。
 - 分两步提交输入：`send <agent-id> "..."` 粘贴，`key <agent-id> enter` 提交。
 - 没有人守着批准提示时传入 `--skip`，否则工作者会卡在第一个提示上。
-- 脚本或智能体需要读取 id 和状态而不是文本时，用 `--json`（`spawn`、`runs`、`agents`、`providers`、`doctor` 都支持）。
+- 脚本或智能体需要读取 id 和状态而不是文本时，用 `--json`。
 - 用 id 或 `reevesagents providers` 里的任意别名指定提供方（`cc` 或 `claude`、`codex`、`kimi` 等）。
 
 不要：
@@ -160,7 +160,7 @@ reevesagents stop <run-id> --yes
 
 ## 脚本化要点
 
-- `spawn`、`runs`、`agents`、`providers` 和 `doctor` 都接受 `--json`。
+- 以下命令接受 `--json`：`spawn`、`add`、`runs`、`agents`、`reap`、`peek`、`wait`、`stop`、`kill`、`send`、`key`、`interrupt`、`delete`、`delete-run`、`history`、`delete-history`、`approvals`、`approve`、`deny`、`attach`、`detach`、`hosts`、`providers`、`tools`、`skills`、`presets`、`show-preset`、`save-preset`、`delete-preset`、`start-preset`、`config`、`setup`、`doctor`，以及 `flow` 和 `notifications` 的所有子命令。
 - `spawn --json` 会打印运行 id 和每个智能体的 id；把它们记下来，或稍后从 `runs --json` 和 `agents <run-id> --json` 读回。
 - 用 `REEVES_REGISTRY` 覆盖状态目录、`REEVES_CONFIG` 覆盖配置文件，让脚本化运行与 `~/.reeves` 相互隔离。
 

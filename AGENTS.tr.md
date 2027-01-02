@@ -146,7 +146,7 @@ Yap:
 - `spawn`'ı fire-and-forget olarak ele al. Cevap değil, id döndürür. Bir takımın ne yaptığını görmek için `runs`, `agents <run-id>` ve `peek <agent-id> -n 40` ile poll et.
 - Girdiyi iki adımda gönder: `send <agent-id> "..."` yapıştırır, `key <agent-id> enter` gönderir.
 - İstemleri onaylayacak bir insan olmayacaksa `--skip` geçir; yoksa worker'lar ilk istemde takılıp kalır.
-- Bir script'in ya da bir agent'ın metin yerine id ve durum okuması gerektiğinde (`spawn`, `runs`, `agents`, `providers`, `doctor` üzerinde) `--json` kullan.
+- Bir script'in ya da bir agent'ın metin yerine id ve durum okuması gerektiğinde `--json` kullan.
 - Sağlayıcıları id ile ya da `reevesagents providers` çıktısındaki herhangi bir takma adla adlandır (`cc` veya `claude`, `codex`, `kimi`, ...).
 
 Yapma:
@@ -160,7 +160,7 @@ Yapma:
 
 ## Script yazma notları
 
-- `spawn`, `runs`, `agents`, `providers` ve `doctor` komutlarının hepsi `--json` kabul eder.
+- Şu komutlar `--json` kabul eder: `spawn`, `add`, `runs`, `agents`, `reap`, `peek`, `wait`, `stop`, `kill`, `send`, `key`, `interrupt`, `delete`, `delete-run`, `history`, `delete-history`, `approvals`, `approve`, `deny`, `attach`, `detach`, `hosts`, `providers`, `tools`, `skills`, `presets`, `show-preset`, `save-preset`, `delete-preset`, `start-preset`, `config`, `setup`, `doctor` ve `flow` ile `notifications` altındaki tüm alt komutlar.
 - `spawn --json` run id'sini ve her agent'ın id'sini yazdırır; bunları yakala ya da `runs --json` ve `agents <run-id> --json` çıktısından geri oku.
 - Script'le yürütülen bir run'ı `~/.reeves` dizininden izole tutmak için durum dizinini `REEVES_REGISTRY` ile, yapılandırma dosyasını `REEVES_CONFIG` ile geçersiz kıl.
 

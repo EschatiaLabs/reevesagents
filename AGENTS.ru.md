@@ -202,8 +202,7 @@ tests) и исполнитель Kimi для документации. Проп�
   `key <agent-id> enter` отправляет.
 - Передавайте `--skip`, когда рядом не будет человека, одобряющего запросы,
   иначе исполнители встанут на первом же.
-- Используйте `--json` (у `spawn`, `runs`, `agents`, `providers`, `doctor`),
-  когда скрипту или агенту нужно читать id и состояние, а не текст.
+- Используйте `--json`, когда скрипту или агенту нужно читать id и состояние, а не текст.
 - Называйте провайдеров по id или любому алиасу из `reevesagents providers`
   (`cc` или `claude`, `codex`, `kimi`, ...).
 
@@ -225,7 +224,12 @@ tests) и исполнитель Kimi для документации. Проп�
 
 ## Примечания по скриптам
 
-- `spawn`, `runs`, `agents`, `providers` и `doctor` принимают `--json`.
+- Эти команды принимают `--json`: `spawn`, `add`, `runs`, `agents`, `reap`, `peek`,
+  `wait`, `stop`, `kill`, `send`, `key`, `interrupt`, `delete`, `delete-run`, `history`,
+  `delete-history`, `approvals`, `approve`, `deny`, `attach`, `detach`, `hosts`,
+  `providers`, `tools`, `skills`, `presets`, `show-preset`, `save-preset`,
+  `delete-preset`, `start-preset`, `config`, `setup`, `doctor` и все подкоманды `flow` и
+  `notifications`.
 - `spawn --json` печатает id run'а и id каждого агента; сохраните их или
   прочитайте заново из `runs --json` и `agents <run-id> --json`.
 - Переопределяйте каталог состояния через `REEVES_REGISTRY`, а файл
