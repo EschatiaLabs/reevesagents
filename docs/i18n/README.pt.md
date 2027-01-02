@@ -1,6 +1,6 @@
 <p align="center"><a href="https://reevesagents.com/pt/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: execute assistentes de programação com IA em conjunto"></a></p>
 
-<h1 align="center">O projeto #1 gratuito e de código aberto para executar uma IA através de outra</h1>
+<h1 align="center">Execute assistentes de programação com IA lado a lado e deixe um deles liderar os outros.</h1>
 
 <p align="center">
   O Claude Code, o Codex, o Kimi, o OpenCode, o Hermes e mais 22 agentes de programação podem iniciar-se uns aos outros via MCP.<br>

@@ -1,6 +1,6 @@
 <p align="center"><a href="https://reevesagents.com/de/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: KI-Coding-Assistenten gemeinsam ausführen"></a></p>
 
-<h1 align="center">Das #1 kostenlose Open-Source-Projekt, um KI aus anderer KI zu starten</h1>
+<h1 align="center">Lass KI-Coding-Assistenten nebeneinander laufen und einen von ihnen die anderen leiten.</h1>
 
 <p align="center">
   Lass Claude Code, Codex, Kimi, OpenCode, Hermes und 22 weitere Coding-Agents sich über MCP gegenseitig starten.<br>

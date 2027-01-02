@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<h1 align="center">#1 Free and open source project to run AI from other AI</h1>
+<h1 align="center">Run AI coding assistants side by side, and let one of them lead the rest.</h1>
 
 <p align="center">
   Run Claude Code, Codex, Kimi, OpenCode, Hermes and 22 other coding agents from each other from MCP.<br>

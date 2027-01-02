@@ -1,6 +1,6 @@
 <p align="center"><a href="https://reevesagents.com/it/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents: fai lavorare insieme gli assistenti di coding AI"></a></p>
 
-<h1 align="center">Il progetto #1 gratuito e open source per eseguire un'AI tramite un'altra AI</h1>
+<h1 align="center">Esegui gli assistenti di coding AI fianco a fianco e lascia che uno di loro guidi gli altri.</h1>
 
 <p align="center">
   Claude Code, Codex, Kimi, OpenCode, Hermes e altri 22 agent di coding possono avviarsi a vicenda tramite MCP.<br>

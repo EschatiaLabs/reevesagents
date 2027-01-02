@@ -1,6 +1,6 @@
 <p align="center"><a href="https://reevesagents.com/fr/"><img src="https://raw.githubusercontent.com/EschatiaLabs/reevesagents/master/docs/assets/reevesagents-banner.gif" width="800" alt="ReevesAgents : faire travailler ensemble les assistants de code IA"></a></p>
 
-<h1 align="center">Le projet #1 gratuit et open source pour lancer une IA depuis une autre</h1>
+<h1 align="center">Exécutez des assistants de code IA côte à côte et laissez l'un d'eux diriger les autres.</h1>
 
 <p align="center">
   Claude Code, Codex, Kimi, OpenCode, Hermes et 22 autres agents de développement peuvent se lancer les uns les autres via MCP.<br>
