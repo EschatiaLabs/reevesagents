@@ -73,7 +73,7 @@ import {
   readRun,
   withRunsLock,
 } from '../../core/runs.js'
-import { detectAvailable, normalizeProvider, coerceExtraArgs } from '../../core/providers.js'
+import { detectAvailable, normalizeProvider, coerceExtraArgs, PROVIDERS } from '../../core/providers.js'
 import { PROVIDER_DEFS } from '../../core/provider-registry.js'
 import { modelDiscovery } from '../../core/model-discovery.js'
 import { detectToolStatuses } from '../../core/tool-registry.js'
@@ -92,7 +92,7 @@ import {
   type ApprovalRisk,
   type ApprovalStatus,
 } from '../../core/approvals.js'
-import type { AgentRecord, AuthMode, Effort, Permissions, Preset, PresetSlot, Provider, RunRecord } from '../../core/types.js'
+import type { AgentRecord, AuthMode, Effort, Permissions, Preset, PresetSlot, Provider, RunRecord, TaskStatus } from '../../core/types.js'
 import { notificationSummary, readNotifications } from '../../core/notifications.js'
 import { REEVESAGENTS_VERSION } from '../../version.js'
 import { multiplexerText } from '../../utils/display.js'
@@ -177,6 +177,23 @@ function parseKey(value: unknown): AllowedKey {
 
 const APPROVAL_RISKS = ['low', 'medium', 'high'] as const
 const APPROVAL_STATUSES = ['pending', 'approved', 'denied', 'expired'] as const
+const TASK_STATUSES: readonly TaskStatus[] = ['queued', 'working', 'done', 'failed', 'blocked']
+
+function parseTaskStatusFilter(value: unknown): TaskStatus | undefined {
+  if (value === undefined) return undefined
+  if (typeof value === 'string') {
+    const status = value.trim().toLowerCase()
+    if ((TASK_STATUSES as readonly string[]).includes(status)) return status as TaskStatus
+  }
+  throw new Error(`Unsupported status: ${String(value)}. Allowed: ${TASK_STATUSES.join(', ')}`)
+}
+
+function parseProviderFilter(value: unknown): Provider | undefined {
+  if (value === undefined) return undefined
+  const provider = normalizeProvider(value)
+  if (provider) return provider
+  throw new Error(`Unsupported provider: ${String(value)}. Allowed: ${PROVIDERS.join(', ')}`)
+}
 
 function parseRisk(value: unknown): ApprovalRisk {
   if (value === undefined) return 'medium'
@@ -458,8 +475,17 @@ const TOOLS: ToolDef[] = [
   {
     name: 'list',
     description: 'List every live run and the agents in each, with their ids, status, provider, and tmux info. Start here to find a run_id or agent_id for the other tools. Ended runs are in list_history. Agent task text and inbox are left out unless verbose is true.',
-    inputSchema: { type: 'object', properties: { verbose: { type: 'boolean', description: 'Include each agent\'s full task and inbox. Default false.' } } },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        verbose: { type: 'boolean', description: 'Include each agent\'s full task and inbox. Default false.' },
+        status: { type: 'string', description: 'Task status: queued, working, done, failed, blocked.' },
+        provider: { type: 'string', description: 'Provider id or alias.' },
+      },
+    },
     handler: (a) => {
+      const status = parseTaskStatusFilter(a.status)
+      const provider = parseProviderFilter(a.provider)
       // Opportunistically reap zombies before listing so a dead-window agent does
       // not linger in the results. Throttled, so a chatty caller cannot spam sweeps.
       sweepAgentsThrottled()
@@ -468,7 +494,13 @@ const TOOLS: ToolDef[] = [
       // call `attention` would never be detected and a stale badge would never be cleared.
       sweepAttentionThrottled()
       const verbose = a.verbose === true
-      return ok(listRuns().map(run => ({ ...run, agents: listAgents(run.id).map(agent => verbose ? agent : slimAgent(agent)) })))
+      return ok(listRuns().map(run => ({
+        ...run,
+        agents: listAgents(run.id)
+          .filter(agent => (status === undefined || agent.task_status === status)
+            && (provider === undefined || agent.provider === provider))
+          .map(agent => verbose ? agent : slimAgent(agent)),
+      })))
     },
   },
   {

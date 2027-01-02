@@ -319,6 +319,90 @@ describe('handleAgentMcpTool', () => {
       expect(spy).toHaveBeenCalledTimes(1)
     })
 
+    it('advertises status and provider filters on list without enum constraints', async () => {
+      const { MCP_TOOLS } = await import('../src/surfaces/mcp/server.js')
+      const listTool = MCP_TOOLS.find(tool => tool.name === 'list')!
+      const statusProp = listTool.inputSchema.properties.status as { type?: string; enum?: string[] } | undefined
+      const providerProp = listTool.inputSchema.properties.provider as { type?: string; enum?: string[] } | undefined
+      expect(statusProp?.type).toBe('string')
+      expect(statusProp?.enum).toBeUndefined()
+      expect(providerProp?.type).toBe('string')
+      expect(providerProp?.enum).toBeUndefined()
+    })
+
+    it('filters list agents by status and provider without dropping empty runs', async () => {
+      const { writeRun, writeAgent } = await import('../src/core/runs.js')
+      const { PROVIDERS } = await import('../src/core/providers.js')
+      const { sweepAttentionThrottled } = await import('../src/core/attention.js')
+
+      writeRun(makeRun('run-a'))
+      writeRun(makeRun('run-b'))
+      writeAgent(makeAgent('a-cc-failed', 'run-a', { provider: 'cc', task_status: 'failed', task: 'cc task' }))
+      writeAgent(makeAgent('a-codex-failed', 'run-a', { provider: 'codex', task_status: 'failed', task: 'codex task' }))
+      writeAgent(makeAgent('a-codex-working', 'run-a', { provider: 'codex', task_status: 'working' }))
+      writeAgent(makeAgent('b-cc-done', 'run-b', { provider: 'cc', task_status: 'done' }))
+
+      const agentIdsByRun = async (args: Record<string, unknown>) => {
+        const res = await call('list', args)
+        expect(res.isError).toBeUndefined()
+        return Object.fromEntries(
+          (payload(res) as Array<{ id: string; agents: Array<{ id: string }> }>)
+            .map(run => [run.id, run.agents.map(agent => agent.id).sort()]),
+        )
+      }
+
+      // No filters: same full set of runs and agents, slim by default, full with verbose.
+      expect(await agentIdsByRun({})).toEqual({
+        'run-a': ['a-cc-failed', 'a-codex-failed', 'a-codex-working'],
+        'run-b': ['b-cc-done'],
+      })
+      const slim = payload(await call('list', {})) as Array<{ id: string; agents: Array<Record<string, unknown>> }>
+      expect(slim.flatMap(run => run.agents).every(agent => !('task' in agent) && !('inbox' in agent))).toBe(true)
+      const verbose = payload(await call('list', { verbose: true })) as Array<{ id: string; agents: Array<Record<string, unknown>> }>
+      expect(verbose.find(run => run.id === 'run-a')!.agents.find(agent => agent.id === 'a-codex-failed')!.task).toBe('codex task')
+
+      // Status filter keeps empty runs and normalizes case/whitespace.
+      expect(await agentIdsByRun({ status: 'failed' })).toEqual({
+        'run-a': ['a-cc-failed', 'a-codex-failed'],
+        'run-b': [],
+      })
+      expect(await agentIdsByRun({ status: ' FAILED ' })).toEqual({
+        'run-a': ['a-cc-failed', 'a-codex-failed'],
+        'run-b': [],
+      })
+
+      // Provider filter accepts canonical ids and aliases and keeps empty runs.
+      expect(await agentIdsByRun({ provider: 'codex' })).toEqual({
+        'run-a': ['a-codex-failed', 'a-codex-working'],
+        'run-b': [],
+      })
+      expect(await agentIdsByRun({ provider: 'codex-cli' })).toEqual({
+        'run-a': ['a-codex-failed', 'a-codex-working'],
+        'run-b': [],
+      })
+
+      // Both filters compose.
+      expect(await agentIdsByRun({ status: 'failed', provider: 'codex' })).toEqual({
+        'run-a': ['a-codex-failed'],
+        'run-b': [],
+      })
+
+      // Invalid values fail fast without sweeping and name the allowed values.
+      const spy = vi.mocked(sweepAttentionThrottled)
+      spy.mockClear()
+      for (const badStatus of [{ status: 'nope' }, { status: null }, { status: 42 }]) {
+        const res = await call('list', badStatus)
+        expect(res.isError).toBe(true)
+        expect(payload(res).error).toContain('queued, working, done, failed, blocked')
+      }
+      for (const badProvider of [{ provider: 'nope' }, { provider: null }]) {
+        const res = await call('list', badProvider)
+        expect(res.isError).toBe(true)
+        expect(payload(res).error).toContain(PROVIDERS.join(', '))
+      }
+      expect(spy).not.toHaveBeenCalled()
+    })
+
     it('list_providers returns the full provider catalog from the registry', async () => {
       const { MCP_TOOLS, buildProviderCatalog } = await import('../src/surfaces/mcp/server.js')
       const { PROVIDERS } = await import('../src/core/providers.js')
@@ -463,7 +547,7 @@ describe('handleAgentMcpTool', () => {
     })
   })
 
-  const TOOL_DESCRIPTION_BUDGET = 21129
+  const TOOL_DESCRIPTION_BUDGET = 21292
 
   describe('multiplexer wording', () => {
     const originalPlatform = process.platform
@@ -487,7 +571,8 @@ describe('handleAgentMcpTool', () => {
   })
 
   describe('tool description size', () => {
-    // 21129 characters over 40 tools on Windows, 21111 elsewhere, measured on this tree. It is up from 20964 because
+    // 21292 characters over 40 tools on Windows, 21274 elsewhere, measured on this tree. It is up from 21129 / 21111
+    // because #816 added the status and provider filters to list, from 20964 because
     // #789 added the specs array to flow_start, from 20934 because
     // #692 added the available_only filter to list_providers, from 20884 because
     // #662 made the run_id description of spawn say when the session run is used, from 20851 because #695 added

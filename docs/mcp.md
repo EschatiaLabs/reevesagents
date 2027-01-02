@@ -57,8 +57,8 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
-`send_text`, `send_key`, `list`, `kill` and `stop` (4,544 characters of
-definitions instead of 21,111). The default is the full list, so nothing changes
+`send_text`, `send_key`, `list`, `kill` and `stop` (4,707 characters of
+definitions instead of 21,274). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
@@ -116,7 +116,9 @@ own CLI only if you explicitly want that worker to spawn more agents.
 - `interrupt`: send Ctrl-C.
 - `kill`: stop one agent.
 - `stop`: stop a run.
-- `list`: list live runs and agents. Task text and inbox are left out unless `verbose` is true.
+- `list`: list live runs and agents, with optional `status` (`queued`, `working`, `done`, `failed`, `blocked`;
+  case-insensitive, trimmed) and `provider` (canonical id or alias) filters that compose. Every live run stays in the
+  result (runs with no matching agents have `agents: []`). Task text and inbox are left out unless `verbose` is true.
 - `open`: switch tmux to a run or agent window when possible.
 - `doctor`: run the environment health checks.
 - `reap`: end zombie agents whose tmux window is gone or whose lifetime cap is
