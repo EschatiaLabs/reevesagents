@@ -154,6 +154,169 @@ agente Claude Code en otra, y luego observar y dirigir ambos.
 - `stop` y `kill` terminan trabajo, y los comandos `delete` eliminan registros
   finalizados. Todos se niegan a ejecutarse sin `--yes`.
 
+## Ejecutar un flow dev -> review -> fix
+
+Un flow acopla el bucle dev -> review -> fix a un run y guarda su estado en
+`~/.reeves/flows/<run-id>.json`. La fila en la TUI y la tarjeta en la Web UI muestran una
+insignia (por ejemplo `flow: review (2/6)` o `flow: escalated`); un flow que necesita ayuda
+humana se resalta con el mismo color de aviso que un run obsoleto.
+
+- `reevesagents flow start --run <run> --dev <agent> --review <agent>` — acopla un flow a un
+  run existente. Ambos agentes deben pertenecer ya a ese run y `--repo` apunta por defecto a su
+  carpeta de trabajo. Añade `--spec <file…>` para encolar bloques tras el primer ACCEPT.
+  `--replace` solo reinicia un flow cerrado (`escalated` o `done`).
+- `reevesagents flow status --run <run>` — estado, presupuesto de rondas, commit revisado,
+  último veredicto, última decisión, espera activa (`hold`) e incidentes abiertos. Añade
+  `--json` para scripts.
+- `reevesagents flow tick --run <run> --dry-run` — muestra qué haría el motor sin enviar ni
+  escribir nada. Sin `--dry-run`, comprueba que el panel esté libre antes de pegar.
+- `reevesagents flow add-spec --run <run> --file <spec.json…>` — encola más trabajo tras
+  iniciar. Un bloque estructurado exige `requirements` y `checks`; `--markdown <file…>` encola
+  a propósito un brief no estructurado con advertencia.
+- `reevesagents flow drop-spec --run <run> --id <spec> --yes` — descarta un bloque aún no
+  enviado (`--reason <text>` queda registrado). Un bloque ya enviado no se puede descartar. Con
+  un plan importado, usa `flow plan set --item <id> --status skipped`.
+- `reevesagents flow pause --run <run>` / `reevesagents flow resume --run <run>` — pausa y
+  reanuda el flow. En pausa no se ejecuta ningún tick ni se envía nada; en un flow escalado,
+  `resume` concede un presupuesto nuevo de rondas.
+- `reevesagents flow stop --run <run> --yes` — cierra el flow definitivamente. El archivo se
+  conserva para `flow status` y `flow logs`; sin `--yes` se niega a ejecutarse.
+- `reevesagents flow notes --run <run> [--head <sha>] [-r <N>] [--json]` — lee los hallazgos
+  de revisión en `~/.reeves/flows/<run-id>/notes/<head>-r<N>.md`. Los secretos y rutas absolutas
+  se eliminan.
+- `reevesagents flow logs --run <run> [-n 20] [--json]` — diario del flow (transiciones,
+  envíos, veredictos, rechazos y escaladas), sin incluir nunca el cuerpo de un prompt.
+- `reevesagents flow incidents list --run <run>` — muestra incidentes abiertos con propietario,
+  gravedad, antigüedad, recuento y evidencias. `claim`, `ack` (asume responsabilidad sin
+  resolver) y `resolve --note <what changed>` los gestionan. Las advertencias van al
+  orquestador; los bloqueos le dan diez minutos para hacer ACK y luego crean una aprobación
+  humana.
+- **Cuando un agente hace una pregunta:** `flow status` imprime `agent question <agent>: <text>`.
+  Responde en su panel; el flow nunca pulsa teclas por ti. Si queda sin respuesta 20 minutos,
+  escala una vez como `question_unanswered`.
+- **Envíos interrumpidos:** `submit_retry` y `dispatch_retry_enter` registran reintentos de
+  Enter sin volver a pegar el mismo prompt. Si no se confirma Enter aparece
+  `dispatch_unconfirmed`; una entrega ambigua pasa a `dispatch_unresolved`.
+- **Controlador externo:** nada interno avanza el flow automáticamente. Un temporizador
+  (`reeves-flow-tick.timer`) o cron ejecuta `reevesagents flow tick --all` y envía como mucho
+  un prompt por pasada. Un `flow tick --run <id>` manual o MCP `flow_step` también lo avanza.
+- **Motivos frecuentes en `flow logs`:** `review_unsubstantiated` (revisión sin hallazgos),
+  `composer_dirty` (texto ajeno en la caja de entrada), `target_not_ready` (panel aún no listo)
+  y `dispatch_unconfirmed` (prompt pegado pero inicio no confirmado). Un flow cuyo run ya no
+  existe queda en `orphaned`.
+
+### Qué ves en la Web UI
+
+El botón **Logs** de la cabecera abre el diario de notificaciones con filtros por run, tipo,
+gravedad, «solo no leídas» y *Marcar todo como leído*. El icono de plan en una tarjeta abre el
+plan (`done/total`, elementos pendientes y detalles). Una tarjeta con novedades no leídas
+pulsa durante `agent_pulse_ms` (`0` desactiva el pulso).
+
+### El diario de notificaciones
+
+Cada evento se añade a `~/.reeves/notifications.jsonl` (`0600`, rotado a los 2000 eventos o
+2 MiB):
+
+- `reevesagents notifications list [--run <id>] [--unread] [--kind <kind>] [--severity <level>] [--limit N] [--before <seq>] [--json]`
+- `reevesagents notifications read [--seq N] [--json]`
+
+`severity` es `error`, `warn` o `info`; `kind` indica qué ocurrió (`flow.escalated`,
+`flow.review_timeout`, `plan.item_done`, `plan.item_blocked`, etc.). Los tipos de flow y plan
+son exclusivos del producto; los eventos ingeridos siempre llevan `source: external`. También
+disponible en `GET /api/notifications` y `GET /api/state`.
+
+### Cuando el flow escala
+
+Una escalada nunca es silenciosa: el tick crea **una aprobación** (`flow escalated: <reason>`)
+que aparece en Approvals de la TUI y en la Web UI.
+
+- **Approve** devuelve el elemento a `queued`, reinicia el contador de rondas y deja el flow
+  en `idle`.
+- **Deny** cierra el flow como `done` (con `close_reason` y tu nota) y marca el elemento como
+  `skipped`.
+
+Una escalada genera una sola aprobación; solo tras `flow resume` y otra escalada se crea una
+nueva decisión.
+
+### Los tokens de máquina no se traducen
+
+Los prompts están en inglés. Los tokens de máquina — `VERDICT: ACCEPT|CHANGES_REQUESTED`,
+`BLOCKER|MAJOR|MINOR`, `file:line`, `no findings` — forman parte del contrato y nunca se
+traducen. El analizador sigue aceptando la grafía anterior `ВЕРДИКТ:`.
+
+### Estado y recuperación
+
+El estado del flow vive en `<registry>/flows/<run-id>.json`, y el plan y las notas en
+`<registry>/flows/<run-id>/`. Por defecto `<registry>` es `~/.reeves`; `REEVES_REGISTRY`
+permite elegir otro directorio. Detén el planificador externo y los pasos manuales antes de
+actualizar o restaurar, y haz copia del registro y del repositorio. Un JSON inválido informa
+error en vez de reiniciarse. Revisa primero `flow status`, `flow logs` y `flow incidents list`.
+
+### Flujo de plan y ejecución programada
+
+`reevesagents flow plan …` refleja la lista de `docs/implementation-plan.md` en
+`~/.reeves/flows/<run-id>/plan.json`. El documento decide qué elementos existen y el espejo su
+estado. Solo la **primera importación** adopta los `[x]` ya marcados como `done`; después, las
+diferencias se informan como conflicto.
+
+- `reevesagents flow plan import --run <run> --file docs/implementation-plan.md [--dry-run]` —
+  importa o reimporta el plan (la ruta debe estar dentro del repositorio; código de salida 3 si hay conflictos).
+- `reevesagents flow plan --run <run> [--json]` — progreso (`done/total`), listas pendientes
+  (`needs_brief`, `blocked_owner`, `missing`, conflictos) y siguiente elemento.
+- `reevesagents flow plan attach --run <run> --item P1.7.1 --spec docs/briefs/P1.7.1.json [--queue]` —
+  adjunta un brief validado como instantánea (lugar recomendado: `docs/briefs/`).
+- `reevesagents flow plan status --item P1.7.1 [--run <run>] [--json]` — estado, commit,
+  rondas, notas y brief de un elemento.
+- `reevesagents flow plan next --run <run> [--json]` — solo lee el siguiente elemento; el
+  siguiente tick lo envía.
+- `reevesagents flow plan set --run <run> --item P1.7.1 --status <status> [--yes] [--note <text>]` —
+  mueve un elemento a mano (`done` y `skipped` exigen `--yes`).
+
+Tres suposiciones sobre tu repositorio: debe ser un repositorio git con al menos un commit,
+cualquier commit cuenta como trabajo (haz commit del plan y los briefs antes de `flow start` o
+con el flow en pausa), y los briefs deben vivir dentro del repositorio. Un plan espera si falta
+un brief o hay un elemento bloqueado; escala por `review_timeout`, `rounds_exhausted`,
+`total_rounds_exhausted` o `review_unsubstantiated`. `--max-rounds` limita un elemento y
+`--max-total-rounds` todo el flow.
+
+### Cuando un elemento queda atascado en `in_work`
+
+Si un commit nunca fue revisado, cinco comandos liberan la ronda perdida:
+
+```bash
+reevesagents flow pause --run <id>
+reevesagents flow plan --run <id>
+reevesagents flow release-round --run <id> --reason "the commit was never reviewed"
+reevesagents flow resume --run <id>
+reevesagents flow tick --run <id>
+```
+
+`flow release-round` solo funciona en estado `paused` sin revisión en curso, y devuelve el
+elemento a `queued` dejando rastro en el diario.
+
+### Leer las insignias de plan en la tarjeta de un run
+
+El chip no es clicable; el pequeño icono **Plan** al lado abre el plan.
+
+- **`flow: plan 1/3`** (ámbar): el flow está avanzando por su plan.
+- **`flow: done 3/3`** (verde): el plan ha terminado.
+- **`flow: needs attention`** (rojo): algo te espera (escalada, `review_timeout`, brief
+  faltante, elemento bloqueado o envío sin confirmar).
+- **`flow: paused (1/3)`** y **`flow: closed`** (neutro): en pausa o cerrado.
+
+## Inspeccionar un preset guardado
+
+Antes de iniciar un equipo guardado, inspecciona la configuración que recibirá cada agente:
+
+```sh
+reevesagents show-preset my-team
+reevesagents show-preset my-team --json
+```
+
+La salida de texto muestra la descripción, el lead y los workers con su apodo, proveedor,
+modelo, esfuerzo, modo de autenticación, permisos y carpeta de trabajo; `--json` devuelve el
+objeto preset guardado con sus prompts.
+
 ## Mantener el costo bajo
 
 - Pon delante un modelo barato o gratuito como enrutador, y deja que despierte

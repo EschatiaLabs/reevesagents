@@ -94,6 +94,102 @@ Somut bir örnek: Claude Code'a bağlanın ve yeniden başlatın. Artık tek bir
 - Agent'ların ne istediğini görün: `reevesagents approvals`, ardından `approve <id>` veya `deny <id>`.
 - `stop` ve `kill` işi bitirir, `delete` komutları da sonlanmış kayıtları kaldırır. Hiçbiri `--yes` olmadan çalışmaya yanaşmaz.
 
+## Bir dev -> review -> fix akışı çalıştırma
+
+Bir akış (flow), dev -> review -> fix döngüsünü tek bir run'a bağlar ve durumunu `~/.reeves/flows/<run-id>.json` içinde saklar. TUI'deki run satırı ve Web UI'daki run kartı bir rozet gösterir (örneğin `flow: review (2/6)` veya `flow: escalated`); insan bekleyen bir akış eski bir run ile aynı uyarı rengiyle vurgulanır.
+
+- `reevesagents flow start --run <run> --dev <agent> --review <agent>` — mevcut bir run'a akış bağlar. İki agent da o run'a ait olmalıdır ve `--repo` varsayılan olarak run'ın çalışma klasörüdür. İlk ACCEPT'ten sonra sıraya alınacak bloklar için `--spec <file…>` ekleyin. `--replace` yalnızca kapanmış (`escalated` veya `done`) bir akışı değiştirir.
+- `reevesagents flow status --run <run>` — durum, tur bütçesi, incelenen commit, son karar (`verdict`), son yönlendirme, aktif bekleme (`hold`) ve açık olaylar. Script'ler için `--json` ekleyin.
+- `reevesagents flow tick --run <run> --dry-run` — hiçbir şey göndermeden veya yazmadan motorun sıradaki adımını gösterir. `--dry-run` olmadan çalıştırıldığında pane'in boş olduğundan emin olur.
+- `reevesagents flow add-spec --run <run> --file <spec.json…>` — başladıktan sonra ek iş sıraya alır. Yapılandırılmış blok `requirements` ve `checks` içermelidir; `--markdown <file…>` uyarıyla birlikte yapılandırılmamış bir özet ekler.
+- `reevesagents flow drop-spec --run <run> --id <spec> --yes` — henüz gönderilmemiş bir bloğu çıkarır (`--reason <text>` günlüğe yazılır). Gönderilmiş blok çıkarılamaz. İçe aktarılmış bir plan varsa `flow plan set --item <id> --status skipped` kullanın.
+- `reevesagents flow pause --run <run>` / `reevesagents flow resume --run <run>` — akışı duraklatır ve sürdürür. Duraklatılmış akış hiç tetiklenmez ve gönderim yapmaz; yükseltilmiş (`escalated`) akışta `resume` taze bir tur bütçesi verir.
+- `reevesagents flow stop --run <run> --yes` — akışı kalıcı olarak kapatır. Dosya `flow status` ve `flow logs` için saklanır; `--yes` olmadan komut çalışmaz.
+- `reevesagents flow notes --run <run> [--head <sha>] [-r <N>] [--json]` — inceleme bulgularını `~/.reeves/flows/<run-id>/notes/<head>-r<N>.md` dosyasından okur. Gizli bilgiler ve mutlak yollar temizlenmiştir.
+- `reevesagents flow logs --run <run> [-n 20] [--json]` — akış günlüğü (geçişler, gönderimler, kararlar, redler ve yükseltmeler); prompt metni içermez.
+- `reevesagents flow incidents list --run <run>` — açık olayları sahip, ciddiyet, yaş, sayı ve kanıtlarla listeler. `claim`, `ack` (sorumluluk alır ancak çözmez) ve `resolve --note <what changed>` ile yönetilir. Uyarılar orkestratöre gider; engelleyiciler (`blocker`) ona ACK için on dakika tanır, ardından insan onayı oluşturur.
+- **Bir agent soru sorduğunda:** `flow status`, `agent question <agent>: <text>` çıktısını verir. Yanıtı agent'ın pane'inde verin; akış sizin yerinize tuş göndermez. 20 dakika yanıtsız kalan soru bir kez `question_unanswered` olarak yükseltilir.
+- **Kesintiye uğrayan gönderimler:** `submit_retry` ve `dispatch_retry_enter`, aynı prompt'u yeniden yapıştırmadan Enter tekrarlarını kaydeder. Enter doğrulanamazsa `dispatch_unconfirmed` görünür; belirsiz teslimat `dispatch_unresolved` olur.
+- **Harici sürücü:** ürün içinde hiçbir şey kendi kendine tick atmaz. Bir zamanlayıcı (`reeves-flow-tick.timer`) veya cron işi `reevesagents flow tick --all` çalıştırır ve geçiş başına en fazla bir prompt gönderir. Elle `flow tick --run <id>` veya MCP `flow_step` de akışı ilerletir.
+- **`flow logs` içindeki sık durma nedenleri:** `review_unsubstantiated` (bulgusuz inceleme), `composer_dirty` (girdi kutusunda yabancı metin), `target_not_ready` (pane henüz hazır değil) ve `dispatch_unconfirmed` (prompt yapıştırıldı ama başlangıç doğrulanmadı). Run'ı artık olmayan akış `orphaned` olarak park edilir.
+
+### Web UI'da gördükleriniz
+
+Üstteki **Logs** düğmesi, bildirim günlüğünü run, tür, ciddiyet, «yalnızca okunmamışlar» filtreleri ve *Tümünü okundu işaretle* seçeneğiyle açar. Run kartındaki plan simgesi planı açar (`done/total`, bekleyen öğeler ve ayrıntılar). Okunmamış bildirimi olan kart `agent_pulse_ms` boyunca yanıp söner (`0` kapatır).
+
+### Bildirim günlüğü
+
+Her olay `~/.reeves/notifications.jsonl` dosyasına eklenir (`0600`, 2000 olayda veya 2 MiB'de döndürülür):
+
+- `reevesagents notifications list [--run <id>] [--unread] [--kind <kind>] [--severity <level>] [--limit N] [--before <seq>] [--json]`
+- `reevesagents notifications read [--seq N] [--json]`
+
+`severity` değeri `error`, `warn` veya `info`; `kind` ne olduğunu belirtir (`flow.escalated`, `flow.review_timeout`, `plan.item_done`, `plan.item_blocked` vb.). Flow ve plan türleri ürüne özeldir; dışarıdan alınan olaylar daima `source: external` olur. `GET /api/notifications` ve `GET /api/state` üzerinden de okunur.
+
+### Akış yükseltildiğinde (`escalated`)
+
+Bir yükseltme hiçbir zaman sessiz değildir: tick **bir onay** (`flow escalated: <reason>`) oluşturur ve bu onay TUI'deki Approvals ekranında ile Web UI'da görünür.
+
+- **Approve** öğeyi `queued` durumuna döndürür, tur sayacını sıfırlar ve akışı `idle` yapar.
+- **Deny** akışı `done` olarak kapatır (`close_reason` ve notunuzla birlikte) ve öğeyi `skipped` işaretler.
+
+Bir yükseltme tek bir onay oluşturur; yeni bir karar yalnızca `flow resume` ve sonraki bir yükseltmeden sonra oluşur.
+
+### Makine belirteçleri çevrilmez
+
+Prompt'lar İngilizcedir. `VERDICT: ACCEPT|CHANGES_REQUESTED`, `BLOCKER|MAJOR|MINOR`, `file:line`, `no findings` makine belirteçleri sözleşmenin parçasıdır ve hiçbir dilde çevrilmez. Ayrıştırıcı eski `ВЕРДИКТ:` yazımını da kabul etmeyi sürdürür.
+
+### Durum ve kurtarma
+
+Akış durumu `<registry>/flows/<run-id>.json`, plan ve notlar `<registry>/flows/<run-id>/` altındadır. `<registry>` varsayılan olarak `~/.reeves` dizinidir; `REEVES_REGISTRY` başka bir dizin seçer. Güncelleme veya geri yükleme öncesinde harici zamanlayıcıyı ve elle yürütülen adımları durdurun, kayıt dizinini ve depoyu yedekleyin. Geçersiz JSON sessizce sıfırlanmak yerine hata verir. Önce `flow status`, `flow logs` ve `flow incidents list` çıktılarını inceleyin.
+
+### Plan iş akışı ve zamanlanmış yürütme
+
+`reevesagents flow plan …`, `docs/implementation-plan.md` içindeki listeyi `~/.reeves/flows/<run-id>/plan.json` dosyasına yansıtır. Hangi öğelerin var olduğuna belge, durumlarına ise yansıma karar verir. Yalnızca **ilk içe aktarma**, zaten işaretli `[x]` satırlarını `done` olarak alır; sonrasında uyuşmazlıklar çakışma olarak raporlanır.
+
+- `reevesagents flow plan import --run <run> --file docs/implementation-plan.md [--dry-run]` — planı içe veya yeniden içe aktarır (yol depo içinde olmalıdır; çakışma durumunda çıkış kodu 3).
+- `reevesagents flow plan --run <run> [--json]` — ilerleme (`done/total`), bekleyen listeler (`needs_brief`, `blocked_owner`, `missing`, çakışmalar) ve sıradaki öğe.
+- `reevesagents flow plan attach --run <run> --item P1.7.1 --spec docs/briefs/P1.7.1.json [--queue]` — doğrulanmış bir özeti anlık görüntü olarak bağlar (önerilen konum: `docs/briefs/`).
+- `reevesagents flow plan status --item P1.7.1 [--run <run>] [--json]` — bir öğenin durumu, commit'i, turları, notları ve özeti.
+- `reevesagents flow plan next --run <run> [--json]` — yalnızca sıradaki öğeyi okur; bir sonraki tick gönderir.
+- `reevesagents flow plan set --run <run> --item P1.7.1 --status <status> [--yes] [--note <text>]` — bir öğeyi elle taşır (`done` ve `skipped` için `--yes` gerekir).
+
+Deponuzla ilgili üç varsayım: en az bir commit'i olan bir git deposu olmalıdır, her commit iş sayılır (planı ve özetleri `flow start` öncesinde veya duraklatılmışken commit'leyin) ve özetler depo içinde yaşamalıdır. Bir plan eksik özet veya engelli öğe varsa bekler; `review_timeout`, `rounds_exhausted`, `total_rounds_exhausted` veya `review_unsubstantiated` durumunda yükseltilir. `--max-rounds` tek öğeyi, `--max-total-rounds` tüm akışı sınırlar.
+
+### Bir öğe `in_work` durumunda takılı kaldığında
+
+Bir commit hiç incelenmediyse beş komut kayıp turu serbest bırakır:
+
+```bash
+reevesagents flow pause --run <id>
+reevesagents flow plan --run <id>
+reevesagents flow release-round --run <id> --reason "the commit was never reviewed"
+reevesagents flow resume --run <id>
+reevesagents flow tick --run <id>
+```
+
+`flow release-round` yalnızca `paused` durumunda ve etkin inceleme yokken çalışır; öğeyi günlüğe kayıt düşerek `queued` durumuna döndürür.
+
+### Run kartındaki plan rozetlerini okuma
+
+Rozetin kendisi tıklanabilir değildir; yanındaki küçük **Plan** simgesi planı açar.
+
+- **`flow: plan 1/3`** (kehribar): akış planı yürütüyor.
+- **`flow: done 3/3`** (yeşil): plan tamamlandı.
+- **`flow: needs attention`** (kırmızı): sizden işlem bekleniyor (yükseltme, `review_timeout`, eksik özet, engelli öğe veya doğrulanmamış gönderim).
+- **`flow: paused (1/3)`** ve **`flow: closed`** (nötr): duraklatıldı veya kapalı.
+
+## Kayıtlı bir preset'i inceleme
+
+Kayıtlı bir takımı başlatmadan önce her agent'ın alacağı yapılandırmayı inceleyin:
+
+```sh
+reevesagents show-preset my-team
+reevesagents show-preset my-team --json
+```
+
+Metin çıktısı açıklamayı, ardından lead ve worker yuvalarını takma ad, sağlayıcı, model, efor, kimlik doğrulama modu, izinler ve çalışma diziniyle listeler; `--json`, prompt'larıyla birlikte kayıtlı preset nesnesini döndürür.
+
 ## Maliyeti düşük tutmak
 
 - Öne yönlendirici olarak ucuz ya da ücretsiz bir model koyun, pahalı olanı da yalnızca bir iş gerçekten hak ettiğinde uyandırsın.
