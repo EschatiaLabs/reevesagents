@@ -240,6 +240,22 @@ describe('the mark is best effort, and retried when it could not be written (blo
     expect(result.status).toBe('applied')
   })
 
+  it('marks the same item id independently in two plan documents', () => {
+    const first = planWith(['P1.1'])
+    const mark = (plan: Plan) => markPlanItems({ repo, source_path: plan.source_path, ids: ['P1.1'], plan, tree_clean: true })
+    expect(mark(first).sha).toBeTruthy()
+
+    const path = 'docs/another plan.md'
+    writeFileSync(join(repo, path), DOC)
+    git('add', '--', path)
+    git('commit', '-qm', 'docs: add the next plan')
+    const { plan } = createPlan({ run_id: 'run-2', source_path: path, text: DOC, now: NOW, at: AT })
+
+    expect(mark(plan).marked).toEqual([{ id: 'P1.1', line: 3 }])
+    expect(readFileSync(join(repo, path), 'utf-8')).toContain('- [x] **P1.1**')
+    expect(git('status', '--porcelain')).toBe('')
+  })
+
   it('marks a plan whose filename starts with two dots but stays inside the project', () => {
     writeFileSync(join(repo, '..plan.md'), DOC, 'utf-8')
     git('add', '--', '..plan.md')

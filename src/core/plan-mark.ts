@@ -139,7 +139,7 @@ export function markPlanItems(options: MarkPlanOptions): MarkPlanOutcome {
   // The branch is the record of what was already marked: a mark commit for this item that is reachable from HEAD means the tick
   // exists, and a second one would be a duplicate on the same parent (block 77: the live run left `39a9ffa` dangling beside
   // `2fc1488`, both marking A2 on `d001a0d`).
-  const alreadyMarked = existingMarkIds(options.repo)
+  const alreadyMarked = existingMarkIds(options.repo, target)
   const marked: { id: string, line: number }[] = []
   for (const id of options.ids) {
     if (alreadyMarked.has(id)) {
@@ -202,11 +202,11 @@ export function markPlanItems(options: MarkPlanOptions): MarkPlanOutcome {
   }
 }
 
-// The item ids the branch has already committed a tick for, read off the mark commit subjects reachable from HEAD.
-function existingMarkIds(repo: string): Set<string> {
+// Mark subjects contain only item ids. Two plan documents can both have a P1.1.
+function existingMarkIds(repo: string, document: string): Set<string> {
   const ids = new Set<string>()
   try {
-    const log = git(repo, ['log', '--format=%s']).trim()
+    const log = git(repo, ['--literal-pathspecs', 'log', '--format=%s', '--', document]).trim()
     for (const subject of log.split('\n')) {
       const match = subject.match(/^chore\(flow\): mark (.+) done in the plan$/)
       if (!match) continue
