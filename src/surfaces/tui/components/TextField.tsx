@@ -10,6 +10,20 @@ import { panelWidth, useLayoutColumns } from './LayoutContext.js'
 import { translatePhrase } from '../../../i18n/catalog.js'
 import { useLanguage } from '../contexts/LanguageContext.js'
 import { displayWidth } from '../utils/width.js'
+import type { LanguageCode } from '../../../core/types.js'
+
+export interface TextFieldLayoutOptions {
+  columns: number
+  language: LanguageCode
+  label: string
+  value: string
+  helpText?: string
+  required?: boolean
+  selected: boolean
+  editing: boolean
+  multiline?: boolean
+  maxRows?: number
+}
 
 interface Props {
   label: string
@@ -19,9 +33,49 @@ interface Props {
   selected: boolean
   editing: boolean
   multiline?: boolean
+  maxRows?: number
   onChange: (_newValue: string) => void
   onCommit?: () => void
   onCancel?: () => void
+}
+
+function computeTextFieldLayout(opts: TextFieldLayoutOptions) {
+  const width = panelWidth(opts.columns)
+  const rawValue = opts.value ?? ''
+  const displayValue = opts.editing ? `${rawValue}_` : rawValue
+  const displayLabel = translatePhrase(opts.language, opts.label)
+  const displayHelpText = opts.helpText ? translatePhrase(opts.language, opts.helpText) : opts.helpText
+  const labelText = `${displayLabel}${opts.required ? ' *' : ''}`
+  const contentWidth = Math.max(1, width - 6)
+  const labelWidth = Math.max(1, Math.min(Math.max(12, displayWidth(labelText)), Math.floor(contentWidth * 0.35)))
+  const valueWidth = Math.max(1, contentWidth - labelWidth - sep.pipe.length)
+  const allLines = opts.multiline ? wrapLines(displayValue, valueWidth) : [displayValue]
+  const helpRowHeight = space.sm + 1
+  const wantsHelp = Boolean(opts.selected && displayHelpText)
+  const showHelp = wantsHelp && (opts.maxRows === undefined || opts.maxRows > helpRowHeight)
+  const effectiveHelpRows = showHelp ? helpRowHeight : 0
+  const maxValueLines = opts.maxRows !== undefined
+    ? Math.max(1, opts.maxRows - effectiveHelpRows)
+    : allLines.length
+  const lines = allLines.length > maxValueLines
+    ? allLines.slice(allLines.length - maxValueLines)
+    : allLines
+
+  return {
+    width,
+    displayHelpText,
+    labelText,
+    contentWidth,
+    labelWidth,
+    valueWidth,
+    lines,
+    showHelp,
+    rowCount: lines.length + effectiveHelpRows,
+  }
+}
+
+export function textFieldRowCount(opts: TextFieldLayoutOptions): number {
+  return computeTextFieldLayout(opts).rowCount
 }
 
 export function TextField({
@@ -32,13 +86,13 @@ export function TextField({
   selected,
   editing,
   multiline = false,
+  maxRows,
   onChange,
   onCommit,
   onCancel,
 }: Props) {
   const { language } = useLanguage()
   const columns = useLayoutColumns()
-  const width = panelWidth(columns)
   const [editValue, setEditValue] = useState(value)
 
   // Sync editValue when the prop value changes and we're not actively editing
@@ -97,14 +151,27 @@ export function TextField({
   const railColor = selected ? colors.accent.deep : colors.surface.border
   const labelColor = selected && editing ? colors.accent.primary : colors.text.dim
   const valueColor = editing ? colors.accent.bright : colors.text.primary
-  const displayValue = editing ? `${editValue}_` : value
-  const displayLabel = translatePhrase(language, label)
-  const displayHelpText = helpText ? translatePhrase(language, helpText) : helpText
-  const labelText = `${displayLabel}${required ? ' *' : ''}`
-  const contentWidth = Math.max(1, width - 6)
-  const labelWidth = Math.max(1, Math.min(Math.max(12, displayWidth(labelText)), Math.floor(contentWidth * 0.35)))
-  const valueWidth = Math.max(1, contentWidth - labelWidth - sep.pipe.length)
-  const lines = multiline ? wrapLines(displayValue, valueWidth) : [displayValue]
+  const {
+    width,
+    displayHelpText,
+    labelText,
+    contentWidth,
+    labelWidth,
+    valueWidth,
+    lines,
+    showHelp,
+  } = computeTextFieldLayout({
+    columns,
+    language,
+    label,
+    value: editing ? editValue : value,
+    helpText,
+    required,
+    selected,
+    editing,
+    multiline,
+    maxRows,
+  })
 
   return (
     <Box flexDirection="column" width={width}>
@@ -142,7 +209,7 @@ export function TextField({
           </Box>
         </Box>
       ))}
-      {selected && displayHelpText && (
+      {showHelp && displayHelpText && (
         <Box marginLeft={4} marginTop={space.sm} width={Math.max(1, width - 4)}>
           <Text color={colors.text.dim} wrap="truncate-end">{displayHelpText}</Text>
         </Box>
