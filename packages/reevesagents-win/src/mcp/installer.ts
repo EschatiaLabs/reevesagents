@@ -123,6 +123,29 @@ const HOSTS: HostCli[] = [
     list: ['mcp', 'list'],
   },
   {
+    provider: 'gemini',
+    // gemini requires `<command> [args...]` before any `--`, and defaults both
+    // `add` and `remove` to `project` scope; pin `user` on both.
+    add: cmd => ['mcp', 'add', '--scope', 'user', SERVER_NAME, cmd.command, ...cmd.args],
+    remove: ['mcp', 'remove', '--scope', 'user', SERVER_NAME],
+    list: ['mcp', 'list'],
+  },
+  {
+    provider: 'kiro',
+    // kiro-cli accepts flags only, calls the user scope `global`, and repeats
+    // `--args` once per command argument.
+    add: cmd => ['mcp', 'add', '--name', SERVER_NAME, '--scope', 'global', '--command', cmd.command, ...cmd.args.flatMap(arg => ['--args', arg])],
+    remove: ['mcp', 'remove', '--name', SERVER_NAME, '--scope', 'global'],
+    list: ['mcp', 'list'],
+  },
+  {
+    provider: 'copilot',
+    // copilot always writes the user config (no `--scope` flag).
+    add: cmd => ['mcp', 'add', SERVER_NAME, '--', cmd.command, ...cmd.args],
+    remove: ['mcp', 'remove', SERVER_NAME],
+    list: ['mcp', 'list'],
+  },
+  {
     // Current OpenCode exposes non-interactive `mcp add`/`mcp list` (and some
     // builds `mcp remove`); older versions only have an interactive `mcp add`.
     // opencodeCommands() probes the installed binary and falls back to manual.

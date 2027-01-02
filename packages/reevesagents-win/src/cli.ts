@@ -9,7 +9,7 @@ import { attach, attachAll, detach, hostStatus, restartHint, verifyServerLaunch 
 import { startWinMcpServer } from './mcp/server.js'
 import { REEVESAGENTS_WIN_VERSION } from './version.js'
 
-const ATTACHABLE_HOST_KEYS = 'cc, codex, kimi, qwen, agy, hermes, grok, opencode'
+const ATTACHABLE_HOST_KEYS = 'cc, codex, kimi, qwen, agy, hermes, gemini, kiro, copilot, grok, opencode'
 
 const program = new Command()
 

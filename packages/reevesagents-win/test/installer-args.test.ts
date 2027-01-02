@@ -150,6 +150,72 @@ describe.skipIf(process.platform === 'win32')('win installer', () => {
     expect(argv).toContain('--args')
   })
 
+  it('uses user scope on add and remove for gemini', async () => {
+    wireEnv({ installed: new Set(['gemini']), listOutput: {} })
+    const { attach, detach, hostStatus } = await loadInstaller()
+    expect(hostStatus().find(h => h.key === 'gemini')).toMatchObject({
+      key: 'gemini',
+      bin: 'gemini',
+      label: 'Gemini CLI',
+      installed: true,
+      attached: false,
+      manual: false,
+    })
+    expect(attach('gemini')).toEqual({ key: 'gemini', label: 'Gemini CLI', ok: true, message: 'attached' })
+    const addArgv = execFileSync.mock.calls.find(c => c[0] === 'gemini' && c[1]?.[1] === 'add')![1]
+    expect(addArgv.slice(0, 5)).toEqual(['mcp', 'add', '--scope', 'user', 'reevesagents-win'])
+    expect(addArgv).not.toContain('--')
+    expect(addArgv.at(-1)).toBe('mcp')
+
+    expect(detach('gemini')).toEqual({ key: 'gemini', label: 'Gemini CLI', ok: true, message: 'detached' })
+    const removeArgv = execFileSync.mock.calls.find(c => c[0] === 'gemini' && c[1]?.[1] === 'remove')![1]
+    expect(removeArgv).toEqual(['mcp', 'remove', '--scope', 'user', 'reevesagents-win'])
+  })
+
+  it('uses flag-only global scope with repeated --args for kiro', async () => {
+    wireEnv({ installed: new Set(['kiro-cli']), listOutput: {} })
+    const { attach, detach, hostStatus } = await loadInstaller()
+    expect(hostStatus().find(h => h.key === 'kiro')).toMatchObject({
+      key: 'kiro',
+      bin: 'kiro-cli',
+      label: 'Kiro CLI',
+      installed: true,
+      attached: false,
+      manual: false,
+    })
+    expect(attach('kiro')).toEqual({ key: 'kiro', label: 'Kiro CLI', ok: true, message: 'attached' })
+    const addArgv = execFileSync.mock.calls.find(c => c[0] === 'kiro-cli' && c[1]?.[1] === 'add')![1]
+    expect(addArgv.slice(0, 7)).toEqual(['mcp', 'add', '--name', 'reevesagents-win', '--scope', 'global', '--command'])
+    expect(addArgv.filter((arg: string) => arg === '--args').length).toBeGreaterThanOrEqual(1)
+    expect(addArgv.at(-1)).toBe('mcp')
+
+    expect(detach('kiro')).toEqual({ key: 'kiro', label: 'Kiro CLI', ok: true, message: 'detached' })
+    const removeArgv = execFileSync.mock.calls.find(c => c[0] === 'kiro-cli' && c[1]?.[1] === 'remove')![1]
+    expect(removeArgv).toEqual(['mcp', 'remove', '--name', 'reevesagents-win', '--scope', 'global'])
+  })
+
+  it('uses the -- separator and no scope for copilot', async () => {
+    wireEnv({ installed: new Set(['copilot']), listOutput: {} })
+    const { attach, detach, hostStatus } = await loadInstaller()
+    expect(hostStatus().find(h => h.key === 'copilot')).toMatchObject({
+      key: 'copilot',
+      bin: 'copilot',
+      label: 'GitHub Copilot CLI',
+      installed: true,
+      attached: false,
+      manual: false,
+    })
+    expect(attach('copilot')).toEqual({ key: 'copilot', label: 'GitHub Copilot CLI', ok: true, message: 'attached' })
+    const addArgv = execFileSync.mock.calls.find(c => c[0] === 'copilot' && c[1]?.[1] === 'add')![1]
+    expect(addArgv.slice(0, 4)).toEqual(['mcp', 'add', 'reevesagents-win', '--'])
+    expect(addArgv).not.toContain('--scope')
+    expect(addArgv.at(-1)).toBe('mcp')
+
+    expect(detach('copilot')).toEqual({ key: 'copilot', label: 'GitHub Copilot CLI', ok: true, message: 'detached' })
+    const removeArgv = execFileSync.mock.calls.find(c => c[0] === 'copilot' && c[1]?.[1] === 'remove')![1]
+    expect(removeArgv).toEqual(['mcp', 'remove', 'reevesagents-win'])
+  })
+
   it('reports older opencode as manual and runs no add/remove command', async () => {
     mkdirSync(join(process.env.REEVES_HOME!, '.config', 'opencode'), { recursive: true })
     writeFileSync(opencodeConfigPath(), '{\n  // keep\n  "mcp": {}\n}\n', 'utf-8')
@@ -348,5 +414,50 @@ describe.skipIf(process.platform === 'win32')('win installer', () => {
       const removeCall = execFileSync.mock.calls.find(c => c[0] === 'claude' && c[1]?.[1] === 'remove')!
       expect(removeCall[1]).toEqual(['mcp', 'remove', 'reevesagents-win'])
     })
+  })
+})
+
+describe.runIf(process.platform === 'win32')('win32 installer hosts: gemini, kiro, copilot', () => {
+  function wireWinEnv(installedBins: Record<string, string>) {
+    execFileSync.mockImplementation((file: string, args: string[]) => {
+      if (file === 'where') {
+        const path = installedBins[args[0]!]
+        if (path) return `${path}\r\n`
+        throw new Error(`INFO: Could not find files for the given pattern(s).`)
+      }
+      return ''
+    })
+  }
+
+  it('lists gemini, kiro, and copilot with installed state and runs attach/detach commands', async () => {
+    wireWinEnv({
+      gemini: 'C:\\Tools\\gemini.exe',
+      'kiro-cli': 'C:\\Tools\\kiro-cli.exe',
+      copilot: 'C:\\Tools\\copilot.exe',
+    })
+    const { attach, detach, hostStatus } = await loadInstaller()
+    const statusByKey = new Map(hostStatus().map(h => [h.key, h]))
+
+    expect(statusByKey.get('gemini')).toMatchObject({ key: 'gemini', bin: 'gemini', installed: true, manual: false })
+    expect(statusByKey.get('kiro')).toMatchObject({ key: 'kiro', bin: 'kiro-cli', installed: true, manual: false })
+    expect(statusByKey.get('copilot')).toMatchObject({ key: 'copilot', bin: 'copilot', installed: true, manual: false })
+
+    expect(attach('gemini').ok).toBe(true)
+    expect(detach('gemini').ok).toBe(true)
+    const geminiCalls = execFileSync.mock.calls.filter(c => c[0] === 'C:\\Tools\\gemini.exe')
+    expect(geminiCalls.some(c => c[1][0] === 'mcp' && c[1][1] === 'add' && c[1][2] === '--scope' && c[1][3] === 'user' && c[1][4] === 'reevesagents-win')).toBe(true)
+    expect(geminiCalls.some(c => JSON.stringify(c[1]) === JSON.stringify(['mcp', 'remove', '--scope', 'user', 'reevesagents-win']))).toBe(true)
+
+    expect(attach('kiro').ok).toBe(true)
+    expect(detach('kiro').ok).toBe(true)
+    const kiroCalls = execFileSync.mock.calls.filter(c => c[0] === 'C:\\Tools\\kiro-cli.exe')
+    expect(kiroCalls.some(c => c[1].slice(0, 7).join(' ') === 'mcp add --name reevesagents-win --scope global --command')).toBe(true)
+    expect(kiroCalls.some(c => JSON.stringify(c[1]) === JSON.stringify(['mcp', 'remove', '--name', 'reevesagents-win', '--scope', 'global']))).toBe(true)
+
+    expect(attach('copilot').ok).toBe(true)
+    expect(detach('copilot').ok).toBe(true)
+    const copilotCalls = execFileSync.mock.calls.filter(c => c[0] === 'C:\\Tools\\copilot.exe')
+    expect(copilotCalls.some(c => c[1].slice(0, 4).join(' ') === 'mcp add reevesagents-win --')).toBe(true)
+    expect(copilotCalls.some(c => JSON.stringify(c[1]) === JSON.stringify(['mcp', 'remove', 'reevesagents-win']))).toBe(true)
   })
 })
