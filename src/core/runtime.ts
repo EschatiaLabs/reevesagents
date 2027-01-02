@@ -1067,6 +1067,14 @@ export interface RunWaitResult {
 
 const WAIT_STATE_ORDER: Record<WaitState, number> = { idle: 0, timeout: 1, no_detector: 2, gone: 3 }
 
+// The one state that answers for a whole run; with no entries there is nothing to wait for, so it is idle.
+export function worstWaitState(entries: ReadonlyArray<{ state: WaitState }>): WaitState {
+  return entries.reduce<WaitState>(
+    (worst, entry) => (WAIT_STATE_ORDER[entry.state] > WAIT_STATE_ORDER[worst] ? entry.state : worst),
+    'idle',
+  )
+}
+
 // Block until every live agent in a run is idle, under one shared deadline, then read each tail
 // once. A script that starts a team with `spawn` calls this once instead of `wait` per agent and
 // gets a single answer for the whole run; each agent still resolves the moment it goes idle.
@@ -1139,11 +1147,7 @@ export function waitForRunIdle(
     else driver.delay(() => {}, pause)
   }
 
-  const state = entries.reduce<WaitState>(
-    (worst, entry) => (WAIT_STATE_ORDER[entry.state] > WAIT_STATE_ORDER[worst] ? entry.state : worst),
-    'idle',
-  )
-  return { entries, state }
+  return { entries, state: worstWaitState(entries) }
 }
 
 // A stall retry needs stronger evidence than a normal dispatch: inspecting must not cancel copy mode,

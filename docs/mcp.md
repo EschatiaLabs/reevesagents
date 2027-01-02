@@ -40,7 +40,7 @@ name `reevesagents-win`. Both packages require Grok's `mcp list --json` support
 
 ## Core Tool Set
 
-Every attached host loads all 40 tool definitions when it starts. A session that
+Every attached host loads all 41 tool definitions when it starts. A session that
 only spawns agents and reads their output needs eight of them, so the server can
 advertise just those:
 
@@ -58,7 +58,7 @@ Web UI's Agent control dialog expose the same `full` / `core` choice.
 Set `REEVES_MCP_TOOLS=core` instead when the host launches the server itself and
 you cannot pass arguments. The core set is `list_providers`, `spawn`, `read`,
 `send_text`, `send_key`, `list`, `kill` and `stop` (4,544 characters of
-definitions instead of 21,111). The default is the full list, so nothing changes
+definitions instead of 21,767). The default is the full list, so nothing changes
 unless you ask for it. A call to a tool outside the core set
 answers with an error that names the flag rather than running the tool.
 
@@ -111,6 +111,25 @@ own CLI only if you explicitly want that worker to spawn more agents.
   characters of a sha1 of the text the answer carries. Without `if_changed` the answer is the
   plain text. Pass `compact: true` to drop border-only lines and collapse repeated blank lines
   before the answer and its hash are built, so a caller can use both together.
+- `wait`: block until an agent is idle, then get its last lines once instead of polling `read`.
+  Pass `agent_id`, or `run_id` to wait for every live agent in a run under one deadline.
+  `timeout_seconds` is 0 to 600 and defaults to 30, because many hosts drop a tool call after 60
+  seconds; raise it only if your host allows longer calls, or call `wait` again after a `timeout`.
+  `lines` defaults to the `peek_lines` setting.
+  - One agent answers `{ "agent_id": "...", "state": "idle", "lines": ["..."] }`, and every state
+    except `idle` adds a `reason`. A run answers
+    `{ "run_id": "...", "state": "...", "agents": [...] }` with one such object per agent. The run's
+    `state` is the worst one: `gone`, then `no_detector`, `timeout` and `idle`. Ended agents and the
+    headless host at the head of the run are left out.
+  - `idle`: the pane is ready for input. Read `lines` for the answer. A `wait` sent right after
+    `spawn` or `send_key` can see the pane before the turn starts.
+  - `timeout`: the agent is still working, or it stopped at a login, trust or approval prompt.
+    `lines` shows which.
+  - `no_detector`: the provider has no verified busy signal (Claude Code, Codex, Hermes and Kimi Code
+    have one). The answer comes at once; poll `read` for that agent.
+  - `gone`: the id is unknown, or the agent or run ended during the wait.
+
+  Other tool calls keep working during a `wait`, and cancelling the call ends it.
 - `send_text`: paste text into an agent. It does not submit.
 - `send_key`: send one key. Use `enter` after `send_text` to submit.
 - `interrupt`: send Ctrl-C.
