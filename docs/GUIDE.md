@@ -129,6 +129,33 @@ agent on another, then watch and steer both.
   worker's CLI too.
 - To disconnect later: `reevesagents detach cc`.
 
+### Teach a host CLI the drive loop with the skill
+
+ReevesAgents also ships an Agent Skill that teaches a skill-aware host CLI how
+to drive other CLIs through the MCP tools or, from a shell, through the
+`reevesagents` command. It does not configure or attach the MCP server itself;
+that still requires `reevesagents attach`.
+
+Install or manage it with `reevesagents skills` (`status` is the default when
+no action is given, and all actions accept `--json`):
+
+```sh
+reevesagents skills install    # write SKILL.md to all three directories
+reevesagents skills status     # report each copy as installed, outdated, or absent
+reevesagents skills remove     # remove the installed skill directory from all three locations
+```
+
+The same `SKILL.md` is written to three global directories (and
+`reevesagents setup --attach` installs it during onboarding):
+
+- `~/.claude/skills/reevesagents/SKILL.md` (Claude Code, OpenCode, and legacy Kimi CLI)
+- `~/.agents/skills/reevesagents/SKILL.md` (Codex, Kimi Code, and OpenCode)
+- `~/.gemini/config/skills/reevesagents/SKILL.md` (Antigravity CLI / `agy`)
+
+Restart your CLIs afterwards so they pick up the skill. An already-attached host
+can also install it or check its status via the `install_skills` MCP tool; see
+[docs/mcp.md](mcp.md).
+
 ## Scripting from Node
 
 The package root exports a small programmatic API. With it, a script can add an
