@@ -16,7 +16,7 @@ import {
   startupDetectionText,
   type SpawnPty,
 } from '../src/core/pty-runtime.js'
-import { listRuns, readAgent as readAgentRecord } from '../src/core/registry.js'
+import { listRuns, readAgent as readAgentRecord, setProcessStartTimeForTest } from '../src/core/registry.js'
 import { PROVIDER_REGISTRY } from '../src/shared/provider-registry.js'
 
 const STUB = fileURLToPath(new URL('./fixtures/stub-cli.mjs', import.meta.url))
@@ -315,4 +315,25 @@ describe('pty-runtime non-gated paste path (fake IPty)', () => {
     expect(record.task_status).toBe('queued')
     expect(record.task).toBe('keep this\nexact')
   }, 15_000)
+})
+
+describe('pty-runtime startup ordering (fake IPty)', () => {
+  it('resolves session ownership before spawning the root pty', () => {
+    const events: string[] = []
+    setProcessStartTimeForTest(() => {
+      events.push('owner')
+      return 'win:2026-01-01T00:00:00.0000000Z'
+    })
+    setPlanSpawn(() => ({ file: 'stub', args: [] }))
+    setSpawnPty((() => {
+      events.push('spawn')
+      return new FakeTerm()
+    }) as unknown as SpawnPty)
+    try {
+      startRun({ name: 't', working_dir: process.cwd(), root: { provider: 'cc', model: '', task: '' } })
+      expect(events).toEqual(['owner', 'spawn'])
+    } finally {
+      setProcessStartTimeForTest(null)
+    }
+  })
 })
