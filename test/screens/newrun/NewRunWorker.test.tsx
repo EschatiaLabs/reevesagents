@@ -11,6 +11,10 @@ import { ToastProvider } from '../../../src/surfaces/tui/contexts/ToastContext.j
 import { LanguageProvider } from '../../../src/surfaces/tui/contexts/LanguageContext.js'
 import { WizardProvider } from '../../../src/surfaces/tui/contexts/WizardContext.js'
 
+vi.mock('ink', async (importOriginal) => ({
+  ...await importOriginal<typeof import('ink')>(),
+  useWindowSize: () => ({ columns: 140, rows: 40 }),
+}))
 vi.mock('../../../src/surfaces/tui/router.js')
 vi.mock('../../../src/surfaces/tui/contexts/WizardContext.js', async () => {
   const actual = await vi.importActual('../../../src/surfaces/tui/contexts/WizardContext.js')
@@ -100,6 +104,46 @@ describe('NewRunWorker', () => {
     const output = lastFrame()!
     expect(output).toContain('Auth')
     expect(output).toContain('Default login')
+  })
+
+  it('localizes the permission and auth values and the selected permission hint', async () => {
+    const configDir = mkdtempSync(join(tmpdir(), 'reeves-new-run-worker-'))
+    vi.stubEnv('REEVES_CONFIG', join(configDir, 'config.json'))
+    try {
+      const config = loadConfig()
+      config.global.language = 'de'
+      saveConfig(config)
+      const { lastFrame, stdin, unmount } = render(
+        <LanguageProvider>
+          <ToastProvider>
+            <WizardProvider>
+              <NewRunWorker />
+            </WizardProvider>
+          </ToastProvider>
+        </LanguageProvider>
+      )
+      try {
+        // Permissions is the sixth field. Wait for each input to update the frame.
+        for (let i = 0; i < 5; i++) {
+          const before = lastFrame()
+          stdin.write('\u001B[B')
+          await vi.waitFor(() => expect(lastFrame()).not.toBe(before))
+        }
+
+        const output = lastFrame()
+        expect(output).toContain('Erst fragen')
+        expect(output).toContain('Provider fragt vor sensiblen Aktionen')
+        expect(output).toContain('Standard-Login')
+        expect(output).toContain('Authentifizierung')
+        expect(output).not.toContain('Ask first')
+        expect(output).not.toContain('Default login')
+      } finally {
+        unmount()
+      }
+    } finally {
+      vi.unstubAllEnvs()
+      rmSync(configDir, { recursive: true, force: true })
+    }
   })
 
   it('hides the Auth picker for a non-cc provider', () => {
