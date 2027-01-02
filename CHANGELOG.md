@@ -1,5 +1,37 @@
 # Changelog
 
+## [2.13.0](https://github.com/EschatiaLabs/reevesagents/compare/v2.12.1...v2.13.0) (2027-01-02)
+
+
+### Features
+
+* **core:** export the wait functions from the package API ([#833](https://github.com/EschatiaLabs/reevesagents/issues/833)) ([441b6a9](https://github.com/EschatiaLabs/reevesagents/commit/441b6a9a43d47946bcbde86b2ac56c3dcaf70b9c))
+* **mcp:** add an available_only filter to list_providers ([#692](https://github.com/EschatiaLabs/reevesagents/issues/692)) ([d86eb94](https://github.com/EschatiaLabs/reevesagents/commit/d86eb94d006ce9491b26c1091eb02a1cf485ac35)), closes [#688](https://github.com/EschatiaLabs/reevesagents/issues/688)
+* **mcp:** add gemini, kiro, and copilot to automatic MCP attachment ([#754](https://github.com/EschatiaLabs/reevesagents/issues/754)) ([1571d2f](https://github.com/EschatiaLabs/reevesagents/commit/1571d2f2d9bb29d6b3e859acc001130208a0108d))
+* **mcp:** let flow_start queue initial spec files ([#835](https://github.com/EschatiaLabs/reevesagents/issues/835)) ([0dd9cb6](https://github.com/EschatiaLabs/reevesagents/commit/0dd9cb6af54d7b4a19928f594f4f02abca54b029))
+* **providers:** add Amp and Auggie as launchable providers ([#774](https://github.com/EschatiaLabs/reevesagents/issues/774)) ([26ce798](https://github.com/EschatiaLabs/reevesagents/commit/26ce798ef6b98c5f266a0e2118bd9c9553dc5291)), closes [#766](https://github.com/EschatiaLabs/reevesagents/issues/766)
+* **tools:** add Firebase CLI to the helper tools ([#781](https://github.com/EschatiaLabs/reevesagents/issues/781)) ([6a31ecf](https://github.com/EschatiaLabs/reevesagents/commit/6a31ecfce524976cde67a5678389d459f1a86830))
+
+
+### Bug Fixes
+
+* **amp:** require a model when effort is set ([#791](https://github.com/EschatiaLabs/reevesagents/issues/791)) ([25e914c](https://github.com/EschatiaLabs/reevesagents/commit/25e914c776cae39a633a957df0d4301a53331bb9))
+* **attention:** detect Claude Code command approval prompts ([#820](https://github.com/EschatiaLabs/reevesagents/issues/820)) ([ed90248](https://github.com/EschatiaLabs/reevesagents/commit/ed902484db90a9eda7b4424dfc2eb2205071ec14))
+* **cli:** refuse an empty run id in agents ([#782](https://github.com/EschatiaLabs/reevesagents/issues/782)) ([8e6682e](https://github.com/EschatiaLabs/reevesagents/commit/8e6682e581c4f64f8a56f9d8d256ff3608cd1f66))
+* **cli:** return exit code 1 on partial MCP attach failures ([#814](https://github.com/EschatiaLabs/reevesagents/issues/814)) ([0336270](https://github.com/EschatiaLabs/reevesagents/commit/03362700a9257dad1c3a1e68bb2164fbd55f9189))
+* **core:** verify qwen startup input before pressing enter ([#773](https://github.com/EschatiaLabs/reevesagents/issues/773)) ([354556d](https://github.com/EschatiaLabs/reevesagents/commit/354556d00db1bb345de8939c072a80e80ca17022))
+* **doctor:** include native Windows in unsupported-platform warning ([#778](https://github.com/EschatiaLabs/reevesagents/issues/778)) ([51993fd](https://github.com/EschatiaLabs/reevesagents/commit/51993fdb80cd04070d96dbf1746c3b71a8750d42)), closes [#777](https://github.com/EschatiaLabs/reevesagents/issues/777)
+* **i18n:** insert placeholder values literally, without $-pattern expansion ([#815](https://github.com/EschatiaLabs/reevesagents/issues/815)) ([25b1b91](https://github.com/EschatiaLabs/reevesagents/commit/25b1b914caeb73d387721e70008d97582e62bfb8))
+* **i18n:** translate Windows winmux reinstall hint ([#834](https://github.com/EschatiaLabs/reevesagents/issues/834)) ([4a783c3](https://github.com/EschatiaLabs/reevesagents/commit/4a783c3832bd0c22560522d0100388b69f5341d8))
+* **mcp:** use OpenCode MCP commands without rewriting its config ([#772](https://github.com/EschatiaLabs/reevesagents/issues/772)) ([b9b9936](https://github.com/EschatiaLabs/reevesagents/commit/b9b993652753268914ce014aa2815c92f6b5cc8c))
+* **notifications:** keep the first event appended after a torn line ([#810](https://github.com/EschatiaLabs/reevesagents/issues/810)) ([b1dcfc3](https://github.com/EschatiaLabs/reevesagents/commit/b1dcfc38d55f4a0e43152b5153fa5931ecfa2dd7))
+* **plan:** accept star and plus markers in top-level task lists ([#807](https://github.com/EschatiaLabs/reevesagents/issues/807)) ([32292d7](https://github.com/EschatiaLabs/reevesagents/commit/32292d709680a6181835d1f36321bd7b4caa20d3))
+* **plan:** ignore fenced Markdown code blocks when parsing plan documents ([#821](https://github.com/EschatiaLabs/reevesagents/issues/821)) ([0ee6574](https://github.com/EschatiaLabs/reevesagents/commit/0ee6574e3710126ac4c725ea45d172249393e51f))
+* **presets:** resolve and delete presets by stored name ([#768](https://github.com/EschatiaLabs/reevesagents/issues/768)) ([a42ea1a](https://github.com/EschatiaLabs/reevesagents/commit/a42ea1a68e09ff6e6e3cb81c2401aa8d5d01748e))
+* **webui:** use winmux wording in disabled reasons and bridge errors on native Windows ([#790](https://github.com/EschatiaLabs/reevesagents/issues/790)) ([12030f1](https://github.com/EschatiaLabs/reevesagents/commit/12030f1fe56db720f166e7b077fa96d9c22b0527))
+* **winmux:** link window at target index and close replaced orphan pane ([#767](https://github.com/EschatiaLabs/reevesagents/issues/767)) ([a3ac4d0](https://github.com/EschatiaLabs/reevesagents/commit/a3ac4d0da8d6d1412e948b2bdaf5050b7038db29))
+* **win:** preserve live runs owned by other MCP sessions ([#780](https://github.com/EschatiaLabs/reevesagents/issues/780)) ([6590dbd](https://github.com/EschatiaLabs/reevesagents/commit/6590dbd6416b88a3238208a644181bbcd3c9abde)), closes [#776](https://github.com/EschatiaLabs/reevesagents/issues/776)
+
 ## [2.12.1](https://github.com/EschatiaLabs/reevesagents/compare/v2.12.0...v2.12.1) (2026-12-27)
 
 
